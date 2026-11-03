@@ -27,6 +27,24 @@
  */
 import { ENV } from "./env";
 
+const MAX_AUDIO_BYTES = 16 * 1024 * 1024;
+
+function isAllowedAudioUrl(raw: string) {
+  try {
+    const url = new URL(raw);
+    const hostname = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    if (hostname === "localhost" || hostname === "localhost.localdomain" || hostname === "metadata.google.internal") return false;
+    if (["::1", "0.0.0.0", "127.0.0.1"].includes(hostname)) return false;
+    if (/^(10|127|169\.254|192\.168)\./.test(hostname)) return false;
+    if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(hostname)) return false;
+    if (/^(fc|fd|fe80):/i.test(hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type TranscribeOptions = {
   audioUrl: string; // URL to the audio file (e.g., S3 URL)
   language?: string; // Optional: specify language code (e.g., "en", "es", "zh")
@@ -90,11 +108,18 @@ export async function transcribeAudio(
       };
     }
 
-    // Step 2: Download audio from URL
+    // Step 2: Download audio from a public HTTPS URL. Never follow redirects:
+    // otherwise a public URL could redirect the server to localhost or metadata.
+    if (!isAllowedAudioUrl(options.audioUrl)) {
+      return {
+        error: "Audio URL must be a public HTTPS URL",
+        code: "INVALID_FORMAT",
+      };
+    }
     let audioBuffer: Buffer;
     let mimeType: string;
     try {
-      const response = await fetch(options.audioUrl);
+      const response = await fetch(options.audioUrl, { redirect: "error" });
       if (!response.ok) {
         return {
           error: "Failed to download audio file",
@@ -103,18 +128,28 @@ export async function transcribeAudio(
         };
       }
       
-      audioBuffer = Buffer.from(await response.arrayBuffer());
-      mimeType = response.headers.get('content-type') || 'audio/mpeg';
-      
-      // Check file size (16MB limit)
-      const sizeMB = audioBuffer.length / (1024 * 1024);
-      if (sizeMB > 16) {
-        return {
-          error: "Audio file exceeds maximum size limit",
-          code: "FILE_TOO_LARGE",
-          details: `File size is ${sizeMB.toFixed(2)}MB, maximum allowed is 16MB`
-        };
+      const declaredLength = Number(response.headers.get("content-length") || 0);
+      if (declaredLength > MAX_AUDIO_BYTES) {
+        return { error: "Audio file exceeds maximum size limit", code: "FILE_TOO_LARGE", details: "The declared file size exceeds 16MB" };
       }
+      if (!response.body) {
+        return { error: "Audio response has no body", code: "INVALID_FORMAT" };
+      }
+      const reader = response.body.getReader();
+      const chunks: Buffer[] = [];
+      let total = 0;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > MAX_AUDIO_BYTES) {
+          await reader.cancel();
+          return { error: "Audio file exceeds maximum size limit", code: "FILE_TOO_LARGE", details: "The file exceeds the 16MB maximum" };
+        }
+        chunks.push(Buffer.from(part.value));
+      }
+      audioBuffer = Buffer.concat(chunks, total);
+      mimeType = response.headers.get('content-type') || 'audio/mpeg';
     } catch (error) {
       return {
         error: "Failed to fetch audio file",
