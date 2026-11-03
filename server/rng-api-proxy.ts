@@ -1,6 +1,50 @@
 import type { Express, Request, Response } from "express";
 
 const RNG_API_ORIGIN = "https://db.rng-infinite.com";
+const ALLOWED_METHODS = new Set(["GET", "POST", "OPTIONS"]);
+const ALLOWED_PATHS = new Set([
+  "/api/auth",
+  "/api/roll",
+  "/api/history",
+  "/api/profile",
+  "/api/leaderboard",
+  "/api/shop",
+  "/api/quests",
+  "/api/name",
+  "/api/title",
+  "/api/friends",
+  "/api/room",
+  "/api/site",
+  "/api/discord",
+]);
+const MAX_BODY_BYTES = 64 * 1024;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX = 300;
+const hits = new Map<string, { started: number; count: number }>();
+
+function clientKey(req: Request) {
+  // Do not trust a user-supplied X-Forwarded-For value. The public Agenda
+  // relay is rate-limited per socket address; the upstream RNG has its own
+  // authentication and limits.
+  return req.socket.remoteAddress || "unknown";
+}
+
+function limited(req: Request) {
+  const now = Date.now();
+  if (hits.size > 10_000) {
+    hits.forEach((value, key) => {
+      if (now - value.started > RATE_WINDOW_MS) hits.delete(key);
+    });
+  }
+  const key = clientKey(req);
+  const current = hits.get(key);
+  if (!current || now - current.started > RATE_WINDOW_MS) {
+    hits.set(key, { started: now, count: 1 });
+    return false;
+  }
+  current.count += 1;
+  return current.count > RATE_MAX;
+}
 
 /**
  * Relays only RNG's public /api/* endpoints through Agenda's own origin.
@@ -9,15 +53,29 @@ const RNG_API_ORIGIN = "https://db.rng-infinite.com";
 export function registerRngApiProxy(app: Express) {
   app.use("/rng-api", async (req: Request, res: Response) => {
     const upstreamPath = req.originalUrl.replace(/^\/rng-api/, "");
-    if (!upstreamPath.startsWith("/api/")) {
+    const pathname = new URL(upstreamPath, "http://agenda.invalid").pathname;
+    if (!ALLOWED_METHODS.has(req.method) || !ALLOWED_PATHS.has(pathname)) {
       res.status(404).json({ error: "Unknown RNG API path" });
+      return;
+    }
+    if (req.method === "OPTIONS") {
+      res.status(204).end();
+      return;
+    }
+    const contentLength = Number(req.headers["content-length"] || 0);
+    if (contentLength > MAX_BODY_BYTES) {
+      res.status(413).json({ error: "RNG request body is too large" });
+      return;
+    }
+    if (limited(req)) {
+      res.status(429).json({ error: "Too many RNG requests, slow down" });
       return;
     }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12_000);
     try {
-      const hasBody = req.method !== "GET" && req.method !== "HEAD";
+      const hasBody = req.method !== "GET";
       const upstream = await fetch(`${RNG_API_ORIGIN}${upstreamPath}`, {
         method: req.method,
         headers: hasBody

@@ -134,6 +134,11 @@ describe("agenda escape-game gate", () => {
     expect(rngProxy).toContain('const RNG_API_ORIGIN = "https://db.rng-infinite.com"');
     expect(rngProxy).toContain('app.use("/rng-api"');
     expect(rngProxy).not.toContain("req.query.url");
+    expect(rngProxy).toContain("ALLOWED_METHODS");
+    expect(rngProxy).toContain("ALLOWED_PATHS");
+    expect(rngProxy).toContain("MAX_BODY_BYTES");
+    expect(rngProxy).toContain("req.socket.remoteAddress");
+    expect(rngProxy).toContain("Too many RNG requests");
   });
 
   it("persists signaling so host and joiner can use different instances", () => {
