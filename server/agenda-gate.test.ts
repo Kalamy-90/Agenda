@@ -135,6 +135,10 @@ describe("agenda escape-game gate", () => {
     expect(rngApp).toContain("choose a name to continue as a guest");
     expect(rngApp).toContain("Sign in with a name and password");
     expect(rngApp).toContain("passwordLogin");
+    expect(rngApp).toContain("La version upstream du site officiel");
+    expect(rngApp).not.toContain("id = 'update-bar'");
+    expect(rngApp).not.toContain("action: 'version'");
+    expect(rngApp).not.toContain("Updater.check(); Updater.apply();");
     expect(rngProxy).toContain('const RNG_API_ORIGIN = "https://db.rng-infinite.com"');
     expect(rngProxy).toContain('app.use("/rng-api"');
     expect(rngProxy).not.toContain("req.query.url");
