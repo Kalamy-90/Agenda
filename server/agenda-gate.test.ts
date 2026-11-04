@@ -52,6 +52,10 @@ describe("agenda escape-game gate", () => {
     resolve(process.cwd(), "server/game-aliases.ts"),
     "utf8",
   );
+  const storageProxy = readFileSync(
+    resolve(process.cwd(), "server/_core/storageProxy.ts"),
+    "utf8",
+  );
 
   it("contains the Monday puzzle and the PolyTrack unlock condition", () => {
     expect(html).toContain("Agenda personnel");
@@ -139,6 +143,17 @@ describe("agenda escape-game gate", () => {
     expect(rngProxy).toContain("MAX_BODY_BYTES");
     expect(rngProxy).toContain("req.socket.remoteAddress");
     expect(rngProxy).toContain("Too many RNG requests");
+  });
+
+  it("presents the RNG update and keeps Express 5 routes compatible", () => {
+    expect(html).toContain("RNG Infinite évolue");
+    expect(html).toContain("Poker multijoueur");
+    expect(html).toContain("Nouvelles émotes");
+    expect(html).toContain('href="/rng"');
+    expect(storageProxy).toContain("/^\\/manus-storage\\/(.+)$/");
+    expect(storageProxy).not.toContain('app.get("/manus-storage/*"');
+    expect(readFileSync(resolve(process.cwd(), "server/index.ts"), "utf8")).not.toContain('app.get("*"');
+    expect(readFileSync(resolve(process.cwd(), "server/_core/vite.ts"), "utf8")).not.toContain('app.use("*"');
   });
 
   it("persists signaling so host and joiner can use different instances", () => {

@@ -1173,16 +1173,14 @@
     if (onMount) onMount(backdrop.querySelector('.modal'));
   }
 
-  // Trailer : la vidéo (33 Mo) ne se charge qu'au clic ; sur un téléphone tenu droit, c'est la version verticale.
+  // Les vidéos de bande-annonce ont été retirées de l'intégration Agenda pour alléger le déploiement.
+  // Le bouton conserve une présentation visuelle au lieu de demander un fichier absent.
   const playIcon = () => '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
   function openTrailer() {
     const tall = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches, f = tall ? '9x16' : '16x9';
-    openModal(`<video class="trailer-video${tall ? ' tall' : ''}" src="media/trailer-${f}.mp4" poster="media/trailer-${f}.jpg" controls autoplay playsinline preload="auto"></video>`, m => {
+    openModal(`<img class="trailer-video${tall ? ' tall' : ''}" src="media/trailer-${f}.jpg" alt="RNG∞ trailer preview"><p class="panel-note" style="margin:.7rem 0 0;text-align:center">The full trailer is not included in the Agenda integration.</p>`, m => {
       m.classList.add('wide');
       if (tall) m.classList.add('tall');
-      const video = m.querySelector('video');
-      video.focus(); // Espace = lecture / pause
-      video.play().catch(() => { /* lecture automatique refusée : les commandes restent là */ });
     });
   }
 

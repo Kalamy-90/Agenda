@@ -11,8 +11,10 @@ function isSafeStorageKey(key: string) {
 }
 
 export function registerStorageProxy(app: Express) {
-  app.get("/manus-storage/*", async (req, res) => {
-    const key = (req.params as Record<string, string>)[0];
+  // Express 5/path-to-regexp 8 n'accepte plus le wildcard anonyme « * ».
+  // Une RegExp conserve le même périmètre tout en capturant le chemin après /manus-storage/.
+  app.get(/^\/manus-storage\/(.+)$/, async (req, res) => {
+    const key = req.path.replace(/^\/manus-storage\//, "");
     if (!key) {
       res.status(400).send("Missing storage key");
       return;
