@@ -8225,6 +8225,7 @@
       const emojis = wireEmojis(m, () => input);
       const imgs = new Map();
       let dmLast = null; // dernière réponse, pour redessiner quand la barre des réactions s'ouvre
+      let loading = false;
       // Une image choisie (📷), collée (Ctrl/Cmd + V) ou glissée dans la conversation part tout de suite.
       const sendImage = async f => {
         if (!f || !/^image\//.test(f.type)) { if (f) toast('Pick an image'); return; }
@@ -8266,9 +8267,14 @@
         list.dataset.ready = '1';
       };
       Rx.on('dm', { send: async (t, emoji) => draw(await Online.friends('react', name, { t: Number(t), emoji })), redraw: () => { if (m.isConnected && dmLast) draw(dmLast); } });
-      const load = () => Online.friends('messages', name).then(d => { if (m.isConnected) draw(d); }).catch(() => {});
-      const loop = () => { if (!m.isConnected) { clearInterval(poll); checkGifts(); if (currentView === 'friends') drawFriends(); return; } if (!document.hidden) load(); };
-      poll = setInterval(loop, 4000);
+      const load = async () => {
+        if (loading || document.hidden || !m.isConnected) return;
+        loading = true;
+        try { const d = await Online.friends('messages', name); if (m.isConnected) draw(d); } catch (err) { /* prochain sondage */ }
+        finally { loading = false; }
+      };
+      const loop = () => { if (!m.isConnected) { clearInterval(poll); checkGifts(); if (currentView === 'friends') drawFriends(); return; } load(); };
+      poll = setInterval(loop, 5000);
       load();
       form.addEventListener('submit', async e => {
         e.preventDefault();

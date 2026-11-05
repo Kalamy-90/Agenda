@@ -154,6 +154,10 @@ describe("agenda escape-game gate", () => {
     expect(rngProxy).toContain("responseCache");
     expect(rngProxy).toContain("responseLoads");
     expect(rngProxy).toContain("CACHE_MAX_ENTRIES");
+    expect(rngProxy).toContain("PROFILE_TTL_MS");
+    expect(rngApp).toContain("let loading = false;");
+    expect(rngApp).toContain("if (loading || document.hidden || !m.isConnected) return;");
+    expect(rngApp).toContain("poll = setInterval(loop, 5000);");
   });
 
   it("presents the RNG update and keeps Express 5 routes compatible", () => {

@@ -25,6 +25,7 @@ const CACHE_MAX_BYTES = 512 * 1024;
 const CACHE_MAX_ENTRIES = 300;
 const AVATAR_MAP_TTL_MS = 25_000;
 const AVATAR_IMAGE_TTL_MS = 5 * 60_000;
+const PROFILE_TTL_MS = 15_000;
 type CachedResponse = { status: number; contentType: string; cacheControl?: string; body: Buffer; expires: number };
 const responseCache = new Map<string, CachedResponse>();
 const responseLoads = new Map<string, Promise<CachedResponse>>();
@@ -101,9 +102,10 @@ export function registerRngApiProxy(app: Express) {
     // Les lectures publiques d’avatars sont identiques pour tous les visiteurs.
     // Un cache court évite de solliciter l’amont à chaque ouverture de page ; les
     // écritures et toutes les autres routes continuent de passer directement.
+    const query = new URL(upstreamPath, "http://agenda.invalid").searchParams;
     const cacheable = req.method === "GET" && pathname === "/api/profile" &&
-      (new URL(upstreamPath, "http://agenda.invalid").searchParams.has("avatars") ||
-        new URL(upstreamPath, "http://agenda.invalid").searchParams.has("avatar"));
+      (query.has("avatars") || query.has("avatar") ||
+        (query.has("name") && !query.has("lite")));
     const cacheKey = cacheable ? upstreamPath : "";
     const cached = cacheKey ? getCached(cacheKey) : null;
     if (cached) {
@@ -132,7 +134,7 @@ export function registerRngApiProxy(app: Express) {
           contentType,
           cacheControl: upstream.headers.get("cache-control") || undefined,
           body: Buffer.from(await upstream.arrayBuffer()),
-          expires: Date.now() + (upstreamPath.includes("avatar=") ? AVATAR_IMAGE_TTL_MS : AVATAR_MAP_TTL_MS),
+          expires: Date.now() + (query.has("avatar") ? AVATAR_IMAGE_TTL_MS : query.has("avatars") ? AVATAR_MAP_TTL_MS : PROFILE_TTL_MS),
         };
       } finally {
         clearTimeout(timeout);
