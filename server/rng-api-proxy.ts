@@ -85,8 +85,14 @@ export function registerRngApiProxy(app: Express) {
         signal: controller.signal,
       });
       const contentType = upstream.headers.get("content-type") || "application/json";
+      const cacheControl = upstream.headers.get("cache-control");
+      const contentLength = upstream.headers.get("content-length");
       res.status(upstream.status).setHeader("content-type", contentType);
-      res.send(await upstream.text());
+      if (cacheControl) res.setHeader("cache-control", cacheControl);
+      if (contentLength) res.setHeader("content-length", contentLength);
+      // Les avatars sont des JPEG : ne jamais utiliser text() ici, qui corrompt les octets
+      // avant qu'Express ne les renvoie au navigateur.
+      res.send(Buffer.from(await upstream.arrayBuffer()));
     } catch (error) {
       const message = error instanceof Error && error.name === "AbortError"
         ? "RNG server timeout"

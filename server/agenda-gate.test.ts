@@ -149,6 +149,8 @@ describe("agenda escape-game gate", () => {
     expect(rngProxy).toContain("MAX_BODY_BYTES");
     expect(rngProxy).toContain("req.socket.remoteAddress");
     expect(rngProxy).toContain("Too many RNG requests");
+    expect(rngProxy).toContain("upstream.arrayBuffer()");
+    expect(rngProxy).not.toContain("res.send(await upstream.text())");
   });
 
   it("presents the RNG update and keeps Express 5 routes compatible", () => {
