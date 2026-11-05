@@ -139,6 +139,8 @@ describe("agenda escape-game gate", () => {
     expect(rngApp).not.toContain("id = 'update-bar'");
     expect(rngApp).not.toContain("action: 'version'");
     expect(rngApp).not.toContain("Updater.check(); Updater.apply();");
+    expect(rngApp).toContain("Date.now() - this.at < 30000");
+    expect(rngApp).toContain("Avatars.load(true)");
     expect(rngProxy).toContain('const RNG_API_ORIGIN = "https://db.rng-infinite.com"');
     expect(rngProxy).toContain('app.use("/rng-api"');
     expect(rngProxy).not.toContain("req.query.url");

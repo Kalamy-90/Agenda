@@ -336,7 +336,9 @@
     },
     load(force) {
       if (this.busy) return this.busy;
-      if (!force && Date.now() - this.at < 300000) return Promise.resolve();
+      // Le serveur renouvelle sa carte publique après 30 s. Cinq minutes côté Agenda
+      // laissait l'initiale affichée longtemps après l'approbation d'une nouvelle photo.
+      if (!force && Date.now() - this.at < 30000) return Promise.resolve();
       this.at = Date.now();
       this.busy = Online.request('/api/profile?avatars=1').then(d => { this.map = (d && d.map) || {}; this.paint(); }).catch(() => {}).finally(() => { this.busy = null; });
       return this.busy;
@@ -354,6 +356,9 @@
       syncHeaderAvatar();
     },
   };
+  // Une page RNG peut rester ouverte pendant qu'une photo est validée par le créateur.
+  // Recharger la carte publiquement ne modifie ni le compte ni l'historique local.
+  setInterval(() => { if (!document.hidden) Avatars.load(true); }, 30000);
   // Image introuvable (retirée entre-temps) : l'initiale reste.
   document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('av')) t.remove(); }, true);
   // Bouton du joueur en haut à droite : sa photo acceptée à la place de l'icône.
