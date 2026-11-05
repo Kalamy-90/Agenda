@@ -132,10 +132,10 @@ describe("agenda escape-game gate", () => {
     expect(rngPage).toContain("<title>RNG∞</title>");
     expect(rngPage).toContain('src="js/app.js');
     expect(rngLicense).toContain("MIT License");
-    expect(rngApp).toContain("choose a name to continue as a guest");
+    expect(rngApp).toContain("Choose your player name");
     expect(rngApp).toContain("Sign in with a name and password");
     expect(rngApp).toContain("passwordLogin");
-    expect(rngApp).toContain("La version upstream du site officiel");
+    expect(rngApp).toContain("Open tables");
     expect(rngApp).not.toContain("id = 'update-bar'");
     expect(rngApp).not.toContain("action: 'version'");
     expect(rngApp).not.toContain("Updater.check(); Updater.apply();");

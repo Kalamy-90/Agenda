@@ -746,6 +746,10 @@ body.locked .topbar .sound-btn { pointer-events: auto; opacity: 1; } /* couper l
 }
 .coll:hover { border-color: var(--outline-strong); }
 .coll.missing { box-shadow: none; background: var(--surface-dim); }
+/* Badge trouvé depuis la dernière visite (idée de casmicgraything, 2026-11-05). */
+.coll.coll-new { border-color: var(--success); box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 35%, transparent); }
+.c-fresh { margin: 0 0 .8rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.c-fresh .badge-pill { cursor: pointer; }
 .coll.missing .emoji { filter: grayscale(1); opacity: .35; }
 .coll.missing .name { color: var(--prose-3); }
 .coll .top { display: flex; align-items: center; gap: .4rem; }
@@ -2746,6 +2750,13 @@ body.locked .topbar .sound-btn { pointer-events: auto; opacity: 1; } /* couper l
 }
 @keyframes tier-rainbow { to { background-position: 300% 0; } }
 @media (prefers-reduced-motion: reduce) { .pill[data-tier="infinite"] { animation: none; } }
+/* Petites cartes Infinite (historique, classements, profils) : un bord arc-en-ciel au lieu du rose-gris, comme la
+   pastille Infinite (idée de KMC, 2026-11-05). Les cartes avec un skin gardent le leur. */
+.num-card.sm[data-tier="infinite"]:not([class*="skin-"]) {
+  border-width: 2px; border-color: transparent;
+  background: linear-gradient(135deg, var(--t-from), var(--t-via), var(--t-to)) padding-box, linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(90deg, #ec4899, #a855f7, #3b82f6, #10b981, #eab308, #f97316, #ec4899) border-box;
+}
 
 /* Shop : niveaux de vitesse du tirage. */
 .speed-row { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; }
@@ -10748,6 +10759,12 @@ a.player-btn { text-decoration: none; color: inherit; }
 .sess-rolls, .online-now { margin: .45rem 0 0; font-size: .72rem; font-weight: 600; color: var(--prose-2); }
 .sess-rolls + .online-now { margin-top: .2rem; }
 .sess-rolls[hidden], .online-now[hidden] { display: none; }
+/* Compteur de session cliquable et sa fenêtre (idée de finnnnn, 2026-11-05). */
+.sess-rolls[data-sess] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: .2em; }
+.ss-cols { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); margin: .6rem 0; }
+.ss-cols h3, .modal h3 + .pill-row { margin-top: .2rem; }
+.ss-list { list-style: none; margin: .3rem 0 0; padding: 0; display: grid; gap: .35rem; }
+.ss-list li { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
 .result .sess-rolls { text-align: center; }
 /* Tirage auto sur les autres pages (kaz) : point qui pulse sur l'onglet Roll, avec le nombre de tirages faits. */
 .nav a[data-route="home"] { position: relative; }
@@ -11761,6 +11778,17 @@ html.perf .pkr-timer i { animation: none !important; transform: scaleX(var(--fro
 .pkr-who-free { color: var(--prose-2); border-style: dashed !important; }
 .pkr-who-free .pkr-chair { width: 1.3rem; height: 1.3rem; font-size: .7rem; }
 .pkr-seats-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+/* Tables ouvertes (Sacha, 2026-11-04) : bloc du salon sur toute la largeur, curseur de la somme, liste des tables. */
+.pko { justify-items: stretch; border-color: rgba(16, 185, 129, .55); }
+.pko .btn-roll { justify-self: start; }
+.pko-amount { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; min-width: 0; }
+.pko-amount input[type=range] { flex: 1 1 10rem; min-width: 0; accent-color: #10b981; }
+.pko-amount b { min-width: 5.5rem; }
+.pko-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; min-width: 0; }
+.pko-table { display: flex; align-items: center; gap: .6rem; padding: .45rem .6rem; border: 1px solid var(--outline); border-radius: .6rem; background: var(--surface); min-width: 0; }
+.pko-names { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pko-count { flex: none; opacity: .8; }
+.pko-table .btn, .pko-table .panel-note { flex: none; margin: 0; }
 .pkr-foot-btns { width: auto; justify-content: flex-end; }
 .pkr-foot-btns .input { flex: 0 1 8rem; }
 @media (min-width: 561px) {

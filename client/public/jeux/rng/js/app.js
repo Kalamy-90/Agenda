@@ -80,8 +80,8 @@
   // ---------------------------------------------------------------- serveur (classement en ligne, hébergé sur Vercel)
   // L'API tourne sur notre serveur (RNG_CONFIG.apiBase) ; la copie hébergée avec le site (même domaine) sert de secours.
   // En local et sur les aperçus, tout reste sur le même domaine.
-  const AGENDA_INTEGRATION = location.pathname.startsWith('/rng/') || location.pathname.startsWith('/jeux/rng/');
   const HOSTED = /(^|\.)rng-infinite\.com$/.test(location.hostname) || location.hostname.endsWith('github.io');
+  const AGENDA_INTEGRATION = location.pathname.startsWith('/rng/') || location.pathname.startsWith('/jeux/rng/');
   const API_SAME = AGENDA_INTEGRATION ? '/rng-api' : (location.hostname.endsWith('github.io') ? window.RNG_CONFIG.apiFallback : '');
   const API_BASE = HOSTED && window.RNG_CONFIG.apiBase !== location.origin ? window.RNG_CONFIG.apiBase : '';
   // Notre serveur lit le JSON quel que soit le type annoncé ; la copie hébergée avec le site exige application/json.
@@ -98,6 +98,9 @@
   // Signale au serveur un cas anormal (compteur anonyme, une fois par nom et par visite) : voir api/site.js « evt ».
   const seenEvt = new Set();
   const clientEvt = name => { if (seenEvt.has(name)) return; seenEvt.add(name); try { Online.request('/api/site', { method: 'POST', body: JSON.stringify({ action: 'evt', name }) }).catch(() => {}); } catch (e) { /* rien */ } };
+  // Achats qui équipent d'eux-mêmes ; « Equip what you buy » sur off les laisse seulement débloqués (api/shop.js).
+  const BUY_ACTIONS = new Set(['buy', 'buywall', 'buybutton', 'buysound']);
+  const autoEquip = () => Store.settings.autoEquip !== 'off';
   const Online = {
     // Un seul essai sur une base. Vers un autre domaine, le corps part en text/plain et sans en-tête ajouté : le
     // navigateur n'envoie alors pas de requête de contrôle avant chaque appel (deux fois moins d'allers-retours).
@@ -185,7 +188,9 @@
     },
     shopAction(action, skin, extra = {}) {
       const p = Store.player;
-      return this.request('/api/shop', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action, skin, ...extra }) });
+      // Réglage « Equip what you buy » (idée d'infinity, 2026-11-05) : sur off, un achat ne remplace pas ce qui est équipé.
+      const keep = BUY_ACTIONS.has(action) && !autoEquip() ? { equip: false } : {};
+      return this.request('/api/shop', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action, skin, ...extra, ...keep }) });
     },
     liveRooms() {
       return this.request('/api/room?live=1');
@@ -336,8 +341,6 @@
     },
     load(force) {
       if (this.busy) return this.busy;
-      // Le serveur renouvelle sa carte publique après 30 s. Cinq minutes côté Agenda
-      // laissait l'initiale affichée longtemps après l'approbation d'une nouvelle photo.
       if (!force && Date.now() - this.at < 30000) return Promise.resolve();
       this.at = Date.now();
       this.busy = Online.request('/api/profile?avatars=1').then(d => { this.map = (d && d.map) || {}; this.paint(); }).catch(() => {}).finally(() => { this.busy = null; });
@@ -356,8 +359,6 @@
       syncHeaderAvatar();
     },
   };
-  // Une page RNG peut rester ouverte pendant qu'une photo est validée par le créateur.
-  // Recharger la carte publiquement ne modifie ni le compte ni l'historique local.
   setInterval(() => { if (!document.hidden) Avatars.load(true); }, 30000);
   // Image introuvable (retirée entre-temps) : l'initiale reste.
   document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('av')) t.remove(); }, true);
@@ -1183,10 +1184,7 @@
   const playIcon = () => '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
   function openTrailer() {
     const tall = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches, f = tall ? '9x16' : '16x9';
-    openModal(`<img class="trailer-video${tall ? ' tall' : ''}" src="media/trailer-${f}.jpg" alt="RNG∞ trailer preview"><p class="panel-note" style="margin:.7rem 0 0;text-align:center">The full trailer is not included in the Agenda integration.</p>`, m => {
-      m.classList.add('wide');
-      if (tall) m.classList.add('tall');
-    });
+    openModal(`<img class="trailer-video${tall ? ' tall' : ''}" src="media/trailer-${f}.jpg" alt="RNG∞ trailer preview"><p class="panel-note" style="margin:.7rem 0 0;text-align:center">The full trailer is not included in the Agenda integration.</p>`, m => { m.classList.add('wide'); if (tall) m.classList.add('tall'); });
   }
 
   // Dons facultatifs (« Buy me a coffee ») : PayPal, ou USDT / USDC sur le réseau Ethereum. Aucun avantage en jeu.
@@ -1374,6 +1372,9 @@
       <div class="field"><label>Roll animation</label>${seg('speed', ['dramatic', 'normal'], SPEEDS[s.speed] ? s.speed : 'normal', SPEED_LABELS)}</div>
       <div class="field"><label>Skip known badges</label>${skipRolls() >= SKIP_BADGES_AT ? seg('skipBadges', ['on', 'off'], s.skipBadges === 'on' ? 'on' : 'off') : `<span class="panel-note">🔒 Unlocks at ${fmt(SKIP_BADGES_AT)} rolls (you have ${fmt(skipRolls())})</span>`}<span class="panel-note" style="display:block;margin-top:.25rem">Badges you already own appear at once. New badges always get their full reveal. To keep a badge's full reveal anyway, open the badge and pick “Always shown in full”.</span></div>
       <div class="field"><label>Show XP to next rarity</label>${seg('tierLine', ['on', 'off'], s.tierLine === 'off' ? 'off' : 'on')}<span class="panel-note" style="display:block;margin-top:.25rem">The “↑ XP short of / ↓ XP above” line under the XP after a roll.</span></div>
+      <div class="field"><label>Best roll message</label>${seg('bestNote', ['on', 'off'], s.bestNote === 'off' ? 'off' : 'on')}<span class="panel-note" style="display:block;margin-top:.25rem">“This number contains your best roll ever” after a roll.</span></div>
+      <div class="field"><label>Equip what you buy</label>${seg('autoEquip', ['on', 'off'], s.autoEquip === 'off' ? 'off' : 'on')}<span class="panel-note" style="display:block;margin-top:.25rem">Off: a new skin, wallpaper, button or sound is unlocked but you keep what you use now.</span></div>
+      <div class="field"><label>Keep the screen on during auto-roll</label>${seg('wakeLock', ['on', 'off'], s.wakeLock === 'on' ? 'on' : 'off')}<span class="panel-note" style="display:block;margin-top:.25rem">Your device won't go to sleep while auto-roll runs on this page. Uses more battery.</span></div>
       <div class="field"><label>Roll key</label><button class="btn" id="set-rollkey" type="button"><kbd>${esc(keyName())}</kbd> · change</button></div>
       <div class="field"><label>Sound</label>${seg('sound', ['on', 'off'], soundOn() ? 'on' : 'off')}</div>
       <div class="field"><label>Music</label>${seg('music', ['on', 'off'], Store.settings.music === 'off' ? 'off' : 'on')}<span class="panel-note" style="display:block;margin-top:.25rem">🎵 “Distant Odds” by Phong67</span></div>
@@ -1934,14 +1935,13 @@
     const offerGoogle = googleEnabled() && !Store.player.google;
     openModal(`
       <h2>Choose your player name</h2>
-      <p class="panel-note" style="margin:-.3rem 0 1rem">It appears on the leaderboard next to your best rolls. Each name belongs to one player only. Google is optional: choose a name to continue as a guest.</p>
+      <p class="panel-note" style="margin:-.3rem 0 1rem">It appears on the leaderboard next to your best rolls. Each name belongs to one player only.</p>
       <form id="name-form">
         <input class="input" id="name-input" maxlength="20" autocomplete="off" placeholder="Your name" value="${esc(suggested)}" style="width:100%">
         <p class="field-error" id="name-error"${error ? '' : ' hidden'}>${esc(error)}</p>
         <div class="actions"><button class="btn-roll small" type="submit">${label}</button></div>
       </form>
-      ${offerGoogle ? `<div class="or-google"><span class="panel-note">or sign in to keep your player on every device</span><div id="google-btn" class="google-btn"></div>${GOOGLE_PROMO}</div>` : ''}
-      <div class="or-password"><span class="panel-note">Already have a password? Sign in with your player name instead.</span>${passwordHTML()}</div>`, m => {
+      ${offerGoogle ? `<div class="or-google"><span class="panel-note">or sign in to keep your player on every device</span><div id="google-btn" class="google-btn"></div>${GOOGLE_PROMO}</div>` : ''}`, m => {
       const input = m.querySelector('#name-input');
       const errorEl = m.querySelector('#name-error');
       const submit = m.querySelector('#name-form button');
@@ -1966,7 +1966,6 @@
         afterGoogle = then;
         renderGoogleButton(m.querySelector('#google-btn'));
       }
-      bindPassword(m);
     });
   }
 
@@ -2237,6 +2236,10 @@
   // Journal des mises à jour : un rond en bas à gauche, au-dessus du lien GitHub, avec une pastille tant que la
   // dernière entrée n'a pas été lue sur cet appareil. Les textes sont écrits dans les deux langues (pas traduits au vol).
   const UPDATES = [
+    { id: '2026-11-05-ideas-1', date: 'Nov 5, 2026', en: ['⚙️ New settings: stop equipping what you buy (idea by infinity), hide the "contains your best roll" message (CococoC), and keep the screen on during auto-roll (Jacksonw)', '🎯 Auto-roll can now stop on a new badge (idea by Daiquan)', '🔥 Tap "rolls this session" to see the session\'s best rolls, worst rolls and rarities (idea by finnnnn)', '✨ The Badges page marks the badges you found since your last visit (idea by casmicgraything)', '🔁 Profiles show the number a player rolled the most (idea by Gray)', '🔢 Leaderboards show lifetime XP with 4 digits, like 1.956B (idea by jsand)', '🌈 Infinite rolls get a rainbow border in history and leaderboards (idea by KMC)'], fr: ['⚙️ Nouveaux réglages : ne plus équiper ce que tu achètes (idée d\'infinity), masquer le message « contient ton meilleur tirage » (CococoC), et garder l\'écran allumé pendant le tirage auto (Jacksonw)', '🎯 Le tirage auto peut s\'arrêter sur un nouveau badge (idée de Daiquan)', '🔥 Touche « tirages cette session » pour voir les meilleurs et pires tirages et les raretés de la session (idée de finnnnn)', '✨ La page Badges marque les badges trouvés depuis ta dernière visite (idée de casmicgraything)', '🔁 Les profils montrent le nombre le plus tiré par un joueur (idée de Gray)', '🔢 Les classements affichent l\'XP à vie avec 4 chiffres, comme 1.956B (idée de jsand)', '🌈 Les tirages Infinite ont un bord arc-en-ciel dans l\'historique et les classements (idée de KMC)'] },
+    { id: '2026-11-05-roll-count', date: 'Nov 5, 2026', en: ['🔢 After each roll, see how many times your number was already rolled by all players, and which roll of it you are (like "rolled 36 times before you · you\'re #37"). Roll a number nobody ever got and you\'ll know it! Counts start from every roll saved on the server. Normal mode only (idea by a friend of Sacha, also asked by Tumored and Gray)'], fr: ['🔢 Après chaque tirage, vois combien de fois ton nombre a déjà été tiré par tous les joueurs, et quel tirage de ce nombre tu es (par exemple « a été tiré 36 fois avant toi · tu es le n° 37 »). Tire un nombre que personne n\'a jamais eu et tu le sauras ! Les compteurs partent de tous les tirages gardés sur le serveur. Mode normal seulement (idée d\'un ami de Sacha, aussi demandée par Tumored et Gray)'] },
+    { id: '2026-11-04-poker-open', date: 'Nov 4, 2026', en: ['🌍 Open poker tables! In Casino → Poker, pick the blinds, choose how many coins you bring (20 to 100 big blinds) and sit down with anyone, up to 6 players. Join a table that is already playing (you play from the next hand) and leave whenever you like with your chips. Open tables need 300 rolls and an account 3 days old, and share the 2,500 coins a day limit with friend tables'], fr: ['🌍 Des tables de poker ouvertes ! Dans Casino → Poker, choisis les blindes, combien de pièces tu apportes (de 20 à 100 grosses blindes) et assieds-toi avec n\'importe qui, jusqu\'à 6 joueurs. Rejoins une table déjà en jeu (tu joues dès la main suivante) et pars quand tu veux avec tes jetons. Les tables ouvertes demandent 300 tirages et un compte de 3 jours, et partagent la limite de 2 500 pièces par jour avec les tables entre amis'] },
+    { id: '2026-11-04-bots', date: 'Nov 4, 2026', en: ['🤖 Bot farms removed from the game: hundreds of fake accounts were rolling non-stop to fill the leaderboards and the online count (reported by jonahfr). New accounts are now limited per network, and gifts and friend poker tables unlock 3 days after your first roll'], fr: ['🤖 Fermes de bots retirées du jeu : des centaines de faux comptes tiraient sans arrêt pour remplir les classements et le compteur de joueurs en ligne (signalé par jonahfr). Les nouveaux comptes sont maintenant limités par réseau, et les cadeaux et les tables de poker entre amis se débloquent 3 jours après ton premier tirage'] },
     { id: '2026-11-04-poker-6', date: 'Nov 4, 2026', en: ['🃏 Poker tables with up to 6 friends! When you open a friend table, pick 2 to 6 seats, invite your friends or share the code, and press Start when you are ready (a full table starts by itself). Friends can join between hands while a seat is free. Several all-ins make side pots, so everyone only plays for what they put in'], fr: ['🃏 Des tables de poker jusqu\'à 6 amis ! En ouvrant une table entre amis, choisis de 2 à 6 places, invite tes amis ou partage le code, puis appuie sur Lancer quand vous êtes prêts (une table pleine démarre toute seule). Un ami peut s\'asseoir entre deux mains s\'il reste une place. Plusieurs tapis font des pots de côté : chacun ne joue que ce qu\'il a mis'] },
     { id: '2026-11-03-poker', date: 'Nov 3, 2026', en: ['🃏 New in the Casino: Poker! Texas Hold\'em, 1 vs 1. Play the bot right away, or invite a friend to your table (or share its code). Pick a buy-in from 100 to 5,000 coins and play until someone runs out of chips; leave whenever you like and you cash out your chips. The bot plays fair: it never sees your cards. The house keeps 5% of every pot'], fr: ['🃏 Nouveau au casino : le Poker ! Texas Hold\'em, 1 contre 1. Joue tout de suite contre le bot, ou invite un ami à ta table (ou partage son code). Choisis une cave de 100 à 5 000 pièces et jouez jusqu\'à ce que l\'un n\'ait plus de jetons ; pars quand tu veux et tu encaisses tes jetons. Le bot joue loyalement : il ne voit jamais tes cartes. La maison garde 5 % de chaque pot'] },
     { id: '2026-11-03-bugs', date: 'Nov 3, 2026', en: ['🏆 Leaderboards: the monthly Top badge is now a small 👑/🥈/🥉 next to the name (🔥 for Hard), so it no longer covers names, coins and XP (reported by Alt, infinity and qwertyuiop)', '💬 Chat: your message no longer stays in the box after sending (reported by Niall, randomguy, Jacksonw and Idkwhatnamemyself), and duel chat messages no longer squeeze into one letter per line (Idkwhatnamemyself)', '🏅 Badges tab: badges are grouped by how rare they really are, like the collection titles. Exact Natural, Exact RTX 5090 and Important Birthday (one number each) are now with the Celestial badges, and Epic Obtainer counts the same badges you see in the Epic group (reported by Thermonuclear Bomb and Trial)', '🗼 Tower: the multipliers shown before you start are now the real ones (reported by infinity)', '0️⃣ Leading zeros no longer peek out next to your number at the end of a roll (reported by randomguy)', '⏩ Skip known badges counts your Normal and Hard rolls together, so it stays unlocked in Hard mode (reported by Jacksonw)', '🔥 Hard mode: your roll count and XP no longer show the Normal mode numbers for a minute after switching, and Infinite odds show as 0.00001% instead of "0.%" (reported by jsand)', '📈 Past 100,000 rolls, your lifetime XP keeps going up after each roll (reported by kaz)', '📦 Clicking outside a case while it opens now skips to your prize instead of closing it (reported by Ben good)', '⌨️ Keyboard ASMR wallpaper: typing on your real keyboard presses the keys too, with their sound (reported by LEVIATHAN)', '🔐 Lost your player because your device was wiped? Ask the creator for a recovery code and enter it in ⚙️ Settings. Players with 300+ rolls and no password get a reminder to set one (reported by Deadshot, CMC_Nate and Naet_161)'], fr: ['🏆 Classements : le badge Top du mois devient un petit 👑/🥈/🥉 à côté du pseudo (🔥 en Hard), il ne cache plus les pseudos, les pièces et l\'XP (signalé par Alt, infinity et qwertyuiop)', '💬 Chat : ton message ne reste plus dans la zone d\'écriture après l\'envoi (signalé par Niall, randomguy, Jacksonw et Idkwhatnamemyself), et les messages du chat des duels ne s\'écrasent plus en une lettre par ligne (Idkwhatnamemyself)', '🏅 Onglet Badges : les badges sont rangés selon leur vraie rareté, comme les titres de collection. Exact Natural, Exact RTX 5090 et Important Birthday (un seul nombre chacun) passent avec les Celestial, et Conquérant Epic compte les mêmes badges que le groupe Epic (signalé par Thermonuclear Bomb et Trial)', '🗼 Tour : les multiplicateurs affichés avant de commencer sont les vrais (signalé par infinity)', '0️⃣ Les zéros de tête ne dépassent plus à côté de ton nombre à la fin d\'un tirage (signalé par randomguy)', '⏩ Passer les badges connus compte tes tirages Normal et Hard ensemble : il reste débloqué en mode difficile (signalé par Jacksonw)', '🔥 Mode difficile : ton nombre de tirages et ton XP ne montrent plus ceux du mode normal pendant une minute après le changement, et les chances d\'un Infinite s\'affichent 0,00001 % au lieu de « 0.% » (signalé par jsand)', '📈 Au-delà de 100 000 tirages, ton XP à vie continue de monter après chaque tirage (signalé par kaz)', '📦 Cliquer à côté d\'une caisse pendant son ouverture passe directement au gain au lieu de la fermer (signalé par Ben good)', '⌨️ Fond Keyboard ASMR : taper sur ton vrai clavier enfonce aussi les touches, avec leur son (signalé par LEVIATHAN)', '🔐 Joueur perdu parce que ton appareil a été effacé ? Demande un code de récupération au créateur et entre-le dans ⚙️ Réglages. Les joueurs de 300 tirages ou plus sans mot de passe reçoivent un rappel pour en choisir un (signalé par Deadshot, CMC_Nate et Naet_161)'] },
@@ -2663,7 +2666,27 @@
     bump() { const n = this.n + 1; this.mem = n; try { sessionStorage.setItem('rngSessRolls', String(n)); } catch (e) { /* stockage bloqué : en mémoire */ } const el = $('#sess-rolls'); if (el) { el.textContent = sessRollsText(n); el.hidden = false; } },
   };
   const sessRollsText = n => `🔥 ${plural(n, 'roll')} this session`;
-  const sessRollsHTML = () => { const n = SessionRolls.n; return `<p class="sess-rolls" id="sess-rolls"${n ? '' : ' hidden'}>${n ? sessRollsText(n) : ''}</p>`; };
+  const sessRollsHTML = () => { const n = SessionRolls.n; return `<p class="sess-rolls" id="sess-rolls" data-sess role="button" tabindex="0" title="See this session's rolls"${n ? '' : ' hidden'}>${n ? sessRollsText(n) : ''}</p>`; };
+  // Détail de la session (idée de finnnnn, 2026-11-05) : les derniers tirages de ce mode, autant que le compteur de session
+  // (ceux d'un autre mode n'y sont pas), avec meilleurs, pires, raretés et XP.
+  function openSessionModal() {
+    const k = Math.min(SessionRolls.n, Store.rolls.length);
+    if (!k) return;
+    const from = Store.rolls.length - k, rows = Store.rolls.slice(from).map((r, j) => ({ i: from + j, n: r[0], xp: r[1], a: analysis(r[0]) }));
+    const xp = rows.reduce((x, r) => x + r.xp, 0), byXp = rows.slice().sort((x, y) => y.xp - x.xp);
+    const line = r => `<li><a href="javascript:void 0" data-roll="${r.i}"><span class="num-card sm" data-tier="${r.a.tier}">${r.a.str}</span></a>${tierPill(r.a.tier)}<b class="mono">${fmt(r.xp)} XP</b></li>`;
+    const tiers = Engine.TIER_ORDER.slice().reverse().map(t => [t, rows.filter(r => r.a.tier === t).length]).filter(([, c]) => c);
+    openModal(`
+      <h2>🔥 This session</h2>
+      <p class="panel-note">${plural(k, 'roll')} · ${fmt(xp)} XP · ${fmt(Math.round(xp / k))} XP per roll</p>
+      <div class="ss-cols">
+        <div><h3>Best rolls</h3><ul class="ss-list">${byXp.slice(0, 5).map(line).join('')}</ul></div>
+        ${k > 5 ? `<div><h3>Worst rolls</h3><ul class="ss-list">${byXp.slice(Math.max(5, k - 3)).reverse().map(line).join('')}</ul></div>` : ''}
+      </div>
+      <h3>Rarities</h3>
+      <div class="pill-row">${tiers.map(([t, c]) => `${tierPill(t)} <span class="mono">×${fmt(c)}</span>`).join(' ')}</div>
+      <div class="actions"><button class="btn" id="ss-close">Close</button></div>`, m => m.querySelector('#ss-close').addEventListener('click', closeModal));
+  }
   const SOLO_PAUSE = 1800; // ms minimum entre la fin d'une révélation visible et le tirage auto suivant
   // Rareté à laquelle le tirage auto s'arrête (choisie par le joueur, Mythic par défaut).
   const AUTO_STOPS = ['rare', 'epic', 'anomaly', 'mythic', 'celestial', 'divine', 'godlike', 'infinite'];
@@ -2672,7 +2695,8 @@
   // Mauvais tirage (idée de CococoC, 2026-10-20) : s'arrête sur Trash ou pire ; « never » ne s'arrête jamais
   // (Angelicide9) ; un seuil d'XP libre « xp:<n> » se tape à la main (WpBejs).
   const AUTO_LOW = ['trash', 'garbage', 'landwaste'];
-  const STOP_OK = v => AUTO_STOPS.includes(v) || v === 'never' || AUTO_LOW.map(t => `low:${t}`).includes(v) || /^xp:[1-9]\d{0,9}$/.test(v);
+  // Nouveau badge (idée de Daiquan, 2026-11-05) : s'arrête sur le premier tirage qui donne un badge jamais eu.
+  const STOP_OK = v => AUTO_STOPS.includes(v) || v === 'never' || v === 'newbadge' || AUTO_LOW.map(t => `low:${t}`).includes(v) || /^xp:[1-9]\d{0,9}$/.test(v);
   // Badges qui arrêtent aussi le tirage auto (idée de CococoC, 2026-10-28) : 5 au plus, choisis dans une petite fenêtre
   // avec recherche, gardés sur l'appareil (Store.settings.autoBadges). En plus du choix « stop on » : le tirage s'arrête
   // sur la rareté / l'XP / le mauvais tirage choisi OU sur un de ces badges (même avec « Never stop »), jamais sur un
@@ -2680,19 +2704,20 @@
   const AUTO_BADGES_MAX = 5;
   const autoBadges = () => (Array.isArray(Store.settings.autoBadges) ? Store.settings.autoBadges.filter(id => Engine.byId.has(id)).slice(0, AUTO_BADGES_MAX) : []);
   const autoBadgeHit = a => autoBadges().find(id => a.earnedIds.includes(id)) || null;
-  // Le tirage arrête-t-il l'auto-roll ?
-  const autoStops = a => {
+  // Le tirage arrête-t-il l'auto-roll ? fresh : il donne au moins un badge jamais eu.
+  const autoStops = (a, fresh = false) => {
     if (autoBadgeHit(a)) return true;
     const st = autoStop();
     if (st === 'never') return false;
+    if (st === 'newbadge') return fresh;
     if (st.startsWith('xp:')) return a.total >= Number(st.slice(3));
     if (st.startsWith('low:')) return TIER_RANK[a.tier] <= TIER_RANK[st.slice(4)];
     return TIER_RANK[a.tier] >= TIER_RANK[st];
   };
-  const stopToast = a => { const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit); if (b) return `🎯 Auto-roll stopped on ${b.emoji} ${b.label}: enjoy it!`; const st = autoStop(); return st.startsWith('xp:') ? `✨ Auto-roll stopped on ${fmt(a.total)} XP: enjoy it!` : st.startsWith('low:') ? `🗑️ Auto-roll stopped on ${cap(a.tier)}: what a roll!` : `✨ Auto-roll stopped on ${cap(a.tier)}: enjoy it!`; };
+  const stopToast = a => { const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit); if (b) return `🎯 Auto-roll stopped on ${b.emoji} ${b.label}: enjoy it!`; const st = autoStop(); if (st === 'newbadge') return '✨ Auto-roll stopped on a new badge: enjoy it!'; return st.startsWith('xp:') ? `✨ Auto-roll stopped on ${fmt(a.total)} XP: enjoy it!` : st.startsWith('low:') ? `🗑️ Auto-roll stopped on ${cap(a.tier)}: what a roll!` : `✨ Auto-roll stopped on ${cap(a.tier)}: enjoy it!`; };
   const autoStop = () => (STOP_OK(Store.settings.autoStop) ? Store.settings.autoStop : 'mythic');
   const kfmt = x => (x >= 1e6 ? `${x / 1e6}M` : `${x / 1e3}K`);
-  const soloAutoHTML = () => `<span class="solo-auto-box"><label class="room-auto solo-auto" title="Rolls again by itself after each reveal, until the rarity you chose"><input type="checkbox" id="solo-auto"${SoloAuto.on ? ' checked' : ''}><i aria-hidden="true"></i><span>Auto-roll</span></label><label class="solo-stop"><span>stop on</span><select id="solo-stop" aria-label="Rarity that stops auto-roll"><optgroup label="Rarity">${AUTO_STOPS.map(t => `<option value="${t}"${t === autoStop() ? ' selected' : ''} data-no-i18n>${cap(t)}${t === 'infinite' ? '' : '+'}</option>`).join('')}</optgroup><optgroup label="XP">${AUTO_XP.map(x => `<option value="xp:${x}"${`xp:${x}` === autoStop() ? ' selected' : ''} data-no-i18n>${kfmt(x)} XP+</option>`).join('')}${autoStop().startsWith('xp:') && !AUTO_XP.includes(Number(autoStop().slice(3))) ? `<option value="${autoStop()}" selected data-no-i18n>${fmt(Number(autoStop().slice(3)))} XP+</option>` : ''}<option value="xp:custom">Custom XP…</option></optgroup><optgroup label="Bad roll">${AUTO_LOW.map(t => `<option value="low:${t}"${`low:${t}` === autoStop() ? ' selected' : ''}>${cap(t)}${t === 'landwaste' ? '' : ' or worse'}</option>`).join('')}</optgroup><option value="never"${autoStop() === 'never' ? ' selected' : ''}>Never stop</option></select></label>${autoBadgesBtnHTML()}</span>`;
+  const soloAutoHTML = () => `<span class="solo-auto-box"><label class="room-auto solo-auto" title="Rolls again by itself after each reveal, until the rarity you chose"><input type="checkbox" id="solo-auto"${SoloAuto.on ? ' checked' : ''}><i aria-hidden="true"></i><span>Auto-roll</span></label><label class="solo-stop"><span>stop on</span><select id="solo-stop" aria-label="Rarity that stops auto-roll"><optgroup label="Rarity">${AUTO_STOPS.map(t => `<option value="${t}"${t === autoStop() ? ' selected' : ''} data-no-i18n>${cap(t)}${t === 'infinite' ? '' : '+'}</option>`).join('')}</optgroup><optgroup label="XP">${AUTO_XP.map(x => `<option value="xp:${x}"${`xp:${x}` === autoStop() ? ' selected' : ''} data-no-i18n>${kfmt(x)} XP+</option>`).join('')}${autoStop().startsWith('xp:') && !AUTO_XP.includes(Number(autoStop().slice(3))) ? `<option value="${autoStop()}" selected data-no-i18n>${fmt(Number(autoStop().slice(3)))} XP+</option>` : ''}<option value="xp:custom">Custom XP…</option></optgroup><optgroup label="Bad roll">${AUTO_LOW.map(t => `<option value="low:${t}"${`low:${t}` === autoStop() ? ' selected' : ''}>${cap(t)}${t === 'landwaste' ? '' : ' or worse'}</option>`).join('')}</optgroup><option value="newbadge"${autoStop() === 'newbadge' ? ' selected' : ''}>New badge</option><option value="never"${autoStop() === 'never' ? ' selected' : ''}>Never stop</option></select></label>${autoBadgesBtnHTML()}</span>`;
   const autoBadgesBtnHTML = () => { const k = autoBadges().length; return `<button type="button" class="solo-badges${k ? ' on' : ''}" id="solo-badges" title="Also stop auto-roll on badges you pick">🎯 <span>${k ? plural(k, 'badge') : 'Badges'}</span></button>`; };
   // Fenêtre de choix des badges : recherche, 5 au plus, enregistré à chaque clic (le tirage auto attend tant qu'elle est ouverte).
   function openAutoBadges() {
@@ -2730,6 +2755,9 @@
       if (!matchMedia('(pointer: coarse)').matches) q.focus(); // pas de clavier qui surgit sur téléphone
     });
   }
+  // Refus qui ne passeront pas en réessayant : compte suspendu (423), ou trop de joueurs neufs sur ce réseau (429 du
+  // plafond par adresse, fermes de bots du 2026-11-04). On montre le message du serveur et l'auto-roll s'arrête.
+  const blockedRoll = err => !!err && (err.status === 423 || (err.status === 429 && /^Too many new players/.test(err.message || '')));
   function stopSoloAuto() {
     SoloAuto.refused = 0;
     SoloAuto.on = false;
@@ -2738,6 +2766,19 @@
     if (box) box.checked = false;
     paintAutoBadge();
   }
+  // Écran allumé pendant l'auto-roll (idée de Jacksonw, 2026-11-05) : Screen Wake Lock, demandé tant que l'auto-roll
+  // tourne et que le réglage est sur on. Le navigateur le lâche tout seul quand l'onglet est caché : redemandé au retour.
+  const Wake = { lock: null, busy: false };
+  async function syncWake() {
+    const want = SoloAuto.on && Store.settings.wakeLock === 'on' && !document.hidden && 'wakeLock' in navigator;
+    if (want && !Wake.lock && !Wake.busy) {
+      Wake.busy = true;
+      try { Wake.lock = await navigator.wakeLock.request('screen'); Wake.lock.addEventListener('release', () => { Wake.lock = null; }); } catch (e) { /* refusé (batterie faible, page pas au premier plan) */ }
+      Wake.busy = false;
+    } else if (!want && Wake.lock) { const l = Wake.lock; Wake.lock = null; l.release().catch(() => {}); }
+  }
+  setInterval(syncWake, 2000);
+  document.addEventListener('visibilitychange', syncWake);
   function bindSoloAuto() {
     const box = $('#solo-auto');
     if (!box) return;
@@ -2822,30 +2863,30 @@
     } catch (err) {
       rollPending = false;
       if (err.status !== 429) clientEvt('bg_error'); // 429 = pause du serveur pas finie : on réessaie, rien n'est perdu
-      if (err.status === 403 || err.status === 409) { stopSoloAuto(); return; }
+      if (err.status === 403 || err.status === 409 || blockedRoll(err)) { stopSoloAuto(); if (blockedRoll(err)) toast(err.message, 6000); return; }
       scheduleSoloAuto(err.status === 429 ? 1500 : 5000); return;
     }
     rollPending = false;
     Collection.ensure();
-    const n = online.n, a = analysis(n);
+    const n = online.n, a = analysis(n), fresh = a.earnedIds.some(id => !Collection.badges.has(id));
     HdrCoins.soon();
     Store.addRoll(n, a.total, online.t, false);
     Collection.add(Store.rolls[Store.rolls.length - 1], Store.rolls.length - 1);
     SessionRolls.bump();
     // Page visible (autre page du site) : succès et quêtes comme un tirage normal.
     if (!document.hidden) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); }
-    if (noteBgRoll(n, a, online.t)) return;
+    if (noteBgRoll(n, a, online.t, fresh)) return;
     // Revenu sur l'écran de tirage pendant que ce tirage partait : il est montré dans le résumé, la suite reprend là.
     if (onRollPage() && !document.hidden) { flushAway(); scheduleSoloAuto(SOLO_PAUSE); return; }
     scheduleSoloAuto(1800);
   }
   // Compte un tirage fait sans révélation (onglet caché ou autre page) ; true si le tirage auto s'arrête dessus.
-  function noteBgRoll(n, a, t) {
+  function noteBgRoll(n, a, t, fresh = false) {
     if (!BgRolls.count) BgRolls.title = document.title;
     BgRolls.count++;
     if (!BgRolls.best || a.total > BgRolls.best.a.total) BgRolls.best = { n, a, t };
     if (document.hidden) document.title = `(${BgRolls.count}) ${BgRolls.title}`;
-    if (autoStops(a)) {
+    if (autoStops(a, fresh)) {
       stopSoloAuto(); BgRolls.stopped = { n, a, t };
       awaySave();
       if (document.hidden) document.title = `✨ ${cap(a.tier)}! ${BgRolls.title}`;
@@ -2943,7 +2984,7 @@
           if (!Number.isInteger(r.n) || r.n < 0 || r.n > Engine.MAX_ROLL || (r.mode === 'hard') !== Mode.hard) throw new Error('Bad roll from the server');
           return r;
         } catch (err) {
-          if (err.status === 409 || err.status === 429 || err.status === 403 || attempt >= 2) throw err;
+          if (err.status === 409 || err.status === 429 || err.status === 403 || err.status === 423 || attempt >= 2) throw err;
           if (!attempt) toast('The server is slow to answer, trying again…');
           await new Promise(resolve => setTimeout(resolve, 600 + 900 * attempt));
         }
@@ -2959,7 +3000,7 @@
       // Pièces relues à la fin de la révélation seulement : avant, le compteur montait pendant l'animation et trahissait
       // un bon tirage avant le 2e chiffre (kingston, 2026-10-21).
     } catch (err) {
-      if (err.status === 429 && SoloAuto.on) {
+      if (err.status === 429 && SoloAuto.on && !blockedRoll(err)) {
         clientEvt('auto_429'); rollPending = false; buttons.forEach(b => { b.disabled = false; });
         // Le serveur n'accepte qu'un tirage toutes les 8 s par compte : refusé deux fois d'affilée, c'est que le même compte
         // tire déjà dans un autre onglet ou sur un autre appareil. On le dit une fois par série au lieu de réessayer en
@@ -2985,6 +3026,13 @@
         rollPending = false;
         buttons.forEach(b => { b.disabled = false; });
         askName(() => startRoll(force), '', `"${Store.player.name}" is already taken by another player. Pick a new name.`, 'Save & roll');
+        return;
+      }
+      // Compte suspendu (423) ou trop de joueurs neufs sur ce réseau : le message du serveur, sans tirage local.
+      if (blockedRoll(err)) {
+        rollPending = false;
+        buttons.forEach(b => { b.disabled = false; });
+        toast(err.message, 6000);
         return;
       }
       const wasGoogle = !!Store.player.google;
@@ -3040,13 +3088,13 @@
     const auto = SoloAuto.on && !!online && !AUTO_HALT.includes(currentView);
     if (SoloAuto.on && !auto) stopSoloAuto();
     Collection.ensure();
-    const a = analysis(n);
+    const a = analysis(n), fresh = a.earnedIds.some(id => !Collection.badges.has(id));
     Store.addRoll(n, a.total, online ? online.t : Date.now(), !online);
     const index = Store.rolls.length - 1;
     Collection.add(Store.rolls[index], index);
     SessionRolls.bump();
     if (online) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); HdrCoins.soon(300); }
-    if (auto) { if (!noteBgRoll(n, a, online.t)) scheduleSoloAuto(SOLO_PAUSE); return; }
+    if (auto) { if (!noteBgRoll(n, a, online.t, fresh)) scheduleSoloAuto(SOLO_PAUSE); return; }
     const big = TIER_RANK[a.tier] >= TIER_RANK.mythic;
     toast(`🎲 Roll saved: ${a.str} (${cap(a.tier)}, ${fmt(a.total)} XP) · tap to see it`, big ? 12000 : 5000, big ? 'achv' : '', () => openRollModal(index));
   }
@@ -3061,7 +3109,8 @@
       notes.push(`<p class="new-note">✨ ${plural(list.length, 'new badge')}: ${list.slice(0, 4).map(b => `${b.emoji} ${esc(b.label)}`).join(', ')}${list.length > 4 ? '…' : ''}</p>`);
     }
     // Le nombre contient ton meilleur tirage d'avant (idée de spookiedookie, 2026-10-21) : un clin d'œil, sans XP.
-    if (!ctx.replay && ctx.index > 0) {
+    // Réglage « Best roll message » (idée de CococoC, 2026-11-05) : ces deux messages peuvent être coupés.
+    if (!ctx.replay && ctx.index > 0 && Store.settings.bestNote !== 'off') {
       let best = null;
       for (let i = 0; i < ctx.index; i++) { const r = Store.rolls[i]; if (!r[3] && (!best || r[1] > best[1])) best = r; }
       if (best && best[0] !== Number(a.str) && a.str.includes(String(best[0]))) notes.push(`<p class="new-note">👑 This number contains your best roll ever, <b class="mono">${esc(String(best[0]))}</b>!</p>`);
@@ -3074,6 +3123,12 @@
     if (ctx.replay) return `<p class="repeat-note">▶ Replay${ctx.replay.caption ? ` · <span data-no-i18n>${esc(ctx.replay.caption)}</span>` : ''} · nothing is rolled or counted</p>`;
     if (!ctx.online) notes.push('<p class="repeat-note">Offline roll: not on the leaderboard</p>');
     else if (ctx.online.bestToday) notes.push(`<p class="new-note">🏆 Your best roll today: #${ctx.online.dayRank} on <a href="#/leaderboard">today's leaderboard</a></p>`);
+    // Combien de fois ce nombre a déjà été tiré, tous joueurs (idée d'un ami de Sacha, 2026-11-05 ; api/_lib.js
+    // recordRoll). Mode normal seulement : le serveur n'envoie rien en difficile ni avant le rattrapage des historiques.
+    if (ctx.online && typeof ctx.online.seen === 'number') {
+      const seen = ctx.online.seen;
+      notes.push(seen ? `<p class="repeat-note">🔢 <b class="mono">${a.str}</b> was rolled ${fmt(seen)} ${seen === 1 ? 'time' : 'times'} before you · you're #${fmt(seen + 1)}</p>` : `<p class="new-note">🌟 Nobody had ever rolled <b class="mono">${a.str}</b> before you!</p>`);
+    }
     return notes.join('');
   }
 
@@ -3272,7 +3327,7 @@
       // Premier Divine ou mieux du mode normal : le mode difficile s'ouvre, annoncé une fois la révélation finie.
       if (ctx.online && !ctx.replay && !Mode.hard && ['divine', 'godlike', 'infinite'].includes(a.tier)) setHardOpen(true);
       if (SoloAuto.on && !ctx.replay) {
-        if (autoStops(a)) { stopSoloAuto(); toast(stopToast(a), 5000, 'achv'); }
+        if (autoStops(a, !!(ctx.newIds && ctx.newIds.size))) { stopSoloAuto(); toast(stopToast(a), 5000, 'achv'); }
         // Le résultat reste lisible au moins 1,8 s (0,9 s avant : un tirage pouvait défiler sans qu'on voie ses badges
         // ni son XP, surtout quand la page avait été ralentie et que la révélation se jouait d'un coup ; finnnnn, 2026-10-18).
         else scheduleSoloAuto(late ? 3000 : 1800);
@@ -3727,10 +3782,24 @@
         <div id="b-ach"><div class="panel"><div class="empty">${Store.player.name ? 'Loading your achievements…' : 'Roll once to start unlocking achievements and titles.'}</div></div></div>
         <div class="panel">
           <div class="panel-head"><h3 class="panel-title">Badge collection</h3></div>
+          <div id="c-fresh"></div>
           ${collectionHTML(Collection.badges.size, collState)}
         </div>
       </div>`;
-    mountCollection(localCollection(), collState);
+    // Badges trouvés depuis la dernière visite de cette page (idée de casmicgraything, 2026-11-05) : marqués NEW une fois,
+    // listés en haut de la collection. Gardés sur l'appareil, par mode ; la première visite ne marque rien.
+    const src = localCollection(), seenKey = Mode.hard ? 'hbadgesSeen' : 'badgesSeen', had = Store.settings[seenKey];
+    const owned = Engine.badges.filter(b => src.get(b.id)).map(b => b.id);
+    // La page se redessine (synchronisation de l'historique…) : les badges NEW de cette visite restent marqués une minute.
+    const kept = collState.freshAt && Date.now() - collState.freshAt < 60000 && collState.freshMode === Mode.hard ? collState.fresh : new Set();
+    collState.fresh = new Set([...kept, ...(Array.isArray(had) ? owned.filter(id => !had.includes(id)) : [])]);
+    collState.freshAt = Date.now(); collState.freshMode = Mode.hard;
+    Store.setSetting(seenKey, owned);
+    if (collState.fresh.size) {
+      const list = [...collState.fresh].map(id => Engine.byId.get(id)).sort((x, y) => y.score - x.score);
+      $('#c-fresh').innerHTML = `<p class="c-fresh">✨ ${plural(list.length, 'new badge')} since your last visit: ${list.map(b => `<span class="badge-pill" data-tier="${collTier(b)}" data-badge="${b.id}">${b.emoji} ${esc(b.label)}</span>`).join(' ')}</p>`;
+    }
+    mountCollection(src, collState);
     loadMyAchievements();
     // Vérificateur d'XP (idée d'un joueur, 2026-10-16) : n'importe quel nombre, calculé ici comme un tirage, mais affiché
     // exprès autrement qu'un tirage (cadre pointillé, « SIMULATION », pas de skin) : une capture ne peut pas passer pour un vrai.
@@ -3822,16 +3891,16 @@
       return `
         <div class="tier-block">
           <h3>${tierPill(tier)} <span class="muted mono">${foundInTier}/${all.length}</span></h3>
-          <div class="badge-grid">${list.map(b => collTileHTML(b, src.get(b.id))).join('')}</div>
+          <div class="badge-grid">${list.map(b => collTileHTML(b, src.get(b.id), state.fresh && state.fresh.has(b.id))).join('')}</div>
         </div>`;
     }).join('');
     $('#c-body').innerHTML = blocks || '<div class="empty">No badge matches.</div>';
   }
 
-  function collTileHTML(b, e) {
+  function collTileHTML(b, e, fresh = false) {
     return `
-      <button class="coll${e ? '' : ' missing'}"${e ? ` data-tier="${collTier(b)}"` : ''} data-badge="${b.id}">
-        <span class="top"><span class="emoji">${b.emoji}</span><span class="name">${esc(b.label)}</span><span class="ep-pill">${compact(b.score)}</span></span>
+      <button class="coll${e ? '' : ' missing'}${fresh ? ' coll-new' : ''}"${e ? ` data-tier="${collTier(b)}"` : ''} data-badge="${b.id}">
+        <span class="top"><span class="emoji">${b.emoji}</span><span class="name">${esc(b.label)}</span>${fresh ? '<span class="new-tag">NEW</span>' : ''}<span class="ep-pill">${compact(b.score)}</span></span>
         <span class="desc">${esc(b.desc)}</span>
         <span class="foot">${e
           ? `<span class="count">×${fmt(e.count)}</span><span>first: <span class="mono">${e.first}</span></span>`
@@ -3935,7 +4004,7 @@
           <div class="pf-stat"><span>All-time rank</span><b>${p.rank ? '#' + fmt(p.rank) : '–'}</b></div>
           <div class="pf-stat"><span>Badges</span><b>${found}<small>/${total}</small></b></div>
         </div>
-        <div class="pf-more">🎲 ${plural(p.rolls, 'roll')}${p.rolls ? ` · ${fmt(p.lifetime / p.rolls)} XP per roll` : ''}${me && p.spent ? ` · 🪙 ${fmt(p.spent)} coins spent${p.cases ? ` (${plural(p.cases, 'case')} opened)` : ''}` : ''}${p.uniq ? ` · 🔢 ${plural(p.uniq, 'different number')}` : ''}${p.questBest ? ` · 🔥 best quest streak ${plural(p.questBest, 'day')}` : ''}${d.played ? ` · ⚔️ ${fmt(d.won)} / ${fmt(d.played)} duels won` : ''}${p.clanMvp ? ` · 🎖️ Clan MVP ×${fmt(p.clanMvp)}` : ''}</div>
+        <div class="pf-more">🎲 ${plural(p.rolls, 'roll')}${p.rolls ? ` · ${fmt(p.lifetime / p.rolls)} XP per roll` : ''}${me && p.spent ? ` · 🪙 ${fmt(p.spent)} coins spent${p.cases ? ` (${plural(p.cases, 'case')} opened)` : ''}` : ''}${p.uniq ? ` · 🔢 ${plural(p.uniq, 'different number')}` : ''}${p.most ? ` · 🔁 most rolled <a href="javascript:void 0" class="mono" data-number="${p.most.n}" data-no-i18n>${esc(analysis(p.most.n).str)}</a> ×${fmt(p.most.c)}` : ''}${p.questBest ? ` · 🔥 best quest streak ${plural(p.questBest, 'day')}` : ''}${d.played ? ` · ⚔️ ${fmt(d.won)} / ${fmt(d.played)} duels won` : ''}${p.clanMvp ? ` · 🎖️ Clan MVP ×${fmt(p.clanMvp)}` : ''}</div>
       </section>
       <div class="lb-tabs pf-tabs" role="tablist" style="grid-template-columns:repeat(${TABS.length},1fr)">${TABS.map(([id, icon, label]) => `<button role="tab" data-ptab="${id}" class="${id === tab ? 'on' : ''}"><i aria-hidden="true">${icon}</i> ${label}</button>`).join('')}</div>
       <div class="pf-pane" data-pane="overview">
@@ -4676,7 +4745,7 @@
       btn.disabled = true;
       try {
         const next = await Online.shopAction(buy ? 'buy' : 'equip', skin.id);
-        toast(buy ? `${skin.emoji} ${skin.name} unlocked and equipped` : `${skin.emoji} ${skin.name} equipped`);
+        toast(buy ? `${skin.emoji} ${skin.name} ${autoEquip() ? 'unlocked and equipped' : 'unlocked, not equipped'}` : `${skin.emoji} ${skin.name} equipped`);
         drawShop(next);
       } catch (err) {
         btn.disabled = false;
@@ -4840,7 +4909,7 @@
     roulette: { goal: 'Guess where the ball stops.', how: ['Pick a chip, then click the bets you want: you can place several.', 'Press Spin: the ball lands on a number from 0 to 36.'], pays: ['Red, Black, Even, Odd, 1–18 or 19–36 pays 2×.', 'A group of 12 numbers pays 3×.', 'A single number pays 36×. The green 0 only pays a bet on 0.'], bets: 'Up to 1,000 coins per spin in total.' },
     bj: { goal: 'Get closer to 21 than the dealer, without going over.', how: ['Cards 2 to 10 count their number, J Q K count 10, an Ace counts 1 or 11.', 'Hit to take a card, Stand to stop, Double to double your bet for one last card.', 'The dealer draws until 17 or more.'], pays: ['Win: 2×. Tie: your bet comes back.', 'Blackjack (21 with your first two cards): 2.5×.', 'Lucky bonuses: 7-7-7, or 21 with 5 cards or more.'], bets: BETS_STD },
     // Poker (demandé par Sacha, 2026-11-03) : chiffres d'api/_poker.js et api/_holdem.js.
-    poker: { goal: 'Make the best 5-card hand, or make the other player fold.', how: ['You get 2 cards only you can see. 5 shared cards come in the middle: 3, then 1, then 1.', 'Each round: Check, Bet or Raise, Call, or Fold (give up the hand).', 'At the end, the best 5 cards out of your 2 and the 5 shared ones win the pot.', 'Play the bot right away, or invite a friend: you each have 30 seconds to play.', 'With friends, up to 6 players can sit at one table.'], pays: ['The winner of each hand takes the pot, minus 5% for the house.', 'Leave whenever you like: you cash out the chips in front of you.', 'Hands from best to worst: royal flush, straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card.'], bets: 'Buy-ins from 100 to 5,000 coins, blinds 1% and 2% of the buy-in.' },
+    poker: { goal: 'Make the best 5-card hand, or make the other player fold.', how: ['You get 2 cards only you can see. 5 shared cards come in the middle: 3, then 1, then 1.', 'Each round: Check, Bet or Raise, Call, or Fold (give up the hand).', 'At the end, the best 5 cards out of your 2 and the 5 shared ones win the pot.', 'Play the bot right away, or invite a friend: you each have 30 seconds to play.', 'With friends, up to 6 players can sit at one table.', 'Open tables: anyone can sit down, up to 6 players, bringing 20 to 100 big blinds.'], pays: ['The winner of each hand takes the pot, minus 5% for the house.', 'Leave whenever you like: you cash out the chips in front of you.', 'Hands from best to worst: royal flush, straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card.'], bets: 'Buy-ins from 100 to 5,000 coins, blinds 1% and 2% of the buy-in.' },
     btc: { goal: 'Buy crypto with coins and sell it when the price goes up.', how: ['The price is the real market price, live: 1 coin = 1 $.', 'Buy, wait, then sell: if the price went up, you get more coins back.', 'Leverage: bet on a rise (long) or a fall (short) with 2×, 3× or 5×.'], pays: ['Buying and selling each cost 1%.', 'With leverage, you can never lose more than your margin.'], bets: 'Trades from 10 to 50,000 coins. Game coins only: this is not real crypto.' },
   };
   function openHowTo(id) {
@@ -5011,7 +5080,7 @@
             <p class="panel-note g-result" id="bj-result"></p>
           </div>
           <div class="panel g-game" data-game="poker">
-            <div class="panel-head"><h3 class="panel-title">Poker</h3><span class="panel-note">Texas Hold'em · against the bot or up to 5 friends</span></div>
+            <div class="panel-head"><h3 class="panel-title">Poker</h3><span class="panel-note">Texas Hold'em · against the bot, your friends or anyone</span></div>
             <div id="pkr-body"><div class="empty">Loading…</div></div>
           </div>
           <div class="panel g-game" data-game="btc">
@@ -5176,14 +5245,14 @@
     });
     // ---- poker (demandé par Sacha, 2026-11-03) : Texas Hold'em à deux, contre le bot ou un ami (api/_poker.js). Tout
     // se décide sur le serveur ; la page sonde la table tant que l'onglet Poker est ouvert (vite quand le bot joue).
-    const PKR = Gamble.pkr || (Gamble.pkr = { buyin: 500, seats: 4, st: null, lobby: null, over: null, sig: '', timer: 0, busy: false, raise: 0, seen: { n: 0, mine: 0, board: 0, theirs: false }, friends: null, friendsAt: 0, clock: 0 });
+    const PKR = Gamble.pkr || (Gamble.pkr = { buyin: 500, seats: 4, ostake: 1, obuy: {}, st: null, lobby: null, over: null, sig: '', timer: 0, busy: false, raise: 0, seen: { n: 0, mine: 0, board: 0, theirs: false }, friends: null, friendsAt: 0, clock: 0 });
     const pkrBody = $('#pkr-body');
     const pkrK = n => (n >= 1000 ? `${n % 1000 ? (n / 1000).toFixed(1) : n / 1000}K` : String(n));
     const pkrCard = (c, fresh, i, cls = '') => cardHTML(c, fresh, i).replace('<span class="pcard', `<span class="pcard${cls ? ` ${cls}` : ''}`);
     const pkrSame = (a, b) => a.r === b.r && a.s === b.s;
     // Une ligne du journal : le pseudo à part (jamais traduit), puis le coup.
-    const PKR_ME = { fold: 'You fold', check: 'You check', join: 'You joined', leave: 'You left the table', gone: 'You left (timed out twice)', timeout: 'You ran out of time', out: 'You are out of chips' };
-    const PKR_THEY = { fold: 'folds', check: 'checks', join: 'joined the table', leave: 'left the table', gone: 'left (timed out twice)', timeout: 'ran out of time', out: 'is out of chips' };
+    const PKR_ME = { fold: 'You fold', check: 'You check', join: 'You joined', leave: 'You left the table', gone: 'You left (timed out twice)', away: 'You were away: cashed out', timeout: 'You ran out of time', out: 'You are out of chips' };
+    const PKR_THEY = { fold: 'folds', check: 'checks', join: 'joined the table', leave: 'left the table', gone: 'left (timed out twice)', away: 'was away and left', timeout: 'ran out of time', out: 'is out of chips' };
     const pkrLine = (e, st) => {
       const a = e.a != null ? fmt(e.a) : '', tail = e.d ? ` · ${e.d}` : '';
       if (e.m === 'hand') return `Hand #${a}`;
@@ -5195,6 +5264,25 @@
     // Liste d'amis à inviter, sans ceux déjà assis à la table.
     const pkrInvitable = st => { const at = new Set(((st && st.seats) || []).filter(Boolean).map(s => s.name)); return (PKR.friends || []).filter(f => !at.has(f.name)); };
     const pkrFriendSelect = st => `<select class="input" id="pkr-friend" aria-label="Friend">${pkrInvitable(st).map(f => `<option value="${esc(f.name)}" data-no-i18n>${f.status === 'online' ? '🟢 ' : ''}${esc(f.name)}</option>`).join('')}</select>`;
+    // Tables ouvertes (Sacha, 2026-11-04) : niveau de blinds, somme apportée (curseur), tables de ce niveau avec leurs
+    // joueurs. « Sit down » prend la plus remplie qui a une place (le serveur en ouvre une s'il n'y en a pas).
+    const pkoStake = st => { const all = (st.open && st.open.stakes) || []; return all[PKR.ostake] ? PKR.ostake : 0; };
+    const pkoAmount = st => { const s = st.open.stakes[pkoStake(st)], v = PKR.obuy[pkoStake(st)]; return v >= s.min && v <= s.max ? v : 50 * s.bb; };
+    const pkoSit = (st, n) => `Sit down · 🪙 ${fmt(n)}`;
+    const pkoHTML = st => {
+      if (!st.open || !st.open.stakes) return '';
+      const k = pkoStake(st), s = st.open.stakes[k], amount = pkoAmount(st), tables = st.open.tables.filter(x => x.stake === k);
+      const row = x => `<li class="pko-table"><span class="pko-names" data-no-i18n>${x.names.map(esc).join(', ')}</span><span class="mono pko-count">${x.players}/${x.max}</span>${x.players < x.max ? `<button class="btn small" data-pkr="ojoin" data-code="${esc(x.code)}">Join</button>` : '<span class="panel-note">Full</span>'}</li>`;
+      return `<div class="pkr-mode pko">
+          <h4>🌍 Open tables</h4>
+          <p class="panel-note">Anyone can sit down, up to 6 players. Bring what you want, play from the next hand and leave whenever you like.</p>
+          <div class="pkr-seats-pick"><span class="eyebrow">Blinds</span><div class="seg" role="group" aria-label="Blinds">${st.open.stakes.map((x, j) => `<button data-pkr="ostake" data-v="${j}" class="${j === k ? 'on' : ''}" data-no-i18n>${fmt(x.sb)} / ${fmt(x.bb)}</button>`).join('')}</div></div>
+          <label class="pko-amount"><span class="eyebrow">You bring</span><input type="range" id="pko-range" min="${s.min}" max="${s.max}" step="${s.bb}" value="${amount}" aria-label="Coins you bring"><b class="mono" id="pko-val">🪙 ${fmt(amount)}</b></label>
+          <ul class="pko-list" aria-label="Open tables">${tables.length ? tables.map(row).join('') : '<li class="panel-note">No table yet at these blinds: sit down and others can join you.</li>'}</ul>
+          <button class="btn-roll small" data-pkr="open" id="pko-sit">${pkoSit(st, amount)}</button>
+          ${st.friend ? `<p class="panel-note">Needs ${fmt(st.friend.rolls)} rolls and an account 3 days old · up to 🪙 ${fmt(st.friend.day)} a day at tables with other players (🪙 ${fmt(st.friend.left)} left today)</p>` : ''}
+        </div>`;
+    };
     // Salon : invitations, cave, contre le bot ou entre amis (2 à 6 places, demandé par Sacha le 2026-11-04).
     const pkrLobbyHTML = st => {
       const bb = 2 * Math.max(1, Math.round(PKR.buyin / 100)), friends = PKR.friends || [];
@@ -5203,6 +5291,7 @@
       return `<div class="pkr-lobby">
         ${(st.invites || []).map(x => `<div class="pkr-invite"><span>📨 <b data-no-i18n>${esc(x.name)}</b> invites you to a poker table</span><span class="mono">🪙 ${fmt(x.buyin)}</span><span class="pkr-row"><button class="btn-roll small" data-pkr="join" data-code="${esc(x.code)}">Join</button><button class="btn ghost" data-pkr="decline" data-code="${esc(x.code)}">Decline</button></span></div>`).join('')}
         ${last}
+        ${pkoHTML(st)}
         <div class="pkr-buyin"><span class="eyebrow">Buy-in</span><div class="seg" role="group" aria-label="Buy-in">${(st.buyins || [100, 250, 500, 1000, 2500, 5000]).map(v => `<button data-pkr="buyin" data-v="${v}" class="${v === PKR.buyin ? 'on' : ''}" data-no-i18n>${pkrK(v)}</button>`).join('')}</div><span class="panel-note">Blinds ${fmt(bb / 2)} / ${fmt(bb)}</span></div>
         <div class="pkr-modes">
           <div class="pkr-mode"><h4>🤖 Play the bot</h4><p class="panel-note">Starts right away. The bot plays fair: it never sees your cards.</p><button class="btn-roll small" data-pkr="bot">Sit down · 🪙 ${fmt(PKR.buyin)}</button></div>
@@ -5214,7 +5303,7 @@
             <form class="pkr-row" id="pkr-join"><input class="input mono" id="pkr-code" maxlength="6" placeholder="Table code" autocomplete="off" spellcheck="false" aria-label="Table code"><button class="btn" type="submit">Join</button></form>
           </div>
         </div>
-        <p class="panel-note pkr-rules">Everyone buys in the same amount. Play hands until one player has all the chips; leave whenever you like and you cash out your chips. The house keeps 5% of every pot.</p>
+        <p class="panel-note pkr-rules">At bot and friend tables, everyone buys in the same amount. Play hands until one player has all the chips; leave whenever you like and you cash out your chips. The house keeps 5% of every pot.</p>
       </div>`;
     };
     // Salle d'attente : qui est assis, les places libres, le code ; l'hôte lance la partie dès deux joueurs.
@@ -5231,7 +5320,7 @@
         <button class="btn ghost" data-pkr="leave">${host ? 'Cancel · everyone gets their coins back' : `Leave · get 🪙 ${fmt(st.buyin)} back`}</button>
       </div>`;
     };
-    const PKR_OVER = { bust: ['You are out of chips', '{opp} is out of chips!'], leave: ['You left the table', '{opp} left the table'], timeout: ['You timed out twice', '{opp} timed out twice'], idle: ['Table closed: nobody played for 2 minutes', 'Table closed: nobody played for 2 minutes'], cancel: ['You closed the table', 'The host closed the table'] };
+    const PKR_OVER = { away: ['You were away, so you left the table', '{opp} left the table'], bust: ['You are out of chips', '{opp} is out of chips!'], leave: ['You left the table', '{opp} left the table'], timeout: ['You timed out twice', '{opp} timed out twice'], idle: ['Table closed: nobody played for 2 minutes', 'Table closed: nobody played for 2 minutes'], cancel: ['You closed the table', 'The host closed the table'] };
     // Le texte de fin : à deux, on nomme l'adversaire ; à plusieurs, « tu as gagné la table » ou « les autres sont partis ».
     const pkrOverText = (st, o) => {
       if (o.mine || st.max <= 2 || o.reason === 'idle' || o.reason === 'cancel') return (PKR_OVER[o.reason] || PKR_OVER.leave)[o.mine || (o.reason === 'bust' && st.me && st.me.stack === 0) ? 0 : 1];
@@ -5301,6 +5390,8 @@
           </div>
           ${op.canRaise && op.maxTo > op.minTo ? `<div class="pkr-raise"><input type="range" id="pkr-slider" min="${op.minTo}" max="${op.maxTo}" step="1" value="${want}" aria-label="Raise amount" data-cur="${cur}">
             <span class="pkr-quick">${[['half', '½ pot', Math.round(cur + potCall / 2)], ['pot', 'Pot', Math.round(cur + potCall)], ['max', 'All-in', op.maxTo]].map(([id, label, v]) => `<button class="chip" data-pkr="size" data-v="${Math.min(op.maxTo, Math.max(op.minTo, v))}">${label}</button>`).join('')}</span></div>` : ''}`;
+      } else if (!h && st.open) {
+        actions = '<div class="pkr-actions"><span class="panel-note">Waiting for another player to sit down…</span></div>';
       } else if (h && h.done) {
         actions = `<div class="pkr-actions">${st.bot ? '<button class="btn-roll small" data-pkr="next">Next hand</button>' : ''}<span class="panel-note pkr-secs" data-secs="next">Next hand in a moment…</span></div>`;
       } else if (h) {
@@ -5308,7 +5399,7 @@
         actions = `<div class="pkr-actions">${me && me.out ? '<span class="panel-note">You play from the next hand.</span>' : ''}<span class="panel-note">Waiting for <b data-no-i18n>${esc(who ? who.name : opp.name)}</b>…</span><span class="panel-note mono pkr-secs" data-secs="turn"></span></div>`;
       }
       const lines = (st.log || []).filter(e => e.m !== 'hand').slice(-3).reverse();
-      const potRow = h && !h.done && h.pots && h.pots.length > 1
+      const potRow = !h ? '' : h && !h.done && h.pots && h.pots.length > 1
         ? `<span class="pkr-pots">${h.pots.map((p, k) => `<span class="pkr-pot mono">${k ? 'Side pot' : 'Main pot'} 🪙 ${fmt(p)}</span>`).join('')}</span>`
         : `<span class="pkr-pot mono">Pot 🪙 ${fmt(h ? h.pot : 0)}</span>`;
       const mid = `<div class="pkr-mid">${potRow}<div class="pkr-board">${board}</div>${result}</div>`;
@@ -5328,7 +5419,7 @@
       return `${felt}
         <div class="pkr-log" aria-live="polite">${lines.map(e => `<span>${pkrLine(e, st)}</span>`).join('')}</div>
         ${actions}
-        <div class="pkr-foot"><span class="panel-note">${h ? `Hand #${fmt(h.n)} · ` : ''}blinds ${fmt(st.sb)} / ${fmt(st.bb)} · buy-in 🪙 ${fmt(st.buyin)}</span>${st.status === 'play' ? `<span class="pkr-row pkr-foot-btns">${multi && pkrInvitable(st).length && st.seats.some(s => !s) ? `${pkrFriendSelect(st)}<button class="btn small" data-pkr="invite">📨 Invite</button>` : ''}<button class="btn ghost small" data-pkr="leave">Leave · cash out</button></span>` : ''}</div>`;
+        <div class="pkr-foot"><span class="panel-note">${h ? `Hand #${fmt(h.n)} · ` : ''}blinds ${fmt(st.sb)} / ${fmt(st.bb)} · ${st.open ? 'you brought' : 'buy-in'} 🪙 ${fmt(st.buyin)}</span>${st.status === 'play' ? `<span class="pkr-row pkr-foot-btns">${multi && !st.open && pkrInvitable(st).length && st.seats.some(s => !s) ? `${pkrFriendSelect(st)}<button class="btn small" data-pkr="invite">📨 Invite</button>` : ''}<button class="btn ghost small" data-pkr="leave">Leave · cash out</button></span>` : ''}</div>`;
     };
     const pkrRaiseLabel = (to, cur, op) => (to >= op.maxTo ? `All-in ${fmt(to)}` : cur === 0 ? `Bet ${fmt(to)}` : `Raise to ${fmt(to)}`);
     // Compte à rebours (tour de l'adversaire, main suivante) sans tout redessiner.
@@ -5374,7 +5465,7 @@
       const show = st.idle && PKR.over ? PKR.over : st, prev = PKR.st;
       PKR.st = show;
       if (currentView !== 'gamble' || !pkrBody.isConnected) return;
-      const sig = JSON.stringify(show, (k, v) => (k === 'left' || k === 'next' || k === 'coins' ? undefined : v)) + PKR.buyin + PKR.seats + (PKR.friends ? PKR.friends.length : 0);
+      const sig = JSON.stringify(show, (k, v) => (k === 'left' || k === 'next' || k === 'coins' ? undefined : v)) + PKR.buyin + PKR.seats + PKR.ostake + (PKR.friends ? PKR.friends.length : 0); // PKR.obuy : le curseur se met à jour seul
       if (!force && sig === PKR.sig) return;
       PKR.sig = sig;
       const keep = document.activeElement && document.activeElement.id === 'pkr-code' ? document.activeElement.value : null;
@@ -5403,6 +5494,11 @@
     Gamble.pkrStart = () => { if (!Store.player.name) { pkrBody.innerHTML = '<div class="empty">Roll once to start earning coins.</div>'; return; } if (PKR.st) pkrDraw(PKR.st, true); pkrFriends(); pkrLoad(); };
     Gamble.pkrStop = () => { clearTimeout(PKR.timer); clearInterval(PKR.clock); };
     pkrBody.addEventListener('input', e => {
+      if (e.target.id === 'pko-range') { // somme apportée : seulement le texte, pas de redessin (le curseur reste sous le doigt)
+        const v = Number(e.target.value); PKR.obuy[PKR.ostake] = v;
+        $('#pko-val').textContent = `🪙 ${fmt(v)}`; $('#pko-sit').textContent = window.RNGI18n ? window.RNGI18n.t(pkoSit(PKR.st, v)) : pkoSit(PKR.st, v);
+        return;
+      }
       if (e.target.id !== 'pkr-slider' || !PKR.st || !PKR.st.hand || !PKR.st.hand.op) return;
       PKR.raise = Number(e.target.value);
       const b = $('#pkr-raise-btn'); if (b) b.textContent = pkrRaiseLabel(PKR.raise, Number(e.target.dataset.cur), PKR.st.hand.op);
@@ -5413,7 +5509,7 @@
       PKR.busy = true; if (btn) btn.disabled = true;
       try {
         const st = await gamble('poker', extra);
-        if (['bot', 'create', 'join', 'again'].includes(extra.op)) { PKR.over = null; PKR.raise = 0; Online.shop().then(s => showCoins(s.coins)).catch(() => {}); }
+        if (['bot', 'create', 'join', 'again', 'open'].includes(extra.op)) { PKR.over = null; PKR.raise = 0; Online.shop().then(s => showCoins(s.coins)).catch(() => {}); }
         if (extra.op === 'act') { PKR.raise = 0; if (extra.move === 'fold') Sound.play('tick', { k: 0, soft: 1 }); }
         pkrDraw(st, true);
       } catch (err) { if (err.status && err.status < 500 && err.status !== 429) toast(err.message); else fail(err); if (btn) btn.disabled = false; pkrLoad(); return; } finally { PKR.busy = false; } // le serveur dit pourquoi (pas ton tour, pas ami…)
@@ -5425,6 +5521,8 @@
       const op = b.dataset.pkr;
       if (op === 'buyin') { PKR.buyin = Number(b.dataset.v); pkrDraw(PKR.st, true); return; }
       if (op === 'seats') { PKR.seats = Number(b.dataset.v); pkrDraw(PKR.st, true); return; }
+      if (op === 'ostake') { PKR.ostake = Number(b.dataset.v); pkrDraw(PKR.st, true); return; }
+      if (op === 'open' || op === 'ojoin') { const st = PKR.lobby || PKR.st, buyin = pkoAmount(st); return pkrSend(op === 'open' ? { op: 'open', stake: pkoStake(st), buyin } : { op: 'join', code: b.dataset.code, buyin }, b); }
       if (op === 'lobby') { PKR.over = null; return pkrSend({ op: 'ack' }, b); }
       if (op === 'size') { const s = $('#pkr-slider'); if (s) { s.value = b.dataset.v; s.dispatchEvent(new Event('input', { bubbles: true })); } return; }
       if (op === 'copy') { navigator.clipboard.writeText(PKR.st.code).then(() => toast('Code copied'), () => toast(PKR.st.code)); return; }
@@ -6545,7 +6643,7 @@
       btn.disabled = true;
       try {
         const next = await Online.shopAction(buy ? 'buywall' : 'wall', undefined, { wall: id });
-        toast(id === 'none' ? 'Back to the original background' : buy ? `${item.emoji} ${item.name} unlocked and on` : `${item.emoji} ${item.name} on`);
+        toast(id === 'none' ? 'Back to the original background' : buy ? `${item.emoji} ${item.name} ${autoEquip() ? 'unlocked and on' : 'unlocked, not equipped'}` : `${item.emoji} ${item.name} on`);
         drawShop(next);
       } catch (err) { btn.disabled = false; toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
     };
@@ -6760,7 +6858,7 @@
       btn.disabled = true;
       try {
         const next = await Online.shopAction(buy ? 'buysound' : 'sound', undefined, { sound: item.id });
-        if (buy) toast(`${item.name} sounds unlocked: they play on your next roll`);
+        if (buy) toast(autoEquip() ? `${item.name} sounds unlocked: they play on your next roll` : `${item.name} sounds unlocked, not equipped`);
         drawShop(next);
       } catch (err) {
         btn.disabled = false;
@@ -6859,7 +6957,7 @@
       btn.disabled = true;
       try {
         const next = await Online.shopAction(buy ? 'buybutton' : 'button', undefined, { button: id });
-        toast(id === Shop.MATCH ? 'Your button now follows your skin' : buy ? `${item.emoji} ${item.name} button unlocked and equipped` : `${item.emoji} ${item.name} button equipped`);
+        toast(id === Shop.MATCH ? 'Your button now follows your skin' : buy ? `${item.emoji} ${item.name} button ${autoEquip() ? 'unlocked and equipped' : 'unlocked, not equipped'}` : `${item.emoji} ${item.name} button equipped`);
         drawShop(next);
       } catch (err) {
         btn.disabled = false;
@@ -7754,7 +7852,9 @@
         + panel('Mute history', 'mutes that ended or that you lifted, newest first', hist.length ? hist.map(m => `<div class="o-report gc-mute-row"><div class="gc-mute-main"><div class="o-report-head">${who(m.name)}<span class="panel-note">by <span data-no-i18n>${esc(m.by)}</span> · ${relTime(m.t)}${m.lift ? ` · <b>lifted by <span data-no-i18n>${esc(m.lift.by)}</span></b>` : ''}</span></div>${why(m)}</div></div>`).join('') : '<div class="empty">No mute yet.</div>')
         + (d.readOnly ? '' : panel('About me', 'clear the "About me" line of a player\'s profile', '<form class="im-add bio-clear-form"><input class="input" name="name" placeholder="Player name" maxlength="20" autocomplete="off"><button class="btn">🗑️ Clear</button></form>'))
         // Code de récupération (2026-11-03) : pour un joueur qui a perdu son compte (appareil effacé, ni Google ni mot de passe).
-        + (d.readOnly ? '' : panel('Account recovery', 'a one-time code (7 days) that gives a lost player back to whoever types it in ⚙️ Settings. Only send it after checking it is really them.', '<form class="im-add recover-form"><input class="input" name="name" placeholder="Old player name" maxlength="20" autocomplete="off"><button class="btn">🔑 Create a code</button></form><p class="panel-note mono" id="recover-out" data-no-i18n></p>'));
+        + (d.readOnly ? '' : panel('Account recovery', 'a one-time code (7 days) that gives a lost player back to whoever types it in ⚙️ Settings. Only send it after checking it is really them.', '<form class="im-add recover-form"><input class="input" name="name" placeholder="Old player name" maxlength="20" autocomplete="off"><button class="btn">🔑 Create a code</button></form><p class="panel-note mono" id="recover-out" data-no-i18n></p>')
+          // Suspendre un joueur (fermes de bots signalées par jonahfr, 2026-11-04) : rien n'est effacé.
+          + panel('Suspend a player', 'for bots and cheaters: they can no longer roll, chat, gift, play or join anything, and leave the leaderboards and the online count. Nothing is deleted; Restore gives them access back (not their old leaderboard spots).', '<form class="im-add ban-form"><input class="input" name="name" placeholder="Player name" maxlength="20" autocomplete="off"><button class="btn" name="on" value="1">⛔ Suspend</button><button class="btn" name="on" value="0">↩️ Restore</button></form><p class="panel-note" id="ban-out"></p>'));
     };
     // ---- Modérateurs (Sacha, 2026-11-01), comme les Idea Managers : donner ou retirer le rôle, ce que chacun a fait
     // (silences, suppressions, signalements traités, silences que tu as levés) et leurs dernières actions, filtrables.
@@ -7788,6 +7888,14 @@
       if (rf && currentView === 'owner') {
         e.preventDefault(); const n = rf.elements.name.value.trim(); if (!n) return;
         Online.site('recoverCode', { name: n }).then(r => { const o = $('#recover-out'); if (o) o.textContent = `${r.name}: ${r.code} (${r.days} days, one use)`; }).catch(err => toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again'));
+        return;
+      }
+      const bn = e.target.closest('.ban-form');
+      if (bn && currentView === 'owner') {
+        e.preventDefault(); const n = bn.elements.name.value.trim(); if (!n) return;
+        const on = !(e.submitter && e.submitter.value === '0');
+        if (on && !confirm(window.RNGI18n.t(`Suspend ${n}? They can no longer play.`))) return;
+        Online.site('ban', { name: n, on }).then(r => { const o = $('#ban-out'); if (o) o.textContent = window.RNGI18n.t(`${r.name} is ${r.banned ? 'suspended' : 'restored'} (${fmt(r.total)} suspended in total)`); bn.elements.name.value = ''; }).catch(err => toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again'));
         return;
       }
       const f = e.target.closest('.gc-mod-add'); if (!f || currentView !== 'owner') return;
@@ -8225,7 +8333,6 @@
       const emojis = wireEmojis(m, () => input);
       const imgs = new Map();
       let dmLast = null; // dernière réponse, pour redessiner quand la barre des réactions s'ouvre
-      let loading = false;
       // Une image choisie (📷), collée (Ctrl/Cmd + V) ou glissée dans la conversation part tout de suite.
       const sendImage = async f => {
         if (!f || !/^image\//.test(f.type)) { if (f) toast('Pick an image'); return; }
@@ -8267,6 +8374,7 @@
         list.dataset.ready = '1';
       };
       Rx.on('dm', { send: async (t, emoji) => draw(await Online.friends('react', name, { t: Number(t), emoji })), redraw: () => { if (m.isConnected && dmLast) draw(dmLast); } });
+      let loading = false;
       const load = async () => {
         if (loading || document.hidden || !m.isConnected) return;
         loading = true;
@@ -9263,8 +9371,15 @@
     if (!document.hidden) lbTimer = setTimeout(() => { if (currentView === 'leaderboard') drawLeaderboard(); }, 60000);
   }
 
-  // XP à vie : des milliards possibles, affichés en abrégé (le détail au survol).
-  const compactXp = v => `<span title="${fmt(v)} XP">${v >= 1e6 ? compact(v) : fmt(v)} XP</span>`;
+  // XP à vie : des milliards possibles, affichés en abrégé (le détail au survol). Toujours 4 chiffres significatifs, tronqués
+  // comme compact (idée de jsand, 2026-11-05) : 1.956B, 10.63B, 392.5B, au lieu de 2B, 10.6B, 392.5B.
+  const compact4 = v => {
+    const n = Number(v) || 0, abs = Math.abs(n), unit = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']].find(([u]) => abs >= u);
+    if (!unit) return fmt(Math.trunc(n));
+    const x = n / unit[0], dec = Math.max(0, 4 - String(Math.trunc(Math.abs(x))).length);
+    return `${(Math.trunc(x * 10 ** dec + 1e-9) / 10 ** dec).toFixed(dec)}${unit[1]}`;
+  };
+  const compactXp = v => `<span title="${fmt(v)} XP">${v >= 1e6 ? compact4(v) : fmt(v)} XP</span>`;
   function lbRowHTML(e) {
     // Classement des pièces : pas de tirage à montrer, juste le solde.
     // Événement de la semaine : nombre de tirages du thème, ✓ quand l'objectif est atteint.
@@ -10317,6 +10432,7 @@
     // Aperçu d'un skin demandé hors de la grille du Shop (fenêtre de la cagnotte) ; la grille a son propre écouteur.
     { const pv = e.target.closest('[data-skin-preview]'); if (pv && !pv.closest('.skin-grid')) { e.preventDefault(); previewSkin(pv.dataset.skinPreview); return; } }
     if (e.target.closest('[data-news]')) { e.preventDefault(); openNews(); return; }
+    if (e.target.closest('[data-sess]')) { e.preventDefault(); openSessionModal(); return; }
     if (e.target.closest('[data-intro]')) { e.preventDefault(); openIntro(); return; }
     const badge = e.target.closest('[data-badge]');
     if (badge) { e.preventDefault(); openBadgeModal(badge.dataset.badge); return; }
@@ -10328,6 +10444,7 @@
     if (roll) { e.preventDefault(); openRollModal(Number(roll.dataset.roll)); }
   });
 
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-sess]')) { e.preventDefault(); e.stopPropagation(); openSessionModal(); } }, true);
   document.addEventListener('keydown', e => {
     const modalOpen = !!$('#modal-root').firstChild;
     if (e.key === 'Escape' && modalOpen) { closeModal(); return; }
