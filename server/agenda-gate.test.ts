@@ -160,11 +160,10 @@ describe("agenda escape-game gate", () => {
     expect(rngApp).toContain("poll = setInterval(loop, 5000);");
   });
 
-  it("presents the RNG update and keeps Express 5 routes compatible", () => {
-    expect(html).toContain("RNG Infinite évolue");
-    expect(html).toContain("Poker multijoueur");
-    expect(html).toContain("Nouvelles émotes");
-    expect(html).toContain('href="/rng"');
+  it("keeps the calendar free of the RNG news section and Express 5 routes compatible", () => {
+    expect(html).not.toContain("RNG Infinite évolue");
+    expect(html).not.toContain("class=\"rng-news\"");
+    expect(html).toContain("const RNG_URL = '/rng/index.html'");
     expect(storageProxy).toContain("/^\\/manus-storage\\/(.+)$/");
     expect(storageProxy).not.toContain('app.get("/manus-storage/*"');
     expect(readFileSync(resolve(process.cwd(), "server/index.ts"), "utf8")).not.toContain('app.get("*"');
