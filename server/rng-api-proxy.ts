@@ -21,6 +21,32 @@ const MAX_BODY_BYTES = 64 * 1024;
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX = 300;
 const hits = new Map<string, { started: number; count: number }>();
+const CACHE_MAX_BYTES = 512 * 1024;
+const CACHE_MAX_ENTRIES = 300;
+const AVATAR_MAP_TTL_MS = 25_000;
+const AVATAR_IMAGE_TTL_MS = 5 * 60_000;
+type CachedResponse = { status: number; contentType: string; cacheControl?: string; body: Buffer; expires: number };
+const responseCache = new Map<string, CachedResponse>();
+const responseLoads = new Map<string, Promise<CachedResponse>>();
+
+function getCached(pathname: string) {
+  const item = responseCache.get(pathname);
+  if (!item) return null;
+  if (item.expires <= Date.now()) {
+    responseCache.delete(pathname);
+    return null;
+  }
+  return item;
+}
+
+function setCached(pathname: string, item: CachedResponse) {
+  if (item.status < 200 || item.status >= 300 || item.body.length > CACHE_MAX_BYTES) return;
+  if (responseCache.size >= CACHE_MAX_ENTRIES) {
+    const oldest = responseCache.keys().next().value;
+    if (oldest) responseCache.delete(oldest);
+  }
+  responseCache.set(pathname, item);
+}
 
 function clientKey(req: Request) {
   // Do not trust a user-supplied X-Forwarded-For value. The public Agenda
@@ -72,34 +98,65 @@ export function registerRngApiProxy(app: Express) {
       return;
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12_000);
+    // Les lectures publiques d’avatars sont identiques pour tous les visiteurs.
+    // Un cache court évite de solliciter l’amont à chaque ouverture de page ; les
+    // écritures et toutes les autres routes continuent de passer directement.
+    const cacheable = req.method === "GET" && pathname === "/api/profile" &&
+      (new URL(upstreamPath, "http://agenda.invalid").searchParams.has("avatars") ||
+        new URL(upstreamPath, "http://agenda.invalid").searchParams.has("avatar"));
+    const cacheKey = cacheable ? upstreamPath : "";
+    const cached = cacheKey ? getCached(cacheKey) : null;
+    if (cached) {
+      res.status(cached.status).setHeader("content-type", cached.contentType);
+      if (cached.cacheControl) res.setHeader("cache-control", cached.cacheControl);
+      res.send(cached.body);
+      return;
+    }
+
+    const load = async (): Promise<CachedResponse> => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12_000);
+      try {
+        const hasBody = req.method !== "GET";
+        const upstream = await fetch(`${RNG_API_ORIGIN}${upstreamPath}`, {
+          method: req.method,
+          headers: hasBody
+            ? { "content-type": "application/json", accept: "application/json" }
+            : { accept: "application/json" },
+          body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+          signal: controller.signal,
+        });
+        const contentType = upstream.headers.get("content-type") || "application/json";
+        return {
+          status: upstream.status,
+          contentType,
+          cacheControl: upstream.headers.get("cache-control") || undefined,
+          body: Buffer.from(await upstream.arrayBuffer()),
+          expires: Date.now() + (upstreamPath.includes("avatar=") ? AVATAR_IMAGE_TTL_MS : AVATAR_MAP_TTL_MS),
+        };
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
+
     try {
-      const hasBody = req.method !== "GET";
-      const upstream = await fetch(`${RNG_API_ORIGIN}${upstreamPath}`, {
-        method: req.method,
-        headers: hasBody
-          ? { "content-type": "application/json", accept: "application/json" }
-          : { accept: "application/json" },
-        body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
-        signal: controller.signal,
-      });
-      const contentType = upstream.headers.get("content-type") || "application/json";
-      const cacheControl = upstream.headers.get("cache-control");
-      const contentLength = upstream.headers.get("content-length");
-      res.status(upstream.status).setHeader("content-type", contentType);
-      if (cacheControl) res.setHeader("cache-control", cacheControl);
-      if (contentLength) res.setHeader("content-length", contentLength);
-      // Les avatars sont des JPEG : ne jamais utiliser text() ici, qui corrompt les octets
-      // avant qu'Express ne les renvoie au navigateur.
-      res.send(Buffer.from(await upstream.arrayBuffer()));
+      const pending = cacheKey && responseLoads.get(cacheKey);
+      const result = pending || load();
+      if (cacheKey && !pending) responseLoads.set(cacheKey, result);
+      const response = await result;
+      if (cacheKey && !pending) {
+        responseLoads.delete(cacheKey);
+        setCached(cacheKey, response);
+      }
+      res.status(response.status).setHeader("content-type", response.contentType);
+      if (response.cacheControl) res.setHeader("cache-control", response.cacheControl);
+      res.send(response.body);
     } catch (error) {
+      if (cacheKey) responseLoads.delete(cacheKey);
       const message = error instanceof Error && error.name === "AbortError"
         ? "RNG server timeout"
         : "RNG server unavailable";
       res.status(502).json({ error: message });
-    } finally {
-      clearTimeout(timeout);
     }
   });
 }
