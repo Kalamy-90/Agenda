@@ -67,28 +67,28 @@
     { id: 'bakery', name: 'Bakery', emoji: '🥐', price: 1000, desc: 'Fresh bread and cookies' },
     // Halloween (idée de Deadshot, 2026-10-14) : en vente seulement jusqu'au 1er novembre (until), 666 pièces ; gardé
     // pour toujours par ceux qui l'ont acheté. Jamais dans une caisse.
-    { id: 'pumpkin', name: "Jack-o'-Lantern", emoji: '🎃', price: 1031, desc: 'Digits carved in a pumpkin, lit by a flickering candle · until November 1', until: '2026-11-01T00:00:00Z' },
-    { id: 'brew', name: "Witch's Brew", emoji: '🧪', price: 1313, desc: 'A bubbling green potion in a witch cauldron · until November 1', until: '2026-11-01T00:00:00Z' },
-    { id: 'haunted', name: 'Haunted', emoji: '👻', price: 666, desc: 'A haunted house, ghostly digits, a graveyard full of ghosts · until November 1', until: '2026-11-01T00:00:00Z' },
+    { id: 'pumpkin', name: "Jack-o'-Lantern", emoji: '🎃', price: 1031, desc: 'Digits carved in a pumpkin, lit by a flickering candle · until November 1', until: '2026-11-01T00:00:00Z', event: 'halloween' },
+    { id: 'brew', name: "Witch's Brew", emoji: '🧪', price: 1313, desc: 'A bubbling green potion in a witch cauldron · until November 1', until: '2026-11-01T00:00:00Z', event: 'halloween' },
+    { id: 'haunted', name: 'Haunted', emoji: '👻', price: 666, desc: 'A haunted house, ghostly digits, a graveyard full of ghosts · until November 1', until: '2026-11-01T00:00:00Z', event: 'halloween' },
     // Idée de Deadshot (2026-10-16) : des maisons du quartier, les portes s'ouvrent sur des bonbons en forme de chiffres ;
     // derrière les zéros de tête, la porte s'ouvre sur une maison vide.
-    { id: 'trickortreat', name: 'Trick or Treat', emoji: '🍬', price: 1100, desc: 'Doors open on number-shaped candy; zeros are empty houses · until November 1', until: '2026-11-01T00:00:00Z', idea: 'Deadshot' },
+    { id: 'trickortreat', name: 'Trick or Treat', emoji: '🍬', price: 1100, desc: 'Doors open on number-shaped candy; zeros are empty houses · until November 1', until: '2026-11-01T00:00:00Z', event: 'halloween', idea: 'Deadshot' },
     // Noël (idées de JBearr12 et Angelicide9, 2026-10-25) : Legendary limité, en vente jusqu'au 26 décembre (until).
-    { id: 'christmas', name: 'Christmas Morning', emoji: '🎄', price: 2512, desc: 'Six presents shaken under the tree pop open to reveal your digits, between two trees and twinkling lights · until December 26', until: '2026-12-26T00:00:00Z', idea: 'JBearr12' },
+    { id: 'christmas', name: 'Christmas Morning', emoji: '🎄', price: 2512, desc: 'Six presents shaken under the tree pop open to reveal your digits, between two trees and twinkling lights · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas', idea: 'JBearr12' },
     // Noël (événement de Noël, 2026-11-01) : une boule à neige, limitée comme Christmas Morning (jusqu'au 26 décembre,
     // jamais dans une caisse). Les chiffres sont figés dans l'eau sous le verre ; plus la rareté est haute, plus il y a
     // de paillettes dans la neige (js/skinfx.js).
-    { id: 'snowglobe', name: 'Snow Globe', emoji: '🔮', price: 1225, idea: 'Gray alt', desc: 'Digits frozen in a glass snow globe: shake it to roll, watch the snow settle; rarer rolls stir up more glitter · until December 26', until: '2026-12-26T00:00:00Z' },
+    { id: 'snowglobe', name: 'Snow Globe', emoji: '🔮', price: 1225, idea: 'Gray alt', desc: 'Digits frozen in a glass snow globe: shake it to roll, watch the snow settle; rarer rolls stir up more glitter · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Noël (événement de Noël, 2026-11-01) : des biscuits en pain d'épices, glace royale pochée à la révélation ; limité,
     // jamais dans une caisse (until), gardé pour toujours par ceux qui l'ont acheté.
-    { id: 'gingerbread', name: 'Gingerbread', emoji: '🍪', price: 1100, desc: 'Every digit is a gingerbread cookie: cutters press the dough while you roll, then the icing is piped on with a sparkle of sugar · until December 26', until: '2026-12-26T00:00:00Z' },
+    { id: 'gingerbread', name: 'Gingerbread', emoji: '🍪', price: 1100, desc: 'Every digit is a gingerbread cookie: cutters press the dough while you roll, then the icing is piped on with a sparkle of sugar · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Noël (événement de Noël, 2026-11-01) : un pull de Noël tricoté, chiffres en laine crème ; limité jusqu'au 26 décembre.
-    { id: 'sweater', name: 'Ugly Sweater', emoji: '🧶', price: 999, desc: 'Your digits get knitted row by row in cream wool on a festive red sweater with snowflakes, trees and a pom-pom; rare rolls get sequins and tinsel · until December 26', until: '2026-12-26T00:00:00Z' },
+    { id: 'sweater', name: 'Ugly Sweater', emoji: '🧶', price: 999, desc: 'Your digits get knitted row by row in cream wool on a festive red sweater with snowflakes, trees and a pom-pom; rare rolls get sequins and tinsel · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Thanksgiving (2026-11-26) : idée d'Idkwhatnamemyself (« une dinde qui se fait rôtir dans le nombre », 2026-11-01, à qui
     // revient la part de 5 %), avec R77 (les plumes, le look de dinde) et Kj13 (feuilles d'automne, limité jusqu'au soir de
     // Thanksgiving). Limité, jamais dans une caisse, jusqu'à la fin du 27 novembre heure du Pacifique (28 novembre 8 h UTC) :
     // le jeudi soir de Thanksgiving est passé partout aux États-Unis. 1 126 pièces (11/26).
-    { id: 'turkey', name: 'Turkey Roast', emoji: '🦃', price: 1126, idea: 'Idkwhatnamemyself', desc: 'Your digits roast golden-brown in front of a turkey\'s fanned tail, with autumn leaves falling; rare rolls throw feathers everywhere · until November 27', until: '2026-11-28T08:00:00Z' },
+    { id: 'turkey', name: 'Turkey Roast', emoji: '🦃', price: 1126, idea: 'Idkwhatnamemyself', desc: 'Your digits roast golden-brown in front of a turkey\'s fanned tail, with autumn leaves falling; rare rolls throw feathers everywhere · until November 27', until: '2026-11-28T08:00:00Z', event: 'thanksgiving' },
     // Idée d'un joueur (2026-10-14) : un skin pas cher, que de la mayonnaise et des flacons qui en giclent.
     { id: 'mayo', name: 'Mayo', emoji: '🥫', price: 250, desc: 'Squeeze bottles, piped mayonnaise, splat' },
     // Idée de Gunnar (2026-10-16) : les cousins du Mayo.
@@ -268,6 +268,106 @@
     // costs 6,666 » ; Demon est aussi l'ange déchu de Roanono (2026-11-03, « lumière sombre »). Legendary (premium).
     { id: 'angel', name: 'Angel', emoji: '🪽', price: 7777, desc: 'Digits of pure light, each under its own golden halo; great rolls spread a pair of feathered wings, and Divine rolls bring three', premium: true, idea: 'qwertyuiop' },
     { id: 'demon', name: 'Demon', emoji: '😈', price: 6666, desc: 'A fallen angel: digits branded in red on cracked obsidian under broken halos; great rolls unfold torn black wings over a burning circle of runes', premium: true, idea: 'qwertyuiop' },
+    // ==== Skins du 2026-11-05, lot 2 (idées de joueurs planifiées par Sacha ; scènes dans js/skinfx.js) ====
+    // Idée de finnnnn (2026-10-21) : un océan profond ; fusionnée avec Deadshot (2026-11-02 : poissons, requins, tortues,
+    // calmars, algues, une ancre une fois sur 50), YeeHao2 (2026-10-27 : une baleine) et LEVIATHAN (2026-10-29 : un
+    // léviathan qui domine le nombre). Le skin Ocean (700 pièces) reste tel quel.
+    { id: 'deepsea', name: 'Deep Sea', emoji: '🐋', price: 2600, desc: 'Glowing digits in the dark abyss while fish, turtles and squid swim by; great rolls bring a shark, Mythic rolls a whale, Divine rolls the leviathan, and once in a while an anchor drifts down', idea: 'finnnnn' },
+    // Idée de finnnnn (2026-11-05) : chaque chiffre est une bulle qui éclate pour laisser place au suivant ; dès Mythic, un
+    // pistolet à bulles en lance partout.
+    { id: 'bubble', name: 'Bubble', emoji: '🫧', price: 1400, desc: 'Every digit floats in a soap bubble that pops into the next one; Mythic rolls fire a bubble gun everywhere', idea: 'finnnnn' },
+    // Idée de kaz (2026-10-31, Legendary) : noir et blanc, les couleurs s'inversent à chaque chiffre, des chiffres chinois
+    // dans la brume pendant le tirage, des cercles du yin et du yang au fond ; même idée de JBearr12 (2026-11-01).
+    { id: 'yinyang', name: 'Yin and Yang', emoji: '☯️', price: 6000, desc: 'Black and white that swap with every digit; Chinese numerals roll in the mist, and great rolls bring a black and a white koi circling your number', premium: true, idea: 'kaz' },
+    // Promis à jia jun (2026-10-23) : « Frutiger aero skin ». Le style générique des bureaux des années 2000 (ciel, herbe,
+    // verre brillant, bulles), sans aucun logo.
+    { id: 'aero', name: 'Frutiger Aero', emoji: '🌐', price: 2200, desc: 'Glossy blue glass over a green hill: gel digits pop like drops, bubbles float up, and Mythic rolls bring ribbons of light and glowing butterflies', idea: 'jia jun' },
+    // ==== Skins du 2026-11-05, lot 3 (idées de joueurs planifiées par Sacha ; scènes dans js/skinfx.js) ====
+    // Promis à Mace_67 (2026-10-29) : les chiffres s'allument un à un dans le noir, puis le cadre s'allume quand le nombre
+    // est complet (il prend la couleur de la rareté quand elle sort).
+    { id: 'blackout', name: 'Blackout', emoji: '💡', price: 1700, desc: 'Pitch black: every digit flickers on like a light in the dark, then the border lights up in your rarity color; a bad roll cuts the power', idea: 'Mace_67' },
+    // Promis à Idkwhatnamemyself (2026-10-31) : « a skin where ur button and roll skin matches … whatever rarity u got from
+    // ur last ». Un cristal (et son bouton) à la couleur de la rareté du dernier tirage (html[data-last-tier], js/app.js).
+    { id: 'prism', name: 'Prism', emoji: '💠', price: 2600, desc: 'A cut crystal in the color of your last roll\'s rarity, button included; every digit splits the light into a rainbow, and the crystal turns to your new rarity when it lands', idea: 'Idkwhatnamemyself' },
+    // Idée de finnnnn (2026-10-21) : « make a painting skin with the rainbow colors ». De la peinture à l'huile sur une
+    // toile, un chiffre par couleur de l'arc-en-ciel (Graffiti, lui, est une bombe sur un mur).
+    { id: 'paint', name: 'Rainbow Paint', emoji: '🎨', price: 1800, desc: 'Thick oil paint on a canvas, one rainbow color per digit, each brushed on with a stroke; great rolls paint a rainbow over the card', idea: 'finnnnn' },
+    // Idée de finnnnn (2026-10-21) : « make a grass skin for all the no lifes ». Des chiffres tondus dans une pelouse.
+    { id: 'grass', name: 'Touch Grass', emoji: '🌱', price: 1500, desc: 'Digits mowed into a fresh striped lawn; clippings fly, daisies pop up on good rolls, and Mythic rolls bring butterflies and a little lawn mower. Go outside after', idea: 'finnnnn' },
+    // ==== Skins du 2026-11-05, lot 4 (idées de joueurs planifiées par Sacha ; scènes dans js/skinfx.js) ====
+    // Idée de finnnnn (2026-10-22) : « make an obsidian skin or something really strong ». Du verre volcanique taillé.
+    { id: 'obsidian', name: 'Obsidian', emoji: '🖤', price: 2200, desc: 'Polished volcanic glass: every digit is knapped out of the black stone with a sharp crack, and Mythic rolls split it with violet energy', idea: 'finnnnn' },
+    // Idée de R77 (2026-10-22) : une écurie, de la paille partout, le rouge et le brun d'une grange.
+    { id: 'stable', name: 'Horse Stable', emoji: '🐴', price: 1900, desc: 'A red barn door with hay everywhere: every digit lands with a clop and a horseshoe, horses poke their heads over the door on good rolls, and Mythic rolls bring a gallop', idea: 'R77' },
+    // Idée de jjcoolcid1 (2026-10-22) : des billes lancées contre des caisses ou des tonneaux qui éclatent et montrent le
+    // chiffre (sa propre version, sans oiseaux : la règle des marques).
+    { id: 'crates', name: 'Crate Smash', emoji: '📦', price: 1800, desc: 'Every digit hides in a wooden crate or barrel until a thrown ball smashes it open; Mythic rolls bring a barrage of colored balls', idea: 'jjcoolcid1' },
+    // Idée de yukitsunodaiscool (2026-10-22) : une grue lâche des briques sur les chiffres ; dès Mythic, une démolition.
+    { id: 'crane', name: 'Construction', emoji: '🏗️', price: 2000, desc: 'A crane drops every brick digit onto the site in a cloud of dust; Mythic rolls end in a big demolition', idea: 'yukitsunodaiscool' },
+    // ==== Skins du 2026-11-05, lot 5 (idées de joueurs planifiées par Sacha ; scènes dans js/skinfx.js) ====
+    // Idée de KMC (2026-10-22) : « a carnival robotic horse that goes across the numbers as you roll ». Un manège.
+    { id: 'carousel', name: 'Carousel', emoji: '🎠', price: 1900, desc: 'A fairground carousel: gilded digits bob like horses on their poles, a carousel horse rides across the top, and Mythic rolls set the whole ride spinning', idea: 'KMC' },
+    // Idée de Dylanrulez123 (2026-10-23) : « a void reaper ». Une silhouette encapuchonnée du vide, sans faux (pas d'armes).
+    { id: 'reaper', name: 'Void Reaper', emoji: '💀', price: 2600, desc: 'A hooded shadow of the void watches your roll: every digit is a soul it sends down, and Mythic rolls spread its cloak while souls circle your number', idea: 'Dylanrulez123' },
+    // Idée de leo (2026-10-24) : « also cyber punk ». Néon, pluie et glitch.
+    { id: 'cyber', name: 'Cyberpunk', emoji: '🌃', price: 2200, desc: 'Glitching neon digits in a rainy city; every digit snaps in through a glitch, and great rolls light up the skyline and the neon signs', idea: 'leo' },
+    // Idées de casmicgraything (2026-10-24 : un projecteur par chiffre, les lumières qui s'affolent dès Mythic ; 2026-10-29 :
+    // une scène, un rideau rouge, un grand projecteur final, des fleurs sur Mythic, des choux et un « BOO » sur un raté).
+    { id: 'stage', name: 'Stage', emoji: '🎭', price: 2400, desc: 'The curtain opens and a spotlight lands on every digit, then on the whole number; Mythic rolls bring golden light and roses, and bad rolls get cabbages and a BOO', idea: 'casmicgraything' },
+    // ==== Skins du 2026-11-05, lot 6 (idées de joueurs planifiées par Sacha ; scènes dans js/skinfx.js) ====
+    // Idée de finnnnn (2026-10-24) : des notes autocollantes qui se plaquent sur chaque chiffre.
+    { id: 'sticky', name: 'Sticky Notes', emoji: '🗒️', price: 1200, desc: 'Every digit is scribbled on a sticky note that slaps onto a cork board and gets pinned; great rolls cover the wall in notes', idea: 'finnnnn' },
+    // Idée de finnnnn (2026-10-25) : une pièce souvenir aplatie, ovale, avec un animal.
+    { id: 'souvenir', name: 'Souvenir Coin', emoji: '🪙', price: 1500, desc: 'A pressed souvenir penny: every digit is stamped into the copper oval by the crank press, and a golden dolphin jumps on Mythic rolls', idea: 'finnnnn' },
+    // Idée de Gray alt (2026-10-26, il proposait 7 000 pièces) : un canard en caoutchouc doré dans un trou noir miniature ;
+    // l'espace se courbe et, à la fin, le canard fait coin-coin et la réalité bugue. Legendary.
+    { id: 'ducksing', name: 'Duck Singularity', emoji: '🦆', price: 7000, desc: 'A golden rubber duck orbits a tiny black hole that bends your digits; when the number lands the duck quacks and reality glitches', premium: true, idea: 'Gray alt' },
+    // Idée de finnnnn (2026-10-26) : chaque anneau du mille-pattes rampe jusqu'à son chiffre.
+    { id: 'centipede', name: 'Centipede', emoji: '🐛', price: 1600, desc: 'Every digit is a body segment that crawls into place while the centipede\'s head leads the way; on Mythic rolls a giant one wraps around the card', idea: 'finnnnn' },
+    // ==== Skins du 2026-11-05, lot 7 (idées de joueurs planifiées par Sacha ; scènes dans js/skinfx.js) ====
+    // Idée d'IXOLAF2 (2026-10-26) : un crayon couché, les chiffres gravés dessus.
+    { id: 'pencil', name: 'Pencil', emoji: '✏️', price: 1200, desc: 'A yellow pencil lying sideways with every digit stamped in gold foil; shavings fly from the sharpener, and great rolls get scribbled around', idea: 'IXOLAF2' },
+    // Idées de DandoriNinja (2026-10-27) : « Pomeranian Overload », 19 poméraniens nains, un frisbee par chiffre, ils
+    // sautent de joie à la fin, avec des os et des balles de tennis.
+    { id: 'pom', name: 'Pomeranians', emoji: '🐶', price: 2000, desc: 'Nineteen teacup Pomeranians chase a frisbee to every digit, then all jump for joy among bones and tennis balls', idea: 'DandoriNinja' },
+    // Idée de finnnnn (2026-10-27) : des chiffres rouges et un nuage d'électrons.
+    { id: 'atom', name: 'Atom', emoji: '⚛️', price: 2000, desc: 'Every digit is a red nucleus with electrons orbiting it; great rolls wrap the card in a giant atom and Mythic rolls start a chain reaction', idea: 'finnnnn' },
+    // Idée de mark (2026-10-27) : une sorcière lance une potion sur chaque chiffre. Il la voulait limitée pour Halloween,
+    // passé : skin normal. Witch's Brew (le chaudron) est un autre skin.
+    { id: 'witch', name: 'Witch', emoji: '🧙', price: 1800, desc: 'A witch on her broom throws a potion at every digit and it appears in a puff of purple smoke; Mythic rolls swirl green magic around the card', idea: 'mark' },
+    // ==== Skins du 2026-11-05, lot 8 (idées de joueurs planifiées par Sacha ; scènes dans js/skinfx.js) ====
+    // Idée de Jguz01 (2026-10-27) : la police et la couleur d'un téléviseur noir et blanc.
+    { id: 'tv', name: 'Black & White TV', emoji: '📺', price: 1300, desc: 'An old black and white TV: snow, a rolling picture and glowing phosphor digits; great rolls go ON AIR', idea: 'Jguz01' },
+    // Idée de sennybex1 (2026-10-30, il proposait 1 800 pièces) : un damier rouge et noir comme Chess.
+    { id: 'checkers', name: 'Checkers', emoji: '⛀', price: 1800, desc: 'Every digit is a red or black checker that jumps into place and captures a piece; Mythic rolls crown them all: KING ME!', idea: 'sennybex1' },
+    // Idée de G8_floppa (2026-10-28) : « a skin that says (my IQ) and then it shows the number ».
+    { id: 'iq', name: 'My IQ', emoji: '🧠', price: 1000, desc: 'Your number, written on a test sheet as MY IQ: the red pen circles it and grades it, and Mythic rolls get the GENIUS stamp', idea: 'G8_floppa' },
+    // Idée de Dylanrulez123 (2026-10-28) : un skin cornichon assorti au bouton Pickle. Identifiant « dill » : « pickle »
+    // est déjà l'identifiant du bouton (un skin et un bouton ne partagent jamais un identifiant).
+    { id: 'dill', name: 'Pickle', emoji: '🥒', price: 1200, desc: 'A bumpy pickle that matches the Pickle button: every digit squishes in with a splash of brine, and Mythic rolls are a BIG DILL', idea: 'Dylanrulez123' },
+    // lot 9 du 2026-11-05 (idées de joueurs planifiées)
+    { id: 'menagerie', name: 'Menagerie', emoji: '🐇', price: 1600, desc: 'A little map where animals wander around your number; the longer you play, the more of them come, and every digit brings a new one', idea: 'kingston' },
+    { id: 'cafe', name: 'Café', emoji: '☕', price: 1500, desc: 'A cup of espresso: a pitcher pours coffee to reveal every digit in milk foam, and Mythic rolls draw a rosetta', idea: '0casmictechthing' },
+    { id: 'sentinel', name: 'Robot Sentinel', emoji: '🤖', price: 2400, desc: 'A little robot on Mars traces every digit with its green scanner beam; on Mythic rolls it spins for joy and starts a light show', idea: 'costoroll' },
+    { id: 'jigsaw', name: 'Jigsaw', emoji: '🧩', price: 900, desc: 'Every digit is a puzzle piece that snaps into place with a click; great rolls scatter puzzle pieces everywhere', idea: 'number 1' },
+    // lot 10 du 2026-11-05 (idées de joueurs planifiées)
+    { id: 'lunar', name: 'Night Market', emoji: '🏮', price: 1777, desc: 'A Lunar New Year night market: a red lantern floats up for every digit, steam rises from the stalls, and great rolls fill the sky with lanterns and red envelopes', idea: 'number 1' },
+    { id: 'cinema', name: 'Old Cinema', emoji: '🎞️', price: 2000, desc: 'A silent movie on a big black and white screen: the film glitches to reveal every digit, and great rolls blow the projector apart into gears, springs and wires', idea: 'number 1' },
+    { id: 'plane', name: 'Plane', emoji: '✈️', price: 1400, desc: 'A little plane flies through a cloud for every digit; Mythic rolls get a loop-the-loop with colored smoke', idea: 'casmicgraything' },
+    { id: 'warp', name: 'Lightspeed', emoji: '🚀', price: 2400, desc: 'Every digit takes you faster through space; then you slow down by an alien planet full of UFOs, and Mythic rolls bring you HOME to Earth', idea: 'casmicgraything' },
+    // lot 11 du 2026-11-05 (idées de joueurs planifiées)
+    { id: 'zodiac', name: 'Zodiac', emoji: '♈', price: 2200, desc: 'Every digit raises two zodiac signs in the colors of their elements, all twelve by the end; Mythic rolls spin a glowing horoscope wheel', idea: 'casmicgraything' },
+    { id: 'chronos', name: 'Chronos', emoji: '🕰️', price: 2600, desc: 'Clocks orbit a cosmic galaxy and every digit sits on a spinning dial; then a great eye of numerals opens behind your number, and Mythic rolls turn back time', idea: 'casmicgraything' },
+    { id: 'sweeper', name: 'Tile Sweeper', emoji: '🚩', price: 1300, desc: 'A retro tile board: every digit is a tile that clicks open while the little face watches; Mythic rolls clear the whole board', idea: 'costoroll' },
+    { id: 'mimic', name: 'Mimic', emoji: '🪙', price: 2000, desc: 'Six treasure chests rattle on a pirate deck at dusk and open on gold digits; the last one has teeth, and on Mythic rolls they are all mimics', idea: 'costoroll' },
+    // lot 12 du 2026-11-05 (idées de joueurs planifiées)
+    { id: 'egg', name: 'Fried Egg', emoji: '🍳', price: 900, desc: 'Every digit is an egg that cracks into a sizzling pan and lands in the yolk; then the pan explodes into golden sparks', idea: 'Gray alt' },
+    { id: 'gridiron', name: 'Gridiron', emoji: '🏈', price: 1800, desc: 'A football field with its yard lines: a ball spirals onto every digit, and Mythic rolls score a TOUCHDOWN in red, white and blue confetti', idea: 'casmicgraything' },
+    { id: 'earth', name: 'Earth', emoji: '🌍', price: 2400, desc: 'The Earth spins behind your number while satellites orbit and rockets fly by; Mythic rolls launch every rocket at once', idea: 'casmicgraything' },
+    { id: 'amethyst', name: 'Amethyst', emoji: '💎', price: 2200, desc: 'Your digits shine through a purple crystal; when the roll ends, the stone glows in the color of its rarity and cracks', idea: 'JAKECisthebest' },
+    // lot 13 du 2026-11-05 (idées de joueurs planifiées, les dernières)
+    { id: 'balloon', name: 'Water Balloon', emoji: '🎈', price: 1200, desc: 'Every digit is a water balloon that bursts on the fence and the water forms your number; Mythic rolls start a water fight under a rainbow', idea: 'Niall' },
+    { id: 'cube', name: 'Puzzle Cube', emoji: '🟥', price: 1500, desc: 'Every digit is a colored sticker that turns into place while a little puzzle cube twists beside the card; Mythic rolls solve it', idea: 'Matthew' },
     // Infinity : jamais vendu, seulement tiré dans la caisse Premium (caseOnly : identifiant de la caisse), à une chance
     // fixe (chance : 0,5 %) au lieu du poids 1 / prix. Son prix ne sert qu'au rangement et à sa rareté (Legendary) ;
     // premium : signature animée, rangé avec les skins légendaires, jamais porté par un bot.
@@ -365,7 +465,9 @@
     { id: 'synthwave', name: 'Synthwave', emoji: '🟣', price: 1200, desc: 'A neon grid rolling to the horizon' },
     // Idée de Me Cojoni (2026-10-20) : un fond galactique qui réagit à chaque tirage selon sa rareté (id « aether » :
     // « infinity » est déjà l'identifiant d'un skin).
-    { id: 'aether', name: 'Aether', emoji: '♾️', price: 6000, premium: true, desc: 'A galaxy around a glowing infinity sign that reacts to the rarity of every roll' },
+    // Idée d'Angelicide9 (2026-10-21, faite le 2026-11-05) : une bille de lumière parcourt le signe sans arrêt, plus vite
+    // selon la rareté du dernier tirage, et le signe brille de la couleur de cette rareté (arc-en-ciel pour Infinite).
+    { id: 'aether', name: 'Aether', emoji: '♾️', price: 6000, premium: true, desc: 'A galaxy around a glowing infinity sign: a ball of light races along it, faster the rarer your roll, and the sign glows in your roll\'s rarity colour' },
     { id: 'galaxy', name: 'Galaxy', emoji: '🌠', price: 1000, desc: 'A purple nebula with stars rushing past' },
     // Idée de JAKE (2026-10-17) : du code vert qui tombe, façon hacker.
     { id: 'hacker', name: 'Hacker', emoji: '💻', price: 900, desc: 'Green code raining down the screen' },
@@ -441,29 +543,67 @@
     { id: 'meteorshower', name: 'Meteor Shower', emoji: '☄️', price: 4000, premium: true, idea: 'Ggggssnoop', desc: 'Shooting stars streak over the hills at night; Rare+ rolls bring a meteor shower, bigger the rarer the roll, with fireballs on Mythic+' },
     // Idée de jia jun : une fête d'anniversaire.
     { id: 'party', name: 'Party', emoji: '🎈', price: 4000, premium: true, idea: 'jia jun', desc: 'Balloons float up past bunting, streamers and confetti; good rolls pop a balloon, and Mythic+ rolls pop a bunch in a shower of confetti' },
+    // Fonds d'idées de joueurs (tri de Sacha, 2026-11-05), lot « ciel et espace », dessinés en direct (js/wallfx.js). Des
+    // fonds normaux (ils entrent dans la caisse de fonds) : aucun ne réagit à la rareté des tirages.
+    // Idée d'IXOLAF2 : un ciel avec des avions qui passent de temps en temps (livrées inventées, aucune compagnie).
+    { id: 'blueskies', name: 'Blue Skies', emoji: '✈️', price: 1000, idea: 'IXOLAF2', desc: 'Clouds drift across a big blue sky; now and then a jet draws a long contrail or a little plane tows a banner by' },
+    // Idée de Ggggssnoop : la Voie lactée (id « milkynight » : « milkyway » est déjà un skin).
+    { id: 'milkynight', name: 'Milky Way', emoji: '🔭', price: 1100, idea: 'Ggggssnoop', desc: 'The Milky Way arcs over dark hills and a glowing tent: twinkling stars, a shooting star now and then and a slow satellite' },
+    // Idée de Ggggssnoop (« heaven's gate ») : une porte de lumière dans le ciel, sans aucun symbole religieux.
+    { id: 'skygate', name: 'Sky Gate', emoji: '✨', price: 1200, idea: 'Ggggssnoop', desc: 'A tall gate of light stands on a sea of clouds; its doors slowly swing open and golden rays pour through' },
+    // Lot « lieux » (2026-11-05), toujours des fonds normaux.
+    // Idée de qwertyuiop, aussi demandée par Jguz01 (« les 7 continents ») et ichi (« un fond monde »).
+    { id: 'worldmap', name: 'World Map', emoji: '🗺️', price: 1100, idea: 'qwertyuiop', desc: 'The seven continents in glowing dots slowly scroll by like a turning globe, with twinkling city lights and flights arcing between them' },
+    // Idée de whywhywaylon : les pyramides de Gizeh.
+    { id: 'pyramids', name: 'Pyramids', emoji: '🏜️', price: 1000, idea: 'whywhywaylon', desc: 'The three great pyramids and the sphinx at golden hour; a camel caravan crosses the dunes as sand drifts and a falcon circles' },
+    // Idée de finnnnn, assortie au bouton et au skin Ice : des pics de glace et une rivière gelée sous des montagnes enneigées.
+    { id: 'icecaps', name: 'Ice Caps', emoji: '🧊', price: 1000, idea: 'finnnnn', desc: 'Tall, pointy ice spires beside an icy river under snowy mountains; ice floes drift by, snow falls and the northern lights dance at night' },
+    // Idée de sennybex1 : un cirque, des animaux, des fanions, à manger, un obstacle, et la caméra qui tourne.
+    { id: 'circus', name: 'Circus', emoji: '🎪', price: 1100, idea: 'sennybex1', desc: 'Look up into a spinning big top: bunting, sweeping spotlights, an elephant rolling a ball, a juggling seal, a hoop and popping popcorn' },
+    // Lot « étranges » (2026-11-05). 4th Dimension est légendaire (finnnnn l'a demandé ainsi) : il réagit à la rareté des
+    // tirages, donc premium, hors caisse. Les quatre autres sont des fonds normaux.
+    // Idée de finnnnn : des formes qui se retournent dans la 4e dimension, des couleurs et des motifs qui changent.
+    { id: 'fourthdim', name: '4th Dimension', emoji: '🌀', price: 4500, premium: true, idea: 'finnnnn', desc: 'A glowing tesseract turns inside out through the fourth dimension over shifting patterns; Rare+ rolls send a wave of their colour, and Mythic+ rolls flip it inside out' },
+    // Idée de qwertyuiop : une dimension infernale, plutôt orange et rouge clair (un paysage, aucun symbole).
+    { id: 'avernus', name: 'Avernus', emoji: '🌋', price: 1100, idea: 'qwertyuiop', desc: 'A volcanic dimension under orange smoke: rivers of lava flow, embers rise, rocks float and a lava geyser erupts now and then' },
+    // Trois idées de jia jun : un pays en bonbons, un écran cassé, des liasses de billets (id « moneystacks » et
+    // « crackscreen » : « money » et « cracked » sont des skins).
+    { id: 'candyland', name: 'Candy Land', emoji: '🍭', price: 900, idea: 'jia jun', desc: 'Gumdrop hills, a chocolate river and giant spinning lollipops, with cotton candy clouds and falling sprinkles' },
+    { id: 'crackscreen', name: 'Cracked Screen', emoji: '📱', price: 800, idea: 'jia jun', desc: 'Your screen looks cracked from a corner, with glints on the broken glass and flickering dead pixels; click the background to crack it some more' },
+    { id: 'moneystacks', name: 'Stacks of Money', emoji: '💵', price: 1000, idea: 'jia jun', desc: 'Stacks of bills, piles of gold coins and gold bars in a vault, with bills fluttering down and coins sparkling' },
     // Fonds d'Halloween (idée de Deadshot, 2026-10-16) : dans l'onglet Limités, en vente jusqu'au 1er novembre.
-    { id: 'graveyard', name: 'Moonlit Graveyard', emoji: '🪦', price: 666, desc: 'Tombstones under a full moon, bats flying across', until: '2026-11-01T00:00:00Z' },
-    { id: 'pumpkins', name: 'Pumpkin Patch', emoji: '🎃', price: 777, desc: 'Glowing jack-o\'-lanterns in a foggy field', until: '2026-11-01T00:00:00Z' },
+    { id: 'graveyard', name: 'Moonlit Graveyard', emoji: '🪦', price: 666, desc: 'Tombstones under a full moon, bats flying across', until: '2026-11-01T00:00:00Z', event: 'halloween' },
+    { id: 'pumpkins', name: 'Pumpkin Patch', emoji: '🎃', price: 777, desc: 'Glowing jack-o\'-lanterns in a foggy field', until: '2026-11-01T00:00:00Z', event: 'halloween' },
     // Idée de 17black (un fond « limité », 2026-10-28) : des zombies rigolos qui rampent et traînent les pieds sous la
     // pleine lune. Limité comme les autres fonds d'Halloween (onglet Limités, hors caisse). Prévu jusqu'au 2 novembre,
     // retiré le 1er novembre avec tout Halloween pour laisser la place à Noël (demandé par Sacha, 2026-11-01). 1 031 pièces.
-    { id: 'zombiemoon', name: 'Zombie Moon', emoji: '🧟', price: 1031, idea: '17black', desc: 'Goofy zombies shamble and crawl across a misty graveyard under a full moon · Halloween 2026', until: '2026-11-01T00:00:00Z' },
+    { id: 'zombiemoon', name: 'Zombie Moon', emoji: '🧟', price: 1031, idea: '17black', desc: 'Goofy zombies shamble and crawl across a misty graveyard under a full moon · Halloween 2026', until: '2026-11-01T00:00:00Z', event: 'halloween' },
     // Fond de Noël (événement de Noël, 2026-11-01) : un petit village sous la neige, fenêtres allumées et cheminées qui
     // fument. Limité (onglet Limités, hors caisse), jusqu'au 26 décembre comme les skins de Noël. Proche du « Snowy Cabin »
     // d'IXOLAF2 (idée de 3 joueurs), crédité ; part de 5 % comme pour les skins depuis le 2026-11-05 (idée de qwertyuiop).
-    { id: 'snowvillage', name: 'Snowy Village', emoji: '🏘️', price: 777, idea: 'IXOLAF2', desc: 'Cozy houses with glowing windows under falling snow · until December 26', until: '2026-12-26T00:00:00Z' },
+    { id: 'snowvillage', name: 'Snowy Village', emoji: '🏘️', price: 777, idea: 'IXOLAF2', desc: 'Cozy houses with glowing windows under falling snow · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Fond de Noël (événement de Noël, 2026-11-01) : un salon, une cheminée qui crépite en bas de l'écran, des chaussettes
     // sur le manteau et la neige derrière la fenêtre. Limité (onglet Limités, hors caisse) jusqu'au 26 décembre.
-    { id: 'fireplace', name: 'Cozy Fireplace', emoji: '🔥', price: 1224, desc: 'A crackling fire, stockings on the mantel and snow at the window · until December 26', until: '2026-12-26T00:00:00Z' },
+    { id: 'fireplace', name: 'Cozy Fireplace', emoji: '🔥', price: 1224, desc: 'A crackling fire, stockings on the mantel and snow at the window · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Fond de Noël (événement de Noël, 2026-11-01) : un traîneau tiré par des rennes traverse le ciel étoilé toutes les
     // ~20 s. Limité comme les fonds d'Halloween (onglet Limités, hors caisse), jusqu'au 26 décembre.
-    { id: 'sleighnight', name: 'Sleigh Ride', emoji: '🛷', price: 1031, desc: 'A sleigh pulled by reindeer crosses a starry winter sky · until December 26', until: '2026-12-26T00:00:00Z' },
+    { id: 'sleighnight', name: 'Sleigh Ride', emoji: '🛷', price: 1031, desc: 'A sleigh pulled by reindeer crosses a starry winter sky · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Fond de Thanksgiving (2026-11-26) : idée de qwertyuiop (« un dîner de Thanksgiving, la nourriture sur une table »,
     // 2026-11-01), avec les feuilles d'automne de Kj13 derrière les fenêtres. Limité (onglet Limités, hors caisse), jusqu'à
     // la même date que le skin Turkey Roast. Comme pour tous les fonds, pas de part de 5 %.
-    { id: 'feast', name: 'Thanksgiving Dinner', emoji: '🥧', price: 1126, idea: 'qwertyuiop', desc: 'A table set for Thanksgiving: a roast turkey, pie, corn and candles, with autumn leaves falling outside the windows · until November 27', until: '2026-11-28T08:00:00Z' },
+    { id: 'feast', name: 'Thanksgiving Dinner', emoji: '🥧', price: 1126, idea: 'qwertyuiop', desc: 'A table set for Thanksgiving: a roast turkey, pie, corn and candles, with autumn leaves falling outside the windows · until November 27', until: '2026-11-28T08:00:00Z', event: 'thanksgiving' },
   ];
   const wallById = new Map(WALLPAPERS.map(w => [w.id, w]));
+  // Événements limités (demandé par Sacha, 2026-11-05) : l'onglet Limited est rangé par événement, un bloc par événement en
+  // cours (sa bannière, ses skins, ses fonds). Un événement fini sort de la boutique, mais ses objets restent ici et chez
+  // ceux qui les ont (inventaire du profil). L'an prochain : changer `ends` ici ET le `until` de ses objets (même date,
+  // vérifiée par tools/test-api.mjs ; le serveur lit `until`), et les dates écrites dans leurs descriptions.
+  const EVENTS = [
+    { id: 'halloween', name: 'Halloween', emoji: '🎃', ends: '2026-11-01T00:00:00Z', last: 'October 31' },
+    { id: 'thanksgiving', name: 'Thanksgiving', emoji: '🦃', ends: '2026-11-28T08:00:00Z', last: 'November 27' },
+    { id: 'christmas', name: 'Christmas event', emoji: '🎄', ends: '2026-12-26T00:00:00Z', last: 'December 25' },
+  ];
+  const eventById = new Map(EVENTS.map(e => [e.id, e]));
   const caseOnly = c => (c.wall || c.btn || c.snd || c.emo ? [] : SKINS.filter(s => s.caseOnly === c.id));
   // Ce qu'une caisse donne : un skin, ou un fond d'écran pour la caisse de fonds (des identifiants existent dans les deux
   // listes, comme galaxy ou sakura : toujours passer par la caisse), ou un bouton pour la caisse de boutons.
@@ -668,7 +808,7 @@
   // La caisse de boutons (moins chère que la Premium) s'ouvre aussi avec une clé Premium (2026-10-27), la caisse de sons
   // aussi (2026-10-28).
   const KEY_OPENS = { starter: ['starter'], premium: ['premium', 'starter', 'wallpaper', 'buttons', 'sounds', 'emotes'] }; // + émotes (2026-11-01)
-  const api = { ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
+  const api = { EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);

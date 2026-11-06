@@ -93,7 +93,15 @@
     set(n) { const el = document.getElementById('hdr-coins'); if (!el) return; el.hidden = !Store.player.name; el.querySelector('b').textContent = innerWidth <= 520 && n >= 10000 ? compact(n) : fmt(n); el.title = `${fmt(n)} coins`; },
     // Après un tirage (pièces gagnées) : une seule relecture, un peu après le dernier.
     soon(ms = 2500) { clearTimeout(this.timer); this.timer = setTimeout(() => this.refresh(), ms); },
-    refresh() { if (Store.player.name && !document.hidden) Online.shop().catch(() => {}); },
+    // Fond choisi dans un autre onglet ou sur un autre appareil (tayo, 2026-11-04) : rien ne le transmettait, il ne
+    // changeait qu'au rechargement. Cette relecture du solde (après un tirage, quand l'onglet revient) le reprend.
+    refresh() {
+      if (!Store.player.name || document.hidden) return;
+      Online.shop().then(st => {
+        if ((st.wall || '') === (Store.settings.wall || '') || document.documentElement.classList.contains('wall-trying')) return;
+        Store.setSetting('wall', st.wall || ''); paintWallpaper();
+      }).catch(() => {});
+    },
   };
   // Signale au serveur un cas anormal (compteur anonyme, une fois par nom et par visite) : voir api/site.js « evt ».
   const seenEvt = new Set();
@@ -106,10 +114,12 @@
     // navigateur n'envoie alors pas de requête de contrôle avant chaque appel (deux fois moins d'allers-retours).
     async attempt(base, pathname, options) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 6000);
+      // timeout : 6 s par défaut ; plus pour l'historique complet (voir history).
+      const { timeout = 6000, ...rest } = options;
+      const timer = setTimeout(() => ctrl.abort(), timeout);
       try {
-        const headers = API_PLAIN && base === API_BASE ? (options.body ? { 'Content-Type': 'text/plain' } : {}) : { 'Content-Type': 'application/json' };
-        const res = await fetch(base + pathname, { ...options, signal: ctrl.signal, headers });
+        const headers = API_PLAIN && base === API_BASE ? (rest.body ? { 'Content-Type': 'text/plain' } : {}) : { 'Content-Type': 'application/json' };
+        const res = await fetch(base + pathname, { ...rest, signal: ctrl.signal, headers });
         // Le serveur est en train de redémarrer : la requête n'a pas été traitée, on peut la rejouer ailleurs.
         if (base && base === API_BASE && (res.status === 502 || res.status === 503)) throw Object.assign(new Error(`HTTP ${res.status}`), { unreached: true });
         // Corps lu en entier : coupé par le délai (AbortError) ou illisible, une réponse « 200 » n'est pas une réponse.
@@ -117,7 +127,7 @@
         const raw = await res.text();
         let body = {};
         try { body = raw ? JSON.parse(raw) : {}; } catch (e) { if (res.ok) throw new Error('Bad response from the server'); }
-        if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { status: res.status, ...(body.locked ? { locked: true } : {}) });
+        if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { status: res.status, ...(body.locked ? { locked: true } : {}), ...(Number.isFinite(body.wait) ? { wait: body.wait } : {}) });
         return body;
       } catch (err) {
         // Échec réseau (TypeError) : rien n'est arrivé au serveur. Un délai dépassé, lui, a pu être traité.
@@ -251,9 +261,11 @@
       return this.request('/api/name', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, name, src: (() => { try { return localStorage.getItem('rng-first-src') || ''; } catch (e) { return ''; } })() }) });
     },
     // Sans "add" : renvoie tout l'historique du compte (ou, avec since, les tirages faits après). Avec "add" : y verse ces tirages.
+    // Historique complet : jusqu'à 100 000 tirages (près de 2 Mo) ; 6 s ne suffisaient pas sur un réseau lent, la lecture
+    // était coupée sans rien dire et l'appareil restait à 0 tirage à chaque connexion (CrazyMiner22, 2026-11-05).
     history(add, fetchAll = true, since) {
       const p = Store.player;
-      return this.request('/api/history', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, add, fetch: fetchAll, ...(since ? { since } : {}), ...(Mode.hard ? { mode: 'hard' } : {}) }) });
+      return this.request('/api/history', { method: 'POST', timeout: !add && fetchAll && !since ? 45000 : 6000, body: JSON.stringify({ playerId: p.id, secret: p.secret, add, fetch: fetchAll, ...(since ? { since } : {}), ...(Mode.hard ? { mode: 'hard' } : {}) }) });
     },
   };
 
@@ -366,7 +378,6 @@
       syncHeaderAvatar();
     },
   };
-  setInterval(() => { if (!document.hidden) Avatars.load(true); }, 30000);
   // Image introuvable (retirée entre-temps) : l'initiale reste.
   document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('av')) t.remove(); }, true);
   // Bouton du joueur en haut à droite : sa photo acceptée à la place de l'icône.
@@ -483,7 +494,12 @@
   const breadBite = n => document.querySelectorAll(ROLL_BUTTONS).forEach(b => { if (n > 0) b.dataset.bites = Math.min(6, n); else delete b.dataset.bites; });
   // Bouton Last Roll (idée de G8_floppa, 2026-11-01) : l'écran LCD lit --last-roll, une chaîne CSS posée sur la racine.
   // Sur l'écran de tirage, c'est le nombre d'avant celui qu'on regarde ; ailleurs, le dernier tiré.
-  const setLastRoll = roll => document.documentElement.style.setProperty('--last-roll', roll ? `"${Mode.pad(roll[0])}"` : `"${'-'.repeat(Mode.digits())}"`);
+  // Skin Prism (promis à Idkwhatnamemyself, 2026-10-31) : la carte et le bouton prennent la couleur de la rareté du dernier
+  // tirage, lue sur html[data-last-tier] (css/style.css). Sur l'écran de tirage, c'est celle du tirage d'avant, jusqu'à la révélation.
+  const setLastRoll = roll => {
+    document.documentElement.style.setProperty('--last-roll', roll ? `"${Mode.pad(roll[0])}"` : `"${'-'.repeat(Mode.digits())}"`);
+    try { if (roll) document.documentElement.dataset.lastTier = analysis(roll[0]).tier; else delete document.documentElement.dataset.lastTier; } catch (e) { /* moteur pas encore prêt */ }
+  };
   Store.onChange(() => { if (currentView !== 'result') setLastRoll(Store.rolls[Store.rolls.length - 1]); }); // historique synchronisé plus tard
   // Bouton Bubble Wrap (idée de Jguz01, 2026-11-01) : chaque appui fait éclater une bulle encore pleine, au hasard
   // (--bN à 0, css/buttons.css), avec son petit éclair ; quand les 16 ont éclaté, une feuille neuve. Le son du tirage
@@ -608,7 +624,9 @@
   // N pour zéro, pour garder la largeur de la case) ; le chiffre arabe gravé n'apparaît qu'à la pose (lisible).
   const ROMAN = ['N', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ'];
   const spinChar = card => (card && card.classList.contains('skin-matrix') ? MatrixRain.glyph()
-    : card && card.classList.contains('skin-greek') ? ROMAN[(Math.random() * 10) | 0] : String((Math.random() * 10) | 0));
+    : card && card.classList.contains('skin-greek') ? ROMAN[(Math.random() * 10) | 0]
+    : card && card.classList.contains('skin-yinyang') ? '零一二三四五六七八九'[(Math.random() * 10) | 0] // Yin and Yang : des chiffres chinois dans la brume (kaz, 2026-10-31)
+    : String((Math.random() * 10) | 0));
   // Badges Top 1 / 5 / 10 : remis à la fin de chaque mois aux dix premiers du classement du mois, gardés pour toujours
   // (voir api/_rank.js). award = { top: 1 | 5 | 10, month: 'AAAA-MM' } ; le serveur envoie le meilleur de chacun.
   const TOP_MARKS = { 1: ['👑', 'Top 1', 'gold'], 5: ['🥈', 'Top 5', 'silver'], 10: ['🥉', 'Top 10', 'bronze'] };
@@ -1186,12 +1204,17 @@
     if (onMount) onMount(backdrop.querySelector('.modal'));
   }
 
-  // Les vidéos de bande-annonce sont retirées de l'intégration Agenda pour alléger le déploiement.
-  // Le bouton conserve une présentation visuelle sans référencer un fichier absent.
+  // Trailer : la vidéo (33 Mo) ne se charge qu'au clic ; sur un téléphone tenu droit, c'est la version verticale.
   const playIcon = () => '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>';
   function openTrailer() {
     const tall = window.matchMedia('(max-width: 720px) and (orientation: portrait)').matches, f = tall ? '9x16' : '16x9';
-    openModal(`<img class="trailer-video${tall ? ' tall' : ''}" src="media/trailer-${f}.jpg" alt="RNG∞ trailer preview"><p class="panel-note" style="margin:.7rem 0 0;text-align:center">The full trailer is not included in the Agenda integration.</p>`, m => { m.classList.add('wide'); if (tall) m.classList.add('tall'); });
+    openModal(`<video class="trailer-video${tall ? ' tall' : ''}" src="media/trailer-${f}.mp4" poster="media/trailer-${f}.jpg" controls autoplay playsinline preload="auto"></video>`, m => {
+      m.classList.add('wide');
+      if (tall) m.classList.add('tall');
+      const video = m.querySelector('video');
+      video.focus(); // Espace = lecture / pause
+      video.play().catch(() => { /* lecture automatique refusée : les commandes restent là */ });
+    });
   }
 
   // Dons facultatifs (« Buy me a coffee ») : PayPal, ou USDT / USDC sur le réseau Ethereum. Aucun avantage en jeu.
@@ -1372,6 +1395,15 @@
     if (!fresh.length || (currentView === 'gamble' && Gamble.tab === 'poker')) return;
     const x = fresh[fresh.length - 1];
     toast(`🃏 ${x.name} invites you to play poker · tap to join`, 7000, 'achv', () => { Gamble.tab = 'poker'; if (currentView === 'gamble') renderGamble(); else location.hash = '#/gamble'; });
+  }
+  // Défi d'échecs d'un ami (api/_chess.js, 2026-11-06), lu avec la relève des cadeaux, comme les invitations au poker.
+  const chessSeen = new Set();
+  function announceChess(list) {
+    const fresh = list.filter(x => !chessSeen.has(x.code));
+    fresh.forEach(x => chessSeen.add(x.code));
+    if (!fresh.length || (currentView === 'gamble' && Gamble.tab === 'chess' && !(Gamble.ch && Gamble.ch.view === 'bot'))) return; // pendant une partie contre le bot, le salon n'est pas à l'écran
+    const x = fresh[fresh.length - 1];
+    toast(`♟️ ${x.name} challenges you to chess · tap to answer`, 7000, 'achv', () => { Gamble.tab = 'chess'; if (currentView === 'gamble') renderGamble(); else location.hash = '#/gamble'; });
   }
   function announceBigRolls(rows) {
     if (!rows.length || Store.settings.friendAlerts === 'off') return;
@@ -2133,7 +2165,7 @@
       Collection.built = false; // autre joueur : l'historique de l'appareil a pu être vidé (Store.setIdentity)
       if (data.name) Store.setPlayerName(data.name);
       closeModal();
-      const restored = await syncHistory().catch(() => 0);
+      const restored = await syncHistory().catch(retrySync);
       if (data.bonus) { toast(`🪙 +${data.bonus} coins for linking your Google account`, 5000, 'achv'); Sound.play('lock', { i: 5 }); if (Store.settings.coins != null) Store.setSetting('coins', Store.settings.coins + data.bonus); }
       else toast(`Signed in as ${data.email || 'your Google account'}${restored ? ` · ${plural(restored, 'roll')} restored` : ''}`);
       const next = afterGoogle;
@@ -2153,19 +2185,24 @@
   // compté que cet appareil connaît (since) ; l'historique entier (jusqu'à 100 000 tirages) une fois par jour et par
   // joueur, et à chaque connexion (nouvel identifiant : pas encore de date).
   const FULL_SYNC_MS = 86400000;
-  const fullKey = () => `histFull:${Store.player.id}${Mode.hard ? ":hard" : ""}`;
+  // Connexion dont l'historique n'a pas pu être lu (réseau lent) : on le dit et on réessaie, au lieu d'un compte qui
+  // semble vide (CrazyMiner22, 2026-11-05).
+  const retrySync = () => { toast('Your rolls are still loading, they will appear in a moment', 5000); setTimeout(() => syncHistory().catch(() => {}), 5000); return 0; };
+  const fullKey = (id = Store.player.id) => `histFull:${id}${Mode.hard ? ":hard" : ""}`;
   let syncing = null;
   function syncHistory() {
     if (!Store.player.google && !Store.player.name) return Promise.resolve(0);
     if (!syncing) {
+      // Joueur fixé au départ : s'il change pendant la lecture (connexion), ce n'est pas son historique complet.
+      const id = Store.player.id;
       syncing = (async () => {
         try {
-          let lastFull = 0; try { lastFull = Number(localStorage.getItem(fullKey())) || 0; } catch (e) { lastFull = 0; }
+          let lastFull = 0; try { lastFull = Number(localStorage.getItem(fullKey(id))) || 0; } catch (e) { lastFull = 0; }
           let since = 0;
           if (Date.now() - lastFull < FULL_SYNC_MS) for (let i = Store.rolls.length - 1; i >= 0; i--) if (!Store.rolls[i][3]) { since = Store.rolls[i][2]; break; }
           const mode = Mode.name;
           const server = await Online.history(undefined, true, since || undefined);
-          if (Mode.name !== mode) return 0; // mode changé pendant la lecture : ces tirages sont ceux de l'autre mode
+          if (Mode.name !== mode || Store.player.id !== id) return 0; // mode ou joueur changé pendant la lecture
           const part = !!(since && server.since === since); // un ancien serveur renvoie tout : traité comme une lecture complète
           const onServer = Store.rollSet(server.rolls);
           // Lecture partielle : on ne juge que les tirages nettement plus récents (une minute de marge, voir rollSet).
@@ -2174,7 +2211,7 @@
           const localOnly = Store.rolls.filter(r => r[2] > after && !r[3] && !onServer.has(r[0], r[2])).map(r => [r[0], r[2]]);
           const added = Store.mergeRolls(server.rolls, n => Engine.scoreOf(n));
           if (mode !== 'hard') for (let i = 0; i < localOnly.length; i += 2000) await Online.history(localOnly.slice(i, i + 2000), false);
-          if (!part) try { localStorage.setItem(fullKey(), String(Date.now())); } catch (e) { /* stockage bloqué : tout relire la prochaine fois */ }
+          if (!part) try { localStorage.setItem(fullKey(id), String(Date.now())); } catch (e) { /* stockage bloqué : tout relire la prochaine fois */ }
           // L'XP affiché ne compte que les tirages présents sur le compte : c'est le même total qu'au classement.
           const marked = Store.markOffline(onServer, undefined, undefined, after);
           if (added || marked) {
@@ -2310,7 +2347,7 @@
       Collection.built = false; // autre joueur : l'historique de l'appareil a pu être vidé (Store.setIdentity)
       Store.setPlayerName(data.name);
       closeModal();
-      const restored = await syncHistory().catch(() => 0);
+      const restored = await syncHistory().catch(retrySync);
       toast(`Signed in as ${data.name}${restored ? ` · ${plural(restored, 'roll')} restored` : ''}`, 3500, 'achv');
       route();
     } catch (err) { btn.disabled = false; toast([401, 429].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
@@ -2355,6 +2392,42 @@
   // Journal des mises à jour : un rond en bas à gauche, au-dessus du lien GitHub, avec une pastille tant que la
   // dernière entrée n'a pas été lue sur cet appareil. Les textes sont écrits dans les deux langues (pas traduits au vol).
   const UPDATES = [
+    { id: '2026-11-06-chess', date: 'Nov 6, 2026', en: ['♟️ New in the Casino: Chess (idea by Sacha)! Practice against the bot at 3 levels, for free. Or challenge a friend, post an open challenge, or share a game code, and bet 50 to 1,000 coins: the winner takes both bets, minus 5% for the house, and a draw gives the bets back. Clocks of 3+2, 5+3 or 10+0, draw offers, and friendly games without coins. Bets need 300 rolls and an account 3 days old, and share the 2,500 coins a day limit with poker'], fr: ['♟️ Nouveau au casino : les Échecs (idée de Sacha) ! Entraîne-toi gratuitement contre le bot, à 3 niveaux. Ou défie un ami, publie un défi ouvert à tous, ou partage un code de partie, et mise de 50 à 1 000 pièces : le gagnant prend les deux mises, moins 5 % pour la maison, et une nulle rend les mises. Pendules 3+2, 5+3 ou 10+0, propositions de nulle, et parties amicales sans pièces. Les mises demandent 300 tirages et un compte de 3 jours, et partagent la limite de 2 500 pièces par jour avec le poker'] },
+    { id: '2026-11-06-bugs', date: 'Nov 6, 2026', en: [
+      '💬 Chat: your message is cleared as soon as you press Send, so it no longer stays in the box (reported by Tumored)',
+      '🧭 The menu stays clickable during a roll, auto-roll too: open the Shop or the Casino any time, your roll is saved and shown in a message (reported by KMC and Stepa)',
+      '🤖 Auto-roll no longer says your account is rolling on another device when you come back from another page, and a Roll click during the short pause between two rolls now waits instead of doing nothing (reported by GamblrGod)',
+      '🖼️ Your wallpaper reacts to rolls made while you are on another page, and a wallpaper picked in another tab shows up without a refresh (reported by shadow2 and tayo)',
+      '🔐 Signing in on a new device with a big history: your rolls now finish loading on slow networks instead of showing 1 roll (reported by CrazyMiner22)',
+      '💡 Creators who change their name keep their items in "Your creations" and keep getting their 5% share (reported by casmictechthing)',
+      '⚔️ Duels: a player who left is no longer waited for, players who join mid-game no longer show negative points, and "Duel unavailable" now says the real reason (reported by 123, Jacksonw, Jguz01 and IXOLAF2)',
+      '♟️ The Chess skin\'s checkmate is no longer cut off at the top (reported by casmicgraything), Hard mode history shows the full rarity next to 10-digit numbers (Kag), and case keys always say which key they use (casmicgraything)',
+    ], fr: [
+      '💬 Chat : ton message est effacé dès que tu appuies sur Send, il ne reste plus dans la zone d\'écriture (signalé par Tumored)',
+      '🧭 Le menu reste cliquable pendant un tirage, auto compris : ouvre la Boutique ou le Casino quand tu veux, ton tirage est enregistré et affiché dans un message (signalé par KMC et Stepa)',
+      '🤖 Le tirage auto ne dit plus que ton compte tire sur un autre appareil quand tu reviens d\'une autre page, et un clic sur Roll pendant la courte pause entre deux tirages attend au lieu de ne rien faire (signalé par GamblrGod)',
+      '🖼️ Ton fond réagit aux tirages faits pendant que tu es sur une autre page, et un fond choisi dans un autre onglet apparaît sans recharger (signalé par shadow2 et tayo)',
+      '🔐 Connexion sur un nouvel appareil avec un gros historique : tes tirages finissent de se charger sur un réseau lent au lieu d\'afficher 1 tirage (signalé par CrazyMiner22)',
+      '💡 Les créateurs qui changent de pseudo gardent leurs objets dans « Your creations » et continuent de toucher leurs 5 % (signalé par casmictechthing)',
+      '⚔️ Duels : un joueur parti n\'est plus attendu, ceux qui arrivent en cours de partie n\'ont plus de points négatifs, et « Duel unavailable » donne maintenant la vraie raison (signalé par 123, Jacksonw, Jguz01 et IXOLAF2)',
+      '♟️ L\'échec et mat du skin Chess n\'est plus coupé en haut (signalé par casmicgraything), l\'historique du mode difficile montre toute la rareté à côté des nombres à 10 chiffres (Kag), et les clés de caisse disent toujours quelle clé elles utilisent (casmicgraything)',
+    ] },
+    { id: '2026-11-05-skins-lot13', date: 'Nov 5, 2026', en: ['🎈 New skin: Water Balloon (1,200 coins, idea by Niall). Every digit is a water balloon that bursts and the water forms your number; a water fight on Mythic rolls', '🟥 New skin: Puzzle Cube (1,500 coins, idea by Matthew). Every digit turns into place like a cube face, and Mythic rolls solve the little cube'], fr: ['🎈 Nouveau skin : Water Balloon (1 200 pièces, idée de Niall). Chaque chiffre est un ballon d\'eau qui éclate et l\'eau forme ton nombre ; une bataille d\'eau sur les tirages Mythic', '🟥 Nouveau skin : Puzzle Cube (1 500 pièces, idée de Matthew). Chaque chiffre tourne jusqu\'à sa place comme la face d\'un cube, et les tirages Mythic résolvent le petit cube'] },
+    { id: '2026-11-05-skins-lot12', date: 'Nov 5, 2026', en: ['🍳 New skin: Fried Egg (900 coins, idea by Gray alt). Every digit lands in an egg yolk in a sizzling pan, then golden sparks', '🏈 New skin: Gridiron (1,800 coins, idea by casmicgraything). A ball spirals onto every digit, and Mythic rolls score a TOUCHDOWN', '🌍 New skin: Earth (2,400 coins, idea by casmicgraything). The Earth spins behind your number among satellites, and Mythic rolls launch every rocket', '💎 New skin: Amethyst (2,200 coins, idea by JAKECisthebest). Digits shine through a purple crystal that glows in your rarity color and cracks'], fr: ['🍳 Nouveau skin : Fried Egg (900 pièces, idée de Gray alt). Chaque chiffre tombe dans un jaune d\'œuf dans une poêle qui grésille, puis des étincelles dorées', '🏈 Nouveau skin : Gridiron (1 800 pièces, idée de casmicgraything). Un ballon tombe en spirale sur chaque chiffre, et les tirages Mythic marquent un TOUCHDOWN', '🌍 Nouveau skin : Earth (2 400 pièces, idée de casmicgraything). La Terre tourne derrière ton nombre au milieu des satellites, et les tirages Mythic font décoller toutes les fusées', '💎 Nouveau skin : Amethyst (2 200 pièces, idée de JAKECisthebest). Les chiffres brillent à travers un cristal violet qui prend la couleur de ta rareté et se fend'] },
+    { id: '2026-11-05-skins-lot11', date: 'Nov 5, 2026', en: ['♈ New skin: Zodiac (2,200 coins, idea by casmicgraything). Two zodiac signs per digit in their element colors, and a spinning horoscope wheel on Mythic rolls', '🕰️ New skin: Chronos (2,600 coins, idea by casmicgraything). Orbiting clocks, a dial under every digit, and an eye of numerals that opens behind your number', '🚩 New skin: Tile Sweeper (1,300 coins, idea by costoroll). Every digit is a tile that clicks open, and Mythic rolls clear the whole board', '🪙 New skin: Mimic (2,000 coins, idea by costoroll). Six treasure chests on a pirate deck; the last one bites, and on Mythic rolls they all do'], fr: ['♈ Nouveau skin : Zodiac (2 200 pièces, idée de casmicgraything). Deux signes du zodiaque par chiffre aux couleurs de leur élément, et une roue d\'horoscope sur les tirages Mythic', '🕰️ Nouveau skin : Chronos (2 600 pièces, idée de casmicgraything). Des horloges en orbite, un cadran sous chaque chiffre, et un œil de chiffres romains qui s\'ouvre derrière ton nombre', '🚩 Nouveau skin : Tile Sweeper (1 300 pièces, idée de costoroll). Chaque chiffre est une case qui s\'ouvre d\'un clic, et les tirages Mythic ouvrent tout le plateau', '🪙 Nouveau skin : Mimic (2 000 pièces, idée de costoroll). Six coffres au trésor sur un bateau pirate ; le dernier mord, et sur les tirages Mythic ils mordent tous'] },
+    { id: '2026-11-05-skins-lot10', date: 'Nov 5, 2026', en: ['🏮 New skin: Night Market (1,777 coins, idea by number 1). A red lantern floats up for every digit, and great rolls fill the sky with lanterns and red envelopes', '🎞️ New skin: Old Cinema (2,000 coins, idea by number 1). The black and white film glitches to reveal every digit, and great rolls blow the projector apart', '✈️ New skin: Plane (1,400 coins, idea by casmicgraything). A little plane flies through a cloud for every digit, with a loop-the-loop on Mythic rolls', '🚀 New skin: Lightspeed (2,400 coins, idea by casmicgraything). Faster at every digit, then an alien planet full of UFOs, and HOME to Earth on Mythic rolls'], fr: ['🏮 Nouveau skin : Night Market (1 777 pièces, idée de number 1). Une lanterne rouge s\'envole pour chaque chiffre, et les grands tirages remplissent le ciel de lanternes et d\'enveloppes rouges', '🎞️ Nouveau skin : Old Cinema (2 000 pièces, idée de number 1). Le film noir et blanc bugue pour révéler chaque chiffre, et les grands tirages font exploser le projecteur', '✈️ Nouveau skin : Plane (1 400 pièces, idée de casmicgraything). Un petit avion traverse un nuage pour chaque chiffre, avec un looping sur les tirages Mythic', '🚀 Nouveau skin : Lightspeed (2 400 pièces, idée de casmicgraything). Plus vite à chaque chiffre, puis une planète extraterrestre pleine d\'OVNI, et le retour sur Terre sur les tirages Mythic'] },
+    { id: '2026-11-05-skins-lot9', date: 'Nov 5, 2026', en: ['🐇 New skin: Menagerie (1,600 coins, idea by kingston). Animals wander around your number, and the longer you play, the more of them come', '☕ New skin: Café (1,500 coins, idea by 0casmictechthing). A pitcher pours coffee to reveal every digit in milk foam, and a rosetta on Mythic rolls', '🤖 New skin: Robot Sentinel (2,400 coins, idea by costoroll). A robot on Mars traces every digit with its green beam and puts on a light show for Mythic rolls', '🧩 New skin: Jigsaw (900 coins, idea by number 1). Every digit snaps into place like a puzzle piece, and great rolls scatter pieces everywhere'], fr: ['🐇 Nouveau skin : Menagerie (1 600 pièces, idée de kingston). Des animaux se promènent autour de ton nombre, et plus tu joues longtemps, plus il en vient', '☕ Nouveau skin : Café (1 500 pièces, idée de 0casmictechthing). Un pichet verse du café pour révéler chaque chiffre en mousse de lait, et une rosette sur les tirages Mythic', '🤖 Nouveau skin : Robot Sentinel (2 400 pièces, idée de costoroll). Un robot sur Mars trace chaque chiffre avec son rayon vert et lance un spectacle de lumières pour les tirages Mythic', '🧩 Nouveau skin : Jigsaw (900 pièces, idée de number 1). Chaque chiffre s\'emboîte comme une pièce de puzzle, et les grands tirages éparpillent des pièces partout'] },
+    { id: '2026-11-05-skins-lot8', date: 'Nov 5, 2026', en: ['📺 New skin: Black & White TV (1,300 coins, idea by Jguz01). Snow, a rolling picture and phosphor digits; great rolls go ON AIR', '⛀ New skin: Checkers (1,800 coins, idea by sennybex1). Every digit is a checker that jumps and captures; Mythic rolls: KING ME!', '🧠 New skin: My IQ (1,000 coins, idea by G8_floppa). MY IQ: your number, graded in red pen, GENIUS on Mythic rolls', '🥒 New skin: Pickle (1,200 coins, idea by Dylanrulez123). A bumpy pickle to match the Pickle button, and a BIG DILL on Mythic rolls'], fr: ['📺 Nouveau skin : Black & White TV (1 300 pièces, idée de Jguz01). De la neige, une image qui roule et des chiffres en phosphore ; les grands tirages passent ON AIR', '⛀ Nouveau skin : Checkers (1 800 pièces, idée de sennybex1). Chaque chiffre est un pion qui saute et prend ; tirages Mythic : KING ME !', '🧠 Nouveau skin : My IQ (1 000 pièces, idée de G8_floppa). MY IQ : ton nombre, noté au stylo rouge, GENIUS sur les tirages Mythic', '🥒 Nouveau skin : Pickle (1 200 pièces, idée de Dylanrulez123). Un cornichon bosselé assorti au bouton Pickle, et un BIG DILL sur les tirages Mythic'] },
+    { id: '2026-11-05-skins-lot7', date: 'Nov 5, 2026', en: ['✏️ New skin: Pencil (1,200 coins, idea by IXOLAF2). Digits stamped in gold foil on a yellow pencil, with shavings and scribbles', '🐶 New skin: Pomeranians (2,000 coins, idea by DandoriNinja). Nineteen teacup Pomeranians chase a frisbee to every digit and jump for joy', '⚛️ New skin: Atom (2,000 coins, idea by finnnnn). Red nuclei with orbiting electrons, a giant atom and a chain reaction on great rolls', '🧙 New skin: Witch (1,800 coins, idea by mark). A witch on her broom throws a potion at every digit'], fr: ['✏️ Nouveau skin : Pencil (1 200 pièces, idée d\'IXOLAF2). Des chiffres frappés à la feuille d\'or sur un crayon jaune, avec des copeaux et des gribouillis', '🐶 Nouveau skin : Pomeranians (2 000 pièces, idée de DandoriNinja). Dix-neuf poméraniens nains courent après un frisbee à chaque chiffre et sautent de joie', '⚛️ Nouveau skin : Atom (2 000 pièces, idée de finnnnn). Des noyaux rouges entourés d\'électrons, un atome géant et une réaction en chaîne sur les grands tirages', '🧙 Nouveau skin : Witch (1 800 pièces, idée de mark). Une sorcière sur son balai lance une potion sur chaque chiffre'] },
+    { id: '2026-11-05-skins-lot6', date: 'Nov 5, 2026', en: ['🗒️ New skin: Sticky Notes (1,200 coins, idea by finnnnn). Every digit is a sticky note slapped and pinned on a cork board', '🪙 New skin: Souvenir Coin (1,500 coins, idea by finnnnn). Digits stamped into a pressed copper penny, with a golden dolphin on Mythic rolls', '🦆 New legendary skin: Duck Singularity (7,000 coins, idea by Gray alt). A golden rubber duck orbits a tiny black hole, then quacks and glitches reality', '🐛 New skin: Centipede (1,600 coins, idea by finnnnn). Every digit is a segment that crawls into place, and a giant centipede wraps the card on Mythic rolls'], fr: ['🗒️ Nouveau skin : Sticky Notes (1 200 pièces, idée de finnnnn). Chaque chiffre est une note autocollante plaquée et punaisée sur un tableau en liège', '🪙 Nouveau skin : Souvenir Coin (1 500 pièces, idée de finnnnn). Des chiffres frappés dans une pièce de cuivre aplatie, avec un dauphin doré sur les tirages Mythic', '🦆 Nouveau skin légendaire : Duck Singularity (7 000 pièces, idée de Gray alt). Un canard en caoutchouc doré tourne autour d\'un trou noir miniature, puis fait coin-coin et fait buguer la réalité', '🐛 Nouveau skin : Centipede (1 600 pièces, idée de finnnnn). Chaque chiffre est un anneau qui rampe jusqu\'à sa place, et un mille-pattes géant fait le tour de la carte sur les tirages Mythic'] },
+    { id: '2026-11-05-skins-lot5', date: 'Nov 5, 2026', en: ['🎠 New skin: Carousel (1,900 coins, idea by KMC). Gilded digits bob on their poles while a carousel horse rides across, and Mythic rolls spin the whole ride', '💀 New skin: Void Reaper (2,600 coins, idea by Dylanrulez123). A hooded shadow of the void sends a soul into every digit', '🌃 New skin: Cyberpunk (2,200 coins, idea by leo). Glitching neon digits, neon rain, and a city that lights up on great rolls', '🎭 New skin: Stage (2,400 coins, ideas by casmicgraything). The curtain opens, a spotlight lands on every digit, roses for Mythic rolls and cabbages for bad ones'], fr: ['🎠 Nouveau skin : Carousel (1 900 pièces, idée de KMC). Les chiffres dorés montent et descendent sur leurs barres pendant qu\'un cheval de manège traverse, et les tirages Mythic font tourner tout le manège', '💀 Nouveau skin : Void Reaper (2 600 pièces, idée de Dylanrulez123). Une ombre encapuchonnée du vide envoie une âme dans chaque chiffre', '🌃 Nouveau skin : Cyberpunk (2 200 pièces, idée de leo). Des chiffres néon qui buggent, une pluie néon et une ville qui s\'allume sur les grands tirages', '🎭 Nouveau skin : Stage (2 400 pièces, idées de casmicgraything). Le rideau s\'ouvre, un projecteur sur chaque chiffre, des roses pour les tirages Mythic et des choux pour les mauvais'] },
+    { id: '2026-11-05-skins-lot4', date: 'Nov 5, 2026', en: ['🖤 New skin: Obsidian (2,200 coins, idea by finnnnn). Digits knapped out of polished volcanic glass, split by violet energy on Mythic rolls', '🐴 New skin: Horse Stable (1,900 coins, idea by R77). A red barn door, hay everywhere, horseshoes, horses poking their heads out and a gallop on Mythic rolls', '📦 New skin: Crate Smash (1,800 coins, idea by jjcoolcid1). A thrown ball smashes the crate or barrel hiding every digit', '🏗️ New skin: Construction (2,000 coins, idea by yukitsunodaiscool). A crane drops brick digits on the site, and Mythic rolls end in a demolition'], fr: ['🖤 Nouveau skin : Obsidian (2 200 pièces, idée de finnnnn). Des chiffres taillés dans du verre volcanique poli, fendu par une énergie violette sur les tirages Mythic', '🐴 Nouveau skin : Horse Stable (1 900 pièces, idée de R77). Une porte de grange rouge, de la paille partout, des fers à cheval, des chevaux qui passent la tête et un galop sur les tirages Mythic', '📦 Nouveau skin : Crate Smash (1 800 pièces, idée de jjcoolcid1). Une bille lancée fait éclater la caisse ou le tonneau qui cache chaque chiffre', '🏗️ Nouveau skin : Construction (2 000 pièces, idée de yukitsunodaiscool). Une grue lâche des chiffres en briques sur le chantier, et les tirages Mythic finissent par une démolition'] },
+    { id: '2026-11-05-walls-odd', date: 'Nov 5, 2026', en: ['🌀 New legendary wallpaper 4th Dimension (4,500 coins): a glowing tesseract turns inside out through the fourth dimension over shifting patterns of colour; Rare+ rolls send a wave of their colour across the screen, and Mythic+ rolls flip it inside out (idea by finnnnn)', '🌋 New wallpaper Avernus (1,100 coins): a volcanic dimension in orange and light red, with lava rivers pouring from two volcanoes, rising embers, floating rocks and a lava geyser now and then (idea by qwertyuiop)', '🍭 New wallpaper Candy Land (900 coins): gumdrop hills, a chocolate river, giant spinning lollipops, cotton candy clouds and falling sprinkles (idea by jia jun)', '📱 New wallpaper Cracked Screen (800 coins): your screen looks cracked from a corner, with glints on the glass and flickering dead pixels. Click the background to crack it some more; don\'t worry, nothing breaks for real (idea by jia jun)', '💵 New wallpaper Stacks of Money (1,000 coins): stacks of ∞ bills, piles of gold coins and gold bars in a vault, with bills fluttering down (idea by jia jun)'], fr: ['🌀 Nouveau fond légendaire 4e dimension (4 500 pièces) : un tesseract lumineux se retourne à travers la quatrième dimension au-dessus de motifs de couleurs changeants ; les tirages Rare+ envoient une onde de leur couleur sur l\'écran, et les Mythic+ le retournent entièrement (idée de finnnnn)', '🌋 Nouveau fond Avernus (1 100 pièces) : une dimension volcanique orange et rouge clair, avec des rivières de lave qui descendent de deux volcans, des braises, des rochers qui flottent et un geyser de lave de temps en temps (idée de qwertyuiop)', '🍭 Nouveau fond Pays des bonbons (900 pièces) : des collines en gélifiés, une rivière de chocolat, des sucettes géantes qui tournent, des nuages en barbe à papa et des vermicelles qui tombent (idée de jia jun)', '📱 Nouveau fond Écran cassé (800 pièces) : ton écran a l\'air fissuré depuis un coin, avec des reflets sur le verre et des pixels morts qui clignotent. Clique sur le fond pour le fissurer encore ; rassure-toi, rien ne casse pour de vrai (idée de jia jun)', '💵 Nouveau fond Liasses de billets (1 000 pièces) : des liasses de billets ∞, des tas de pièces d\'or et des lingots dans une salle des coffres, avec des billets qui tombent en voltigeant (idée de jia jun)'] },
+    { id: '2026-11-05-walls-places', date: 'Nov 5, 2026', en: ['🗺️ New wallpaper World Map (1,100 coins): the seven continents in glowing dots slowly scroll by like a turning globe, with twinkling city lights and flights arcing between them (idea by qwertyuiop, also asked by Jguz01 and ichi)', '🏜️ New wallpaper Pyramids (1,000 coins): the three great pyramids and the sphinx at golden hour, or under the moon in dark mode; a camel caravan crosses the dunes and a falcon circles (idea by whywhywaylon)', '🧊 New wallpaper Ice Caps (1,000 coins): tall, pointy ice spires beside an icy river under snowy mountains, with drifting ice floes, falling snow and the northern lights at night. It goes with the Ice skin and button (idea by finnnnn)', '🎪 New wallpaper Circus (1,100 coins): look up into a slowly spinning big top, with bunting and sweeping spotlights; in the ring an elephant rolls a ball through a hoop, a seal juggles and popcorn pops (idea by sennybex1)'], fr: ['🗺️ Nouveau fond Carte du monde (1 100 pièces) : les sept continents en points lumineux défilent lentement comme un globe qui tourne, avec les lumières des villes et des vols qui tracent des arcs (idée de qwertyuiop, aussi demandée par Jguz01 et ichi)', '🏜️ Nouveau fond Pyramides (1 000 pièces) : les trois grandes pyramides et le sphinx à l\'heure dorée, ou sous la lune en mode sombre ; une caravane de chameaux traverse les dunes et un faucon tourne dans le ciel (idée de whywhywaylon)', '🧊 Nouveau fond Pics de glace (1 000 pièces) : de grands pics de glace pointus au bord d\'une rivière glacée, sous des montagnes enneigées, avec des plaques de glace, de la neige et l\'aurore boréale la nuit. Il va avec le skin et le bouton Ice (idée de finnnnn)', '🎪 Nouveau fond Cirque (1 100 pièces) : lève les yeux sous un grand chapiteau qui tourne doucement, avec des fanions et des projecteurs ; sur la piste, un éléphant fait rouler un ballon à travers un cerceau, une otarie jongle et du pop-corn saute (idée de sennybex1)'] },
+    { id: '2026-11-05-walls-sky', date: 'Nov 5, 2026', en: ['✈️ New wallpaper Blue Skies (1,000 coins): clouds drift across a big blue sky (a starry night in dark mode), and now and then a jet draws a long contrail or a little plane tows a banner by (idea by IXOLAF2)', '🔭 New wallpaper Milky Way (1,100 coins): the Milky Way arcs over dark hills and a glowing tent, with shooting stars and a slow satellite; in light mode it is a printed star map (idea by Ggggssnoop)', '✨ New wallpaper Sky Gate (1,200 coins): a tall gate of light on a sea of clouds; its doors slowly swing open and golden rays pour through (idea by Ggggssnoop)', '♾️ Aether wallpaper: a ball of light now races along the infinity sign all the time, faster the rarer your last roll, and the sign glows in that rarity\'s colour: grey, green, blue, purple, orange, white, light blue, yellow, red, and rainbow for Infinite (idea by Angelicide9)'], fr: ['✈️ Nouveau fond Grand ciel bleu (1 000 pièces) : des nuages passent dans un grand ciel bleu (une nuit étoilée en mode sombre), et de temps en temps un avion de ligne trace une longue traînée ou un petit avion passe avec une banderole (idée d\'IXOLAF2)', '🔭 Nouveau fond Voie lactée (1 100 pièces) : la Voie lactée au-dessus des collines sombres et d\'une tente éclairée, avec des étoiles filantes et un satellite qui passe lentement ; en mode clair, c\'est une carte du ciel imprimée (idée de Ggggssnoop)', '✨ Nouveau fond Porte du ciel (1 200 pièces) : une grande porte de lumière sur une mer de nuages ; ses battants s\'ouvrent lentement et des rayons dorés passent au travers (idée de Ggggssnoop)', '♾️ Fond Aether : une bille de lumière parcourt maintenant le signe infini sans arrêt, plus vite selon la rareté de ton dernier tirage, et le signe brille de la couleur de cette rareté : gris, vert, bleu, violet, orange, blanc, bleu clair, jaune, rouge, et arc-en-ciel pour Infinite (idée d\'Angelicide9)'] },
+    { id: '2026-11-05-badges-hard', date: 'Nov 5, 2026', en: ['🧩 New badges: 🕒 Quarter Epoch and 🕘 Three-Quarter Epoch (ends in 2500 or 7500, idea by cri cri 3), and 🧩 Trilogy, six digits that split into three 2-digit badge numbers like 51 · 92 · 25 (idea by Starharvest). Some numbers change rarity with them; the rolls you already made keep their value', '🔥 A badge pack for Hard mode only: Contiguous Sevens to Tens and Sequence (7) to (10) (ideas by CrazyMiner22 and 0casmictechthing), 🫠 Brainrot Overload (contains 67676767) and Ultimate Brainrot (exactly 6767676767, ideas by Aussie Haüs), 💾 32-bit Limit (2147483647) and 🧮 Mersenne Prime (ideas by CrazyMiner22), 🐚 Fibonacci Slices (7) to (10) (idea by kaz, sent by CococoC), plus 🔟 Pandigital and Seven, Eight and Nine Digits (more Hard badges, asked by Angelicide9 and jsandhardmode)'], fr: ['🧩 Nouveaux badges : 🕒 Quarter Epoch et 🕘 Three-Quarter Epoch (finit par 2500 ou 7500, idée de cri cri 3), et 🧩 Trilogy, six chiffres qui se coupent en trois nombres de badges à 2 chiffres, comme 51 · 92 · 25 (idée de Starharvest). Certains nombres changent de rareté avec eux ; les tirages que tu as déjà faits gardent leur valeur', '🔥 Un pack de badges rien que pour le mode difficile : Contiguous Sevens à Tens et Sequence (7) à (10) (idées de CrazyMiner22 et 0casmictechthing), 🫠 Brainrot Overload (contient 67676767) et Ultimate Brainrot (exactement 6767676767, idées d\'Aussie Haüs), 💾 32-bit Limit (2147483647) et 🧮 Mersenne Prime (idées de CrazyMiner22), 🐚 Fibonacci Slices (7) à (10) (idée de kaz, envoyée par CococoC), et 🔟 Pandigital et Seven, Eight et Nine Digits (plus de badges du mode difficile, demandés par Angelicide9 et jsandhardmode)'] },
+    { id: '2026-11-05-skins-lot3', date: 'Nov 5, 2026', en: ['💡 New skin: Blackout (1,700 coins, idea by Mace_67). Pitch black: every digit flickers on in the dark, then the border lights up in your rarity color', '💠 New skin: Prism (2,600 coins, idea by Idkwhatnamemyself). A crystal card and button in the color of your last roll\'s rarity, turning to the new one when it lands', '🎨 New skin: Rainbow Paint (1,800 coins, idea by finnnnn). Oil paint on canvas, one rainbow color per digit, brushed on stroke by stroke', '🌱 New skin: Touch Grass (1,500 coins, idea by finnnnn). Digits mowed into a fresh lawn, with daisies, butterflies and a little lawn mower on great rolls'], fr: ['💡 Nouveau skin : Blackout (1 700 pièces, idée de Mace_67). Le noir complet : chaque chiffre s\'allume dans le noir en grésillant, puis le cadre s\'allume dans la couleur de ta rareté', '💠 Nouveau skin : Prism (2 600 pièces, idée d\'Idkwhatnamemyself). Une carte et un bouton en cristal à la couleur de la rareté de ton dernier tirage, qui prennent la nouvelle quand elle sort', '🎨 Nouveau skin : Rainbow Paint (1 800 pièces, idée de finnnnn). De la peinture à l\'huile sur une toile, une couleur de l\'arc-en-ciel par chiffre, posée coup de pinceau par coup de pinceau', '🌱 Nouveau skin : Touch Grass (1 500 pièces, idée de finnnnn). Des chiffres tondus dans une pelouse fraîche, avec des pâquerettes, des papillons et une petite tondeuse sur les grands tirages'] },
+    { id: '2026-11-05-skins-lot2', date: 'Nov 5, 2026', en: ['🐋 New skin: Deep Sea (2,600 coins, ideas by finnnnn, Deadshot, YeeHao2 and LEVIATHAN). Glowing digits in the abyss while fish, turtles and squid swim by; a shark for great rolls, a whale for Mythic, the leviathan for Divine, and a 1 in 50 anchor', '🫧 New skin: Bubble (1,400 coins, idea by finnnnn). Every digit is a soap bubble that pops into the next; Mythic rolls fire a bubble gun', '☯️ New legendary skin: Yin and Yang (6,000 coins, ideas by kaz and JBearr12). Black and white swap with every digit, Chinese numerals roll in the mist, and great rolls bring two koi', '🌐 New skin: Frutiger Aero (2,200 coins, idea by jia jun). Glossy glass, a green hill, gel digits, bubbles and ribbons of light'], fr: ['🐋 Nouveau skin : Deep Sea (2 600 pièces, idées de finnnnn, Deadshot, YeeHao2 et LEVIATHAN). Des chiffres lumineux dans l\'abysse pendant que passent poissons, tortues et calmars ; un requin pour les grands tirages, une baleine pour les Mythic, le léviathan pour les Divine, et une ancre une fois sur 50', '🫧 Nouveau skin : Bubble (1 400 pièces, idée de finnnnn). Chaque chiffre est une bulle de savon qui éclate pour laisser place au suivant ; les tirages Mythic sortent le pistolet à bulles', '☯️ Nouveau skin légendaire : Yin and Yang (6 000 pièces, idées de kaz et JBearr12). Le noir et le blanc s\'échangent à chaque chiffre, des chiffres chinois défilent dans la brume, et les grands tirages amènent deux carpes koï', '🌐 Nouveau skin : Frutiger Aero (2 200 pièces, idée de jia jun). Du verre brillant, une colline verte, des chiffres en gel, des bulles et des rubans de lumière'] },
     { id: '2026-11-05-features-misc', date: 'Nov 5, 2026', en: [
       '🏛️ New Hall of Fame (Leaderboard → Hall of Fame): the first player to roll each Infinite number, the first to reach 100M, 1B, 10B and 100B XP, the first to 10,000, 100,000 and 1,000,000 rolls, and the first Mythic, Celestial, Divine, Godlike and Infinite of Hard mode. Kept forever (idea by Avaneesh_17)',
       '🔄 Quest rerolls: swap a daily quest you are stuck on for another one of the same kind, 3 times a week. Your progress stays (idea by Mace_67)',
@@ -2369,6 +2442,7 @@
       '💡 Les créateurs de fonds d\'écran touchent aussi 5 %, comme ceux des skins : quand quelqu\'un achète un fond né de ton idée, ou l\'obtient dans une caisse de fonds payée (idée de qwertyuiop)',
       '⌨️ Le clavier ASMR craque beaucoup plus et plus fort, et il enfonce maintenant chaque touche que tu tapes sur ton vrai clavier (Maj, Ctrl et les symboles aussi), tenue tant que tu la tiens (idées de dog et Infin6, signalé par LEVIATHAN)',
       '🪐 Système solaire : la ceinture d\'astéroïdes avec Cérès et sa tache claire, Pluton sur son orbite penchée, une queue de comète qui suit la comète, et plus aucune orbite qui passe sur le soleil (idées de deadshot44474)'] },
+    { id: '2026-11-05-limited-events', date: 'Nov 5, 2026', en: ['🛍️ The shop\'s Limited tab is now sorted by event: Thanksgiving and Christmas each have their own section with their skins and wallpapers. Halloween is over and leaves the shop until next year (if you bought its items, they\'re still in your profile\'s Inventory)'], fr: ['🛍️ L\'onglet Limités de la boutique est maintenant rangé par événement : Thanksgiving et Noël ont chacun leur partie avec leurs skins et leurs fonds. Halloween est fini et quitte la boutique jusqu\'à l\'an prochain (si tu as acheté ses objets, ils sont toujours dans l\'inventaire de ton profil)'] },
     { id: '2026-11-05-delete-account', date: 'Nov 5, 2026', en: ['🗑️ You can now delete your account: ⚙️ Settings → Delete my account. Type your player name to confirm, and everything is erased from the server for good (rolls, coins, skins, friends, clan, leaderboards). Your name becomes free again and this device starts over as a new player'], fr: ['🗑️ Tu peux maintenant supprimer ton compte : ⚙️ Réglages → Supprimer mon compte. Tape ton pseudo pour confirmer, et tout est effacé du serveur pour de bon (tirages, pièces, skins, amis, clan, classements). Ton pseudo redevient libre et cet appareil repart avec un nouveau joueur'] },
     // Thanksgiving (2026-11-26) : idées d'Idkwhatnamemyself (skin), qwertyuiop (fond), R77 et Kj13.
     { id: '2026-11-05-thanksgiving', date: 'Nov 5, 2026', en: ['🦃 Thanksgiving is in the shop\'s Limited tab until November 27: the Turkey Roast skin (idea by Idkwhatnamemyself, with R77 and Kj13): your digits roast golden-brown in front of a turkey\'s fanned tail, autumn leaves fall, and rare rolls throw feathers everywhere', '🥧 And the Thanksgiving Dinner wallpaper (idea by qwertyuiop, with Kj13\'s autumn leaves): a table with a roast turkey, pie, corn and candles, leaves falling outside the windows'], fr: ['🦃 Thanksgiving est dans l\'onglet Limités de la boutique jusqu\'au 27 novembre : le skin Dinde rôtie (idée d\'Idkwhatnamemyself, avec R77 et Kj13) : tes chiffres dorent au four devant la queue en éventail d\'une dinde, des feuilles d\'automne tombent et les tirages rares font voler des plumes partout', '🥧 Et le fond Repas de Thanksgiving (idée de qwertyuiop, avec les feuilles d\'automne de Kj13) : une table avec une dinde rôtie, une tarte, du maïs et des bougies, et des feuilles qui tombent derrière les fenêtres'] },
@@ -2970,11 +3044,18 @@
     try { await send(); btn.textContent = window.RNGI18n ? window.RNGI18n.t('Reported') : 'Reported'; toast('Thanks, the message was reported', 2500, 'achv'); }
     catch (err) { btn.disabled = false; toast([404, 422, 429].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
   }
+  // Pause du serveur entre deux tirages d'un compte (8 s × vitesse, api/roll.js), suivie ici (GamblrGod, 2026-11-04) :
+  // les tirages auto faits depuis une autre page repartaient après 1,8 s et se faisaient refuser ; revenu sur l'écran de
+  // tirage, deux refus d'affilée affichaient « already rolling on another device » avec un seul onglet, et un clic sur
+  // Roll pendant cette pause était perdu.
+  const RollGate = { at: 0 };
+  const rollWait = () => Math.max(0, RollGate.at + Math.round(8000 * Shop.speedFactor(Store.settings.speedLv)) + 150 - Date.now());
   function scheduleSoloAuto(delay) {
     BgTimer.clear(SoloAuto.timer);
     SoloAuto.timer = BgTimer.set(() => {
       if (!SoloAuto.on) return;
       if (AUTO_HALT.includes(currentView)) { stopSoloAuto(); return; }
+      { const gate = rollWait(); if (gate > 50) { scheduleSoloAuto(gate); return; } }
       // Onglet caché (demandé par Sacha, 2026-10-19) ou autre page du site (idée de kaz, 2026-11-01) : on continue sans
       // animation, voir bgSoloRoll ; une fenêtre ouverte sur une autre page n'arrête rien.
       if (document.hidden || !onRollPage()) { bgSoloRoll(); return; }
@@ -3003,17 +3084,19 @@
       rollPending = false;
       if (err.status !== 429) clientEvt('bg_error'); // 429 = pause du serveur pas finie : on réessaie, rien n'est perdu
       if (err.status === 403 || err.status === 409 || blockedRoll(err)) { stopSoloAuto(); if (blockedRoll(err)) toast(err.message, 6000); return; }
-      scheduleSoloAuto(err.status === 429 ? 1500 : 5000); return;
+      scheduleSoloAuto(err.status === 429 ? (err.wait || 1500) + 100 : 5000); return;
     }
     rollPending = false;
+    RollGate.at = Date.now();
     Collection.ensure();
     const n = online.n, a = analysis(n), fresh = a.earnedIds.some(id => !Collection.badges.has(id));
     HdrCoins.soon();
     Store.addRoll(n, a.total, online.t, false);
     Collection.add(Store.rolls[Store.rolls.length - 1], Store.rolls.length - 1);
     SessionRolls.bump();
-    // Page visible (autre page du site) : succès et quêtes comme un tirage normal.
-    if (!document.hidden) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); }
+    // Page visible (autre page du site) : succès et quêtes comme un tirage normal, et le fond réagit aussi au tirage
+    // (Aether, Infinity… ; shadow2, 2026-11-05 : rien ne bougeait pendant le tirage auto depuis une autre page).
+    if (!document.hidden) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); wallReact(a.tier, n); }
     if (noteBgRoll(n, a, online.t, fresh)) return;
     // Revenu sur l'écran de tirage pendant que ce tirage partait : il est montré dans le résumé, la suite reprend là.
     if (onRollPage() && !document.hidden) { flushAway(); scheduleSoloAuto(SOLO_PAUSE); return; }
@@ -3112,6 +3195,8 @@
     rollPending = true;
     const buttons = Array.from(document.querySelectorAll('#roll-btn, #r-again'));
     buttons.forEach(b => { b.disabled = true; });
+    // Pause du serveur pas finie (voir RollGate) : le clic attend la fin au lieu d'être refusé.
+    { const gate = rollWait(); if (gate) await new Promise(r => setTimeout(r, gate)); }
     let n, online = null;
     // Le serveur ne répond pas (réseau, délai dépassé) : on redemande deux fois le même tirage avant de renoncer.
     const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
@@ -3123,7 +3208,9 @@
           if (!Number.isInteger(r.n) || r.n < 0 || r.n > Engine.MAX_ROLL || (r.mode === 'hard') !== Mode.hard) throw new Error('Bad roll from the server');
           return r;
         } catch (err) {
-          if (err.status === 409 || err.status === 429 || err.status === 403 || err.status === 423 || attempt >= 2) throw err;
+          // 429 sur une nouvelle demande du même tirage : le premier essai est peut-être encore en cours sur le serveur, qui
+          // renverra ce tirage (nonce) une fois enregistré ; on réessaie au lieu de le perdre.
+          if (err.status === 409 || (err.status === 429 && !attempt) || err.status === 403 || err.status === 423 || attempt >= 2) throw err;
           if (!attempt) toast('The server is slow to answer, trying again…');
           await new Promise(resolve => setTimeout(resolve, 600 + 900 * attempt));
         }
@@ -3135,6 +3222,7 @@
     try {
       online = await asked;
       n = online.n;
+      RollGate.at = Date.now();
       SoloAuto.refused = 0;
       // Pièces relues à la fin de la révélation seulement : avant, le compteur montait pendant l'animation et trahissait
       // un bon tirage avant le 2e chiffre (kingston, 2026-10-21).
@@ -3145,8 +3233,9 @@
         // tire déjà dans un autre onglet ou sur un autre appareil. On le dit une fois par série au lieu de réessayer en
         // silence (« it presses the button but no number », MereTera ; « attend avant de démarrer », Sean ; tablettes
         // du lycée, LeSombre ; 2026-10-30).
-        if (++SoloAuto.refused === 2) toast('Auto-roll is waiting: your account is already rolling in another tab or on another device', 5000);
-        scheduleSoloAuto(1500); return; }
+        // Refus seulement compté quand la pause de ce compte vue d'ici était finie : c'est alors un autre onglet ou appareil.
+        if (!rollWait() && ++SoloAuto.refused === 2) toast('Auto-roll is waiting: your account is already rolling in another tab or on another device', 5000);
+        scheduleSoloAuto((err.wait || 1500) + 100); return; }
       // Réseau ou serveur qui hoquette (pas de réponse, 5xx) : l'auto-roll reste allumé et réessaie dans 5 s, au lieu de
       // s'éteindre et de laisser le joueur croire à un plantage (signalé par un joueur le 2026-10-16).
       if (SoloAuto.on && (!err.status || err.status >= 500)) {
@@ -3232,7 +3321,7 @@
     const index = Store.rolls.length - 1;
     Collection.add(Store.rolls[index], index);
     SessionRolls.bump();
-    if (online) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); HdrCoins.soon(300); }
+    if (online) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); HdrCoins.soon(300); wallReact(a.tier, n); }
     if (auto) { if (!noteBgRoll(n, a, online.t, fresh)) scheduleSoloAuto(SOLO_PAUSE); return; }
     const big = TIER_RANK[a.tier] >= TIER_RANK.mythic;
     toast(`🎲 Roll saved: ${a.str} (${cap(a.tier)}, ${fmt(a.total)} XP) · tap to see it`, big ? 12000 : 5000, big ? 'achv' : '', () => openRollModal(index));
@@ -3368,8 +3457,10 @@
       if (revealed < slotCount) Sound.tick(revealed === slotCount - 1 ? { last: Math.min(8, 1 + Math.floor((8 * (performance.now() - lastFrom)) / lastWait)) } : {});
     }, 55);
     requestAnimationFrame(() => vignette.classList.add('on'));
-    // Menu verrouillé pendant la révélation : on ne peut pas aller voir le résultat ailleurs avant la fin.
+    // Pendant la révélation, seul le choix du mode attend la fin (body.locked). Le menu reste libre (KMC, Stepa,
+    // 2026-11-06) : avec le tirage auto, il était grisé 18 s sur 20 ; partir pendant la révélation passe par leave().
     document.body.classList.add('locked');
+    let rated = false; // la rareté est révélée (succès, quêtes et fond déjà notés)
 
     // 1. Chiffres de gauche à droite, chacun un peu plus lent que le précédent.
     const revealDigit = i => () => {
@@ -3431,6 +3522,7 @@
       // Menu rendu tout de suite (2026-10-30, « I can't roll » de GamblrGod, menus morts sur Chromebook) : si un effet de
       // skin, de fond ou de son plante plus bas, la page ne doit pas rester verrouillée jusqu'au tirage suivant.
       document.body.classList.remove('locked');
+      rated = true;
       card.classList.remove('neutral');
       card.removeAttribute('title');
       if (!reducedMotion) card.classList.add(TIER_RANK[a.tier] >= TIER_RANK.anomaly ? 'shake' : 'reveal-pulse');
@@ -3444,6 +3536,7 @@
       shockwave(card, a.tier);
       sfx('tier', { tier: a.tier, pack, skin: pianoSkin });
       if (skinFx) skinFx.reveal(a.tier);
+      document.documentElement.dataset.lastTier = a.tier; // Prism : le bouton prend la nouvelle rareté
       wallReact(a.tier, n); // même en retard : le fond réagit quand même (un onglet caché est filtré dans wallReact)
       if (TIER_RANK[a.tier] >= TIER_RANK.epic) $('#card-stage').classList.add('lit'); // rayons derrière la carte
       show($('#r-actions'), 'fade-in');
@@ -3490,6 +3583,18 @@
       get finished() { return finished; },
       get canReroll() { return canReroll; },
       cancel() { timers.forEach(clearTimeout); clearInterval(spin); finished = true; document.body.classList.remove('locked'); Sound.stop(); if (skinFx) skinFx.stop(); },
+      // Parti sur une autre page pendant la révélation (KMC, Stepa, 2026-11-06) : le tirage est déjà enregistré ; on fait
+      // sans animation ce que la fin aurait fait, comme pour un tirage fait depuis une autre page (bgSoloRoll).
+      leave() {
+        if (finished) return;
+        this.cancel();
+        if (ctx.replay || !ctx.online) return;
+        if (!rated) { wallReact(a.tier, n); noteAchievements(ctx.online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); }
+        HdrCoins.soon(300);
+        if (!Mode.hard && ['divine', 'godlike', 'infinite'].includes(a.tier)) setHardOpen(true);
+        if (SoloAuto.on) { if (!noteBgRoll(n, a, ctx.online.t, !!(ctx.newIds && ctx.newIds.size))) scheduleSoloAuto(1800); } // compte, et arrêt sur la rareté
+        else if (!rated) toast(`🎲 Roll saved: ${a.str} (${cap(a.tier)}, ${fmt(a.total)} XP) · tap to see it`, 5000, '', () => openRollModal(ctx.index));
+      },
     };
   }
 
@@ -3598,7 +3703,8 @@
       const nth = digits.match(/^(?:#|roll#?)(\d+)$/);
       if (nth) items = items.filter(x => x.i + 1 === Number(nth[1]));
       else if (/^\d+$/.test(digits)) items = items.filter(x => String(x.n).includes(digits));
-      else items = items.filter(x => analysis(x.n).earnedIds.some(id => LABELS.get(id).includes(q)));
+      // Badges du mode difficile seul (pack du 2026-11-05) : absents de LABELS, lu sur le moteur du mode.
+      else items = items.filter(x => analysis(x.n).earnedIds.some(id => (LABELS.get(id) || Engine.byId.get(id).label.toLowerCase()).includes(q)));
     }
     // Nombre de fois où le nombre est sorti (tout l'historique, comme le « ×N » des lignes) ; les égalités restent groupées par nombre.
     const reps = x => (Collection.seen.get(x.n) || []).length;
@@ -3630,7 +3736,7 @@
     const a = analysis(x.n);
     const reps = (Collection.seen.get(x.n) || []).length;
     return `
-      <div class="row" data-roll="${x.i}">
+      <div class="row${a.str.length > 7 ? ' long' : ''}" data-roll="${x.i}">
         <span class="idx">#${fmt(x.i + 1)}</span>
         <span><span class="num-card sm" data-tier="${x.tier}">${a.str}</span></span>
         <span class="mid">${tierPill(x.tier)}<span class="emojis">${a.groups.slice(0, 4).map(g => g.badge.emoji).join(' ')}</span>${reps > 1 ? `<span class="muted" style="font-size:.66rem" title="Rolled ${reps} times">×${reps}</span>` : ''}${x.off ? '<span class="offline-tag" title="Rolled while the server was unreachable: not counted on the leaderboard or in your lifetime XP">offline</span>' : ''}</span>
@@ -4555,6 +4661,25 @@
   // Filtre des listes de la boutique (idée d'Applepi, 2026-10-28) : tout, ce qu'on a, ce qu'on n'a pas encore. Chaque
   // tuile porte data-have (1 : possédé, ou gratuit) ; les onglets sans liste d'objets (caisses, vitesse, prestige) n'ont pas de filtre.
   const SHOP_OWN = [['all', 'All'], ['owned', 'Owned only'], ['not', 'Not owned yet']];
+  // Onglet Limited rangé par événement (demandé par Sacha, 2026-11-05) : un bloc par événement en cours (Shop.EVENTS),
+  // le plus proche de la fin en premier, avec sa bannière, ses skins et ses fonds. Un événement fini n'y est plus du tout
+  // (ses objets restent dans l'inventaire de ceux qui les ont, et dans js/shop.js pour l'an prochain).
+  const LIMITED_FX = { halloween: ['', '🦇'], thanksgiving: ['tgiving', '🍂', '🍁'], christmas: ['xmas', '❄️'] };
+  const liveEvents = (now = Date.now()) => Shop.EVENTS.filter(ev => now < Date.parse(ev.ends)).sort((a, b) => Date.parse(a.ends) - Date.parse(b.ends));
+  const limitedEventsHTML = () => {
+    const evs = liveEvents();
+    if (!evs.length) return '<div class="empty">No event right now. Come back for the next one!</div>';
+    return evs.map(ev => {
+      const [cls, a, b = a] = LIMITED_FX[ev.id] || ['', '✨'];
+      const flakes = [a, b, a, b, a].map(x => `<i aria-hidden="true">${x}</i>`).join('');
+      const walls = Shop.WALLPAPERS.some(w => w.event === ev.id);
+      return `<section class="lim-event" data-event="${ev.id}">
+            <div class="limited-banner${cls ? ` ${cls}` : ''}">${flakes}<b>${ev.emoji} ${esc(ev.name.toUpperCase())}</b><span data-ev-left="${ev.id}"></span></div>
+            <div class="skin-grid" data-lim-skins="${ev.id}"><div class="empty">Loading…</div></div>
+            ${walls ? `<div class="skin-grid wall-grid" data-lim-walls="${ev.id}"></div>` : ''}
+          </section>`;
+    }).join('') + '<p class="panel-note lim-past" id="lim-past" hidden>Items from past events that you own are in your profile, under Inventory.</p>';
+  };
   const SHOP_OWN_TABS = ['limited', 'skins', 'buttons', 'emotes', 'sounds', 'walls'];
   // Recherche dans la boutique (idée de Deadshot, 2026-11-01) : par nom, description ou auteur de l'idée, dans la langue
   // affichée ; gardée tant que la page reste ouverte (pas sur l'appareil).
@@ -4603,8 +4728,9 @@
   function drawCreations(state) {
     const box = $('#shop-mine');
     if (!box) return;
-    const me = nameKey(Store.player.name);
-    const mine = me ? [...Shop.SKINS.filter(k => k.idea).map(k => ['skins', k]), ...Shop.WALLPAPERS.filter(w => w.idea).map(w => ['walls', w])].filter(([, x]) => nameKey(x.idea) === me) : [];
+    // Aussi les objets crédités à un ancien pseudo de ce joueur (state.ideaNames, casmictechthing, 2026-11-05).
+    const me = nameKey(Store.player.name), mineKeys = new Set([me, ...(state.ideaNames || [])].filter(Boolean));
+    const mine = [...Shop.SKINS.filter(k => k.idea).map(k => ['skins', k]), ...Shop.WALLPAPERS.filter(w => w.idea).map(w => ['walls', w])].filter(([, x]) => mineKeys.has(nameKey(x.idea)));
     box.hidden = !mine.length;
     if (!mine.length) return;
     box.innerHTML = `
@@ -4628,12 +4754,8 @@
         <div class="shop-own" id="shop-own"><input class="input shop-search" id="shop-q" type="search" placeholder="Search the shop…" aria-label="Search the shop" autocomplete="off" value="${esc(shopQuery)}"><span class="panel-note">Show</span><div class="seg" role="group" aria-label="Show">${SHOP_OWN.map(([v, label]) => `<button type="button" data-own="${v}">${label}</button>`).join('')}</div></div>
         <section class="shop-pane" data-shop-pane="limited" hidden>
         <div class="panel limited-panel">
-          <div class="panel-head"><h3 class="panel-title">Limited skins</h3><span class="panel-note">for a short time only · once bought, yours forever</span></div>
-          <div class="limited-banner tgiving" id="limited-banner-tg"><i aria-hidden="true">🍂</i><i aria-hidden="true">🍁</i><i aria-hidden="true">🍂</i><i aria-hidden="true">🍁</i><i aria-hidden="true">🍂</i><b>🦃 THANKSGIVING</b><span id="limited-left-tg"></span></div>
-          <div class="limited-banner xmas" id="limited-banner"><i aria-hidden="true">❄️</i><i aria-hidden="true">❄️</i><i aria-hidden="true">❄️</i><i aria-hidden="true">❄️</i><i aria-hidden="true">❄️</i><b>🎄 CHRISTMAS EVENT</b><span id="limited-left"></span></div>
-          <div class="skin-grid" id="d-limited"><div class="empty">Loading…</div></div>
-          <div class="panel-head" style="margin-top:1rem"><h3 class="panel-title">Limited wallpapers</h3><span class="panel-note">animated backgrounds · for the holidays only</span></div>
-          <div class="skin-grid wall-grid" id="d-limited-walls"></div>
+          <div class="panel-head"><h3 class="panel-title">Limited</h3><span class="panel-note">for a short time only · once bought, yours forever</span></div>
+          ${limitedEventsHTML()}
         </div>
         </section>
         <section class="shop-pane" data-shop-pane="cases" hidden>
@@ -4801,7 +4923,9 @@
       const id = b.dataset.caseFree, keys = state.keys || {};
       const k = [id, ...Object.keys(Shop.KEY_OPENS).filter(x => x !== id)].find(x => (Shop.KEY_OPENS[x] || []).includes(id) && keys[x] > 0);
       b.hidden = !k; b.dataset.key = k || '';
-      if (k) b.textContent = k === id ? `🔑 Open free (${keys[k]})` : `🔑 Use a ${Shop.caseById.get(k).name.replace(' Case', '')} key (${keys[k]})`;
+      // Toujours le nom de la clé utilisée : « Open free » sur la caisse Premium laissait croire à une clé de plus
+      // (casmicgraything, 2026-11-04).
+      if (k) b.textContent = `🔑 Use a ${Shop.caseById.get(k).name.replace(' Case', '')} key (${keys[k]})`;
     });
     if (cases) cases.onclick = e => {
       const free = e.target.closest('[data-case-free]');
@@ -4869,19 +4993,21 @@
     premium.innerHTML = Shop.SKINS.filter(k => k.premium).map(tile).join('');
     $('#d-premium-panel').hidden = false;
     // Skins limités : leur propre onglet, avec le temps qu'il reste ; un skin terminé n'y reste que chez ceux qui l'ont.
-    const limited = $('#d-limited'), left = k => { const ms = Date.parse(k.until) - Date.now(); if (ms <= 0) return 'Ended'; const d = Math.floor(ms / 864e5), hh = Math.floor(ms / 36e5) % 24; return d ? `Ends in ${d} day${d > 1 ? 's' : ''} ${hh} h` : `Ends in ${hh} h`; };
-    // ceux qui finissent le plus tôt d'abord (Thanksgiving avant Noël), puis par prix
-    const lim = Shop.SKINS.filter(k => k.until && (Date.now() < Date.parse(k.until) || state.owned.includes(k.id))).sort((a, b) => Date.parse(a.until) - Date.parse(b.until));
-    // Bannière de l'événement en cours : Noël (demandé par Sacha, 2026-11-01), en vente jusqu'au 25 décembre inclus ; avant,
-    // Halloween (jusqu'au 31 octobre).
-    // Thanksgiving (2026-11-26) : sa propre bannière, au-dessus, jusqu'à la fin du 27 novembre (heure du Pacifique).
-    { const ev = Date.parse(Shop.byId.get('turkey').until), b = $('#limited-banner-tg'); if (b) { if (Date.now() >= ev) b.hidden = true; else { const ms = ev - Date.now(); $('#limited-left-tg').textContent = window.RNGI18n.t(`Ends after November 27 · ${Math.floor(ms / 864e5)} days ${Math.floor(ms / 36e5) % 24} h left`); } } }
-    { const ev = Date.parse('2026-12-26T00:00:00Z'), b = $('#limited-banner'); if (b) { if (Date.now() >= ev) b.hidden = true; else { const ms = ev - Date.now(); $('#limited-left').textContent = window.RNGI18n.t(`Ends after December 25 · ${Math.floor(ms / 864e5)} days ${Math.floor(ms / 36e5) % 24} h left`); } } }
-    limited.innerHTML = lim.length ? lim.map(k => tile(k).replace('<div class="skin-name">', `<div class="limited-clock">⏳ ${left(k)}</div><div class="skin-name">`)).join('') : '<div class="empty">No limited skin right now. Come back for the next event!</div>';
+    const left = k => { const ms = Date.parse(k.until) - Date.now(); if (ms <= 0) return 'Ended'; const d = Math.floor(ms / 864e5), hh = Math.floor(ms / 36e5) % 24; return d ? `Ends in ${d} day${d > 1 ? 's' : ''} ${hh} h` : `Ends in ${hh} h`; };
+    // Un bloc par événement en cours : ses skins, puis le temps qu'il reste sur sa bannière.
+    const limGrids = [...app.querySelectorAll('[data-lim-skins]')];
+    for (const g of limGrids) {
+      const ev = Shop.eventById.get(g.dataset.limSkins), items = Shop.SKINS.filter(k => k.event === ev.id);
+      g.innerHTML = items.length ? items.map(k => tile(k).replace('<div class="skin-name">', `<div class="limited-clock">⏳ ${left(k)}</div><div class="skin-name">`)).join('') : '<div class="empty">No skin in this event.</div>';
+      const ms = Date.parse(ev.ends) - Date.now(), lab = app.querySelector(`[data-ev-left="${ev.id}"]`);
+      if (lab) lab.textContent = window.RNGI18n.t(`Ends after ${ev.last} · ${Math.floor(ms / 864e5)} days ${Math.floor(ms / 36e5) % 24} h left`);
+    }
+    // Objets d'événements finis que le joueur possède : un mot pour dire où les retrouver.
+    { const past = [...Shop.SKINS, ...Shop.WALLPAPERS].some(x => x.event && Date.now() >= Date.parse(x.until) && ((state.owned || []).includes(x.id) || (state.walls || []).includes(x.id))); const note = $('#lim-past'); if (note) note.hidden = !past; }
     applyOwnFilter();
     paintOwners();
     Owners.load().then(() => { if (currentView === 'shop') paintOwners(); }).catch(() => {});
-    grid.onclick = premium.onclick = limited.onclick = async e => {
+    grid.onclick = premium.onclick = async e => {
       const preview = e.target.closest('[data-skin-preview]');
       if (preview) { previewSkin(preview.dataset.skinPreview); return; }
       if (e.target.closest('[data-case-go]')) { $('#shop-tabs [data-shop-tab="cases"]').click(); window.scrollTo(0, 0); return; }
@@ -4900,6 +5026,7 @@
         toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again');
       }
     };
+    limGrids.forEach(g => { g.onclick = grid.onclick; }); // mêmes boutons (aperçu, acheter, équiper) dans chaque événement
   }
 
   // ---------------------------------------------------------------- Gamble : roulette et blackjack, avec les pièces du jeu
@@ -4983,7 +5110,7 @@
   // depuis l'ouverture) et les dernières manches.
   // Relu toutes les 20 s tant que la page est affichée. Ma propre manche n'y apparaît qu'après 7 s : le bandeau ne doit
   // pas annoncer le résultat avant la fin de l'animation (roue, bille, cartes).
-  const GAME_ICONS = { poker: '🃏', crash: '🚀', mines: '💣', tower: '🗼', keno: '🎱', dice: '🎲', teddy: '🧸', duck: '🦆', wheel: '🌀', plinko: '🔻', roulette: '🎡', bj: '🃏', slots: '🎰', flip: '🪙' };
+  const GAME_ICONS = { chess: '♟️', poker: '🃏', crash: '🚀', mines: '💣', tower: '🗼', keno: '🎱', dice: '🎲', teddy: '🧸', duck: '🦆', wheel: '🌀', plinko: '🔻', roulette: '🎡', bj: '🃏', slots: '🎰', flip: '🪙' };
   let houseTimer = 0;
   async function drawHouse() {
     clearTimeout(houseTimer);
@@ -5037,7 +5164,7 @@
   }
   // Onglets des jeux du casino, dans l'ordre choisi par le joueur (idée de jia jun, 2026-10-24 : flèches ou glisser-
   // déposer en mode « Reorder », gardé dans Store.settings.casinoOrder). Un jeu ajouté plus tard se range à la fin.
-  const G_TABS = [['crash', '🚀', 'Crash'], ['flip', '🪙', 'Coin flip'], ['mines', '💣', 'Mines'], ['tower', '🗼', 'Tower'], ['keno', '🎱', 'Keno'], ['dice', '🎲', 'Dice'], ['teddy', '🧸', 'Teddy Roulette'], ['duck', '🦆', 'Duck Race'], ['wheel', '🌀', 'Wheel'], ['plinko', '🔻', 'Plinko'], ['slots', '🎰', 'Slots'], ['roulette', '🎡', 'Roulette'], ['bj', '🃏', 'Blackjack'], ['poker', '🃏', 'Poker'], ['btc', '📈', 'Crypto']];
+  const G_TABS = [['crash', '🚀', 'Crash'], ['flip', '🪙', 'Coin flip'], ['mines', '💣', 'Mines'], ['tower', '🗼', 'Tower'], ['keno', '🎱', 'Keno'], ['dice', '🎲', 'Dice'], ['teddy', '🧸', 'Teddy Roulette'], ['duck', '🦆', 'Duck Race'], ['wheel', '🌀', 'Wheel'], ['plinko', '🔻', 'Plinko'], ['slots', '🎰', 'Slots'], ['roulette', '🎡', 'Roulette'], ['bj', '🃏', 'Blackjack'], ['poker', '🃏', 'Poker'], ['chess', '♟️', 'Chess'], ['btc', '📈', 'Crypto']];
   // « How to play » (idée d'Ann joe, 2026-10-27) : un petit « ? » à côté du nom de chaque jeu ouvre ses règles, écrites
   // pour des enfants : le but, comment jouer, ce que ça paie, les mises. Une phrase par entrée : chacune a sa traduction
   // exacte dans js/i18n.js. Les chiffres sont ceux du serveur (api/_gamble.js, api/_btc.js, api/_lever.js).
@@ -5058,6 +5185,8 @@
     bj: { goal: 'Get closer to 21 than the dealer, without going over.', how: ['Cards 2 to 10 count their number, J Q K count 10, an Ace counts 1 or 11.', 'Hit to take a card, Stand to stop, Double to double your bet for one last card.', 'The dealer draws until 17 or more.'], pays: ['Win: 2×. Tie: your bet comes back.', 'Blackjack (21 with your first two cards): 2.5×.', 'Lucky bonuses: 7-7-7, or 21 with 5 cards or more.'], bets: BETS_STD },
     // Poker (demandé par Sacha, 2026-11-03) : chiffres d'api/_poker.js et api/_holdem.js.
     poker: { goal: 'Make the best 5-card hand, or make the other player fold.', how: ['You get 2 cards only you can see. 5 shared cards come in the middle: 3, then 1, then 1.', 'Each round: Check, Bet or Raise, Call, or Fold (give up the hand).', 'At the end, the best 5 cards out of your 2 and the 5 shared ones win the pot.', 'Play the bot right away, or invite a friend: you each have 30 seconds to play.', 'With friends, up to 6 players can sit at one table.', 'Open tables: anyone can sit down, up to 6 players, bringing 20 to 100 big blinds.'], pays: ['The winner of each hand takes the pot, minus 5% for the house.', 'Leave whenever you like: you cash out the chips in front of you.', 'Hands from best to worst: royal flush, straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, pair, high card.'], bets: 'Buy-ins from 100 to 5,000 coins, blinds 1% and 2% of the buy-in.' },
+    // Échecs (demandé par Sacha, 2026-11-06) : chiffres d'api/_chess.js.
+    chess: { goal: 'Checkmate the other king: attack it so it has no way to escape.', how: ['Tap one of your pieces, then one of the highlighted squares.', 'Practice with the bot at 3 levels: free, no coins.', 'Or challenge a friend, post an open challenge, or share a game code.', 'Each player has a clock: 3+2 means 3 minutes, plus 2 seconds after each move. If your clock runs out, you lose.', 'You can offer a draw, or resign.'], pays: ['Both players put in the same bet. The winner gets both bets, minus 5% for the house.', 'A draw, or a game cancelled before both players moved, gives everyone their bet back.', 'Friendly games are free: no coins to win or lose.'], bets: 'Bets from 50 to 1,000 coins against players. Bets need 300 rolls and an account 3 days old, and share the 2,500 coins a day limit with poker.' },
     btc: { goal: 'Buy crypto with coins and sell it when the price goes up.', how: ['The price is the real market price, live: 1 coin = 1 $.', 'Buy, wait, then sell: if the price went up, you get more coins back.', 'Leverage: bet on a rise (long) or a fall (short) with 2×, 3× or 5×.'], pays: ['Buying and selling each cost 1%.', 'With leverage, you can never lose more than your margin.'], bets: 'Trades from 10 to 50,000 coins. Game coins only: this is not real crypto.' },
   };
   function openHowTo(id) {
@@ -5230,6 +5359,10 @@
           <div class="panel g-game" data-game="poker">
             <div class="panel-head"><h3 class="panel-title">Poker</h3><span class="panel-note">Texas Hold'em · against the bot, your friends or anyone</span></div>
             <div id="pkr-body"><div class="empty">Loading…</div></div>
+          </div>
+          <div class="panel g-game" data-game="chess">
+            <div class="panel-head"><h3 class="panel-title">Chess</h3><span class="panel-note">practice with the bot, or bet against a player</span></div>
+            <div id="ch-body"><div class="empty">Loading…</div></div>
           </div>
           <div class="panel g-game" data-game="btc">
             <div class="panel-head"><h3 class="panel-title">Crypto</h3><span class="panel-note">the real price, live · 1 coin = 1 $</span></div>
@@ -5687,6 +5820,299 @@
       if (op === 'leave' || op === 'next' || op === 'start') return pkrSend({ op }, b);
       if (['fold', 'check', 'call', 'raise'].includes(op)) return pkrSend({ op: 'act', move: op, ...(op === 'raise' ? { to: PKR.raise || (PKR.st.hand.op && PKR.st.hand.op.minTo) } : {}) }, b);
     });
+    // ---- échecs (demandé par Sacha, 2026-11-06) : contre le bot pour s'entraîner (sans pièces, tout se passe dans le
+    // navigateur avec js/chess.js), ou contre un joueur avec une mise (api/_chess.js : le serveur vérifie chaque coup,
+    // tient les pendules et paie). La page sonde la partie tant que l'onglet Échecs est ouvert.
+    const Chess = window.RNGChess;
+    const CH = Gamble.ch || (Gamble.ch = { stake: 0, tc: '5+3', level: 2, side: 'w', st: null, sig: '', timer: 0, tick: 0, busy: false, sel: -1, promo: null, at: 0, bot: null, view: 'lobby', friends: null, friendsAt: 0, seen: '' });
+    const chBody = $('#ch-body');
+    const CH_GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+    const CH_NAME = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+    const chT = x => (window.RNGI18n ? window.RNGI18n.t(x) : x);
+    const chK = n => (n >= 1000 ? `${n / 1000}K` : String(n));
+    const chGlyph = (p, extra = '') => `<span class="ch-pc ch-${Chess.colorOf(p)}${extra}" aria-hidden="true">${CH_GLYPH[p.toLowerCase()]}︎</span>`;
+    const chClock = ms => { ms = Math.max(0, ms); if (ms < 10000) return (Math.floor(ms / 100) / 10).toFixed(1); const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    // La partie à l'écran, bot ou joueur, sous une seule forme : position, mon camp, dernier coup, coups notés, fin.
+    function chGame() {
+      if (CH.view === 'bot' && CH.bot) {
+        const b = CH.bot;
+        return { kind: 'bot', s: b.s, me: b.me, last: b.ucis[b.ucis.length - 1] || null, sans: b.sans, over: b.over, mine: !b.over && b.s.turn === b.me && !b.thinking, names: { [b.me]: Store.player.name || 'You', [b.me === 'w' ? 'b' : 'w']: `Bot · ${chT(['Easy', 'Medium', 'Hard'][b.level - 1])}` } };
+      }
+      const st = CH.st;
+      if (!st || st.idle || st.status === 'wait' || !st.fen) return null;
+      const s = Chess.parse(st.fen), me = st.me || 'w';
+      return { kind: 'pvp', s, me, last: st.last, sans: st.moves || [], over: st.status === 'over' ? st.result : null, mine: st.status === 'play' && st.turn === me && !CH.busy, names: { w: st.players.w.name, b: st.players.b.name }, st };
+    }
+    function chBoardHTML(g) {
+      const { s, me, last } = g, legal = g.mine ? Chess.moves(s) : [];
+      const from = CH.sel, targets = new Map(legal.filter(m => m.from === from).map(m => [m.to, m]));
+      const lf = last ? Chess.sqOf(last.slice(0, 2)) : -1, lt = last ? Chess.sqOf(last.slice(2, 4)) : -1;
+      const chk = Chess.inCheck(s) ? s.b.indexOf(s.turn === 'w' ? 'K' : 'k') : -1;
+      const rows = me === 'w' ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7], cols = me === 'w' ? [0, 1, 2, 3, 4, 5, 6, 7] : [7, 6, 5, 4, 3, 2, 1, 0];
+      let out = '';
+      rows.forEach((r, y) => cols.forEach((f, x) => {
+        const i = r * 8 + f, p = s.b[i], t = targets.get(i);
+        const cls = ['ch-sq', (r + f) % 2 ? 'ch-l' : 'ch-d', i === lf || i === lt ? 'ch-last' : '', i === from ? 'ch-sel' : '', t ? (t.x ? 'ch-cap' : 'ch-to') : '', i === chk ? 'ch-chk' : ''].filter(Boolean).join(' ');
+        const label = `${Chess.sqName(i)}${p ? ` ${Chess.colorOf(p) === 'w' ? 'white' : 'black'} ${CH_NAME[p.toLowerCase()]}` : ''}`;
+        out += `<button class="${cls}" data-sq="${i}" aria-label="${label}" data-no-i18n>${p ? chGlyph(p) : ''}${x === 0 ? `<i class="ch-rk">${r + 1}</i>` : ''}${y === 7 ? `<i class="ch-fl">${'abcdefgh'[f]}</i>` : ''}</button>`;
+      }));
+      const promo = CH.promo ? `<div class="ch-promo" role="dialog" aria-label="Promote to">${['q', 'r', 'b', 'n'].map(k => `<button data-ch="promo" data-v="${k}" aria-label="${CH_NAME[k]}">${chGlyph(me === 'w' ? k.toUpperCase() : k)}</button>`).join('')}</div>` : '';
+      return `<div class="ch-board${g.mine ? ' ch-live' : ''}">${out}</div>${promo}`;
+    }
+    // Pendule affichée : celle du serveur, moins le temps écoulé depuis sa réponse pour le camp au trait.
+    const chLeft = (st, c) => (st.running && st.status === 'play' && st.turn === c ? st.clock[c] - (Date.now() - CH.at) : st.clock[c]);
+    function chSide(g, c, top) {
+      const st = g.st, name = g.names[c];
+      const clock = st ? `<span class="ch-clock mono${st.status === 'play' && st.turn === c ? ' on' : ''}${chLeft(st, c) < 20000 ? ' low' : ''}" data-c="${c}">${chClock(chLeft(st, c))}</span>` : '';
+      const away = st && top && st.away ? '<span class="pkr-away">away</span>' : '';
+      const turn = !g.over && g.s.turn === c ? ' ch-turnon' : '';
+      return `<div class="ch-player ${top ? 'ch-top' : 'ch-bottom'}${turn}"><span class="ch-dot ch-dot-${c}" aria-hidden="true"></span><b data-no-i18n>${esc(name)}</b>${away}${clock}</div>`;
+    }
+    const CH_WHY = { mate: 'by checkmate', resign: 'by resignation', time: 'on time', timedraw: 'Time ran out, but no pieces left that could checkmate', stalemate: 'Stalemate: no legal move, but not in check', material: 'Not enough pieces left to checkmate', fifty: '50 moves without a capture or a pawn move', repetition: 'The same position came up three times', agreed: 'Draw agreed', long: 'The game was too long', abort: 'Game cancelled before it really started: everyone gets their bet back', nostart: 'Game cancelled: the first move was not played in 30 seconds. Bets are back', cancel: 'Challenge cancelled', expired: 'Nobody accepted in 10 minutes: your bet is back', gone: 'Challenge removed because you left the page: your bet is back', quit: 'You resigned' };
+    function chStatusHTML(g) {
+      if (g.over) {
+        const o = g.over, abort = o.abort || o.reason === 'abort';
+        const head = abort ? 'Game cancelled' : o.winner == null ? '🤝 It\'s a draw' : (g.kind === 'bot' ? o.winner === g.me : o.winner === 'me') ? '🏆 You win!' : 'You lose';
+        const why = CH_WHY[o.reason] || '';
+        const pay = g.kind === 'pvp' && g.st.stake && !abort ? `<b class="mono ${o.pay > g.st.stake ? 'pkr-up' : o.pay ? '' : 'pkr-down'}">${o.pay > g.st.stake ? `+🪙 ${fmt(o.pay - g.st.stake)}` : o.pay ? `🪙 ${fmt(o.pay)} back` : `−🪙 ${fmt(g.st.stake)}`}</b>` : '';
+        return `<div class="ch-status ch-over"><b>${head}</b>${why ? `<span>${why}</span>` : ''}${pay}</div>`;
+      }
+      const st = g.st;
+      if (st && st.first != null) return `<div class="ch-status"><span>${g.mine ? 'Your first move' : 'Waiting for the first move'}</span><span class="mono" data-no-i18n><span data-first>${Math.ceil(st.first / 1000)}</span> s</span></div>`;
+      const check = Chess.inCheck(g.s) ? '<b class="ch-check">Check!</b>' : '';
+      if (g.kind === 'bot' && CH.bot.thinking) return `<div class="ch-status">${check}<span>The bot is thinking…</span></div>`;
+      return `<div class="ch-status">${check}<span>${g.mine ? 'Your move' : g.kind === 'pvp' && CH.busy ? 'Sending…' : 'Their move'}</span></div>`;
+    }
+    function chMovesHTML(sans) {
+      if (!sans.length) return '';
+      let out = '';
+      for (let k = 0; k < sans.length; k += 2) out += `<li><span class="ch-n">${k / 2 + 1}.</span> ${esc(sans[k])}${sans[k + 1] ? ` ${esc(sans[k + 1])}` : ''}</li>`;
+      return `<ol class="ch-moves mono" data-no-i18n aria-label="Moves">${out}</ol>`;
+    }
+    function chGameHTML(g) {
+      const opp = g.me === 'w' ? 'b' : 'w', st = g.st;
+      const offer = st && st.status === 'play' && st.offer === 'opp' ? `<div class="pkr-invite ch-offer"><span>🤝 <b data-no-i18n>${esc(g.names[opp])}</b> offers a draw</span><span class="pkr-row"><button class="btn-roll small" data-ch="draw">Accept draw</button><button class="btn ghost" data-ch="nodraw">Decline</button></span></div>` : '';
+      let actions;
+      if (g.kind === 'bot') actions = g.over ? '<button class="btn-roll small" data-ch="again">Play again</button><button class="btn ghost" data-ch="lobby">Back</button>' : `<button class="btn" data-ch="undo"${CH.bot.ucis.length < 1 || CH.bot.thinking ? ' disabled' : ''}>↶ Take back</button><button class="btn ghost" data-ch="resign">Resign</button>`;
+      else if (g.over) actions = '<button class="btn-roll small" data-ch="ack">Back to the lobby</button>';
+      else actions = `${st.moves.length >= 2 ? `<button class="btn" data-ch="draw"${st.offer === 'me' ? ' disabled' : ''}>${st.offer === 'me' ? 'Draw offered' : '🤝 Offer a draw'}</button>` : ''}<button class="btn ghost" data-ch="resign">${st.moves.length >= 2 ? '🏳️ Resign' : 'Cancel the game'}</button>`;
+      const stake = st ? `<p class="panel-note ch-stakes">${st.stake ? `<span>Bet 🪙 ${fmt(st.stake)} each</span> · <span>winner gets 🪙 ${fmt(st.win)}</span>` : '<span>Friendly game</span> · <span>no coins</span>'} · <span data-no-i18n>${esc(st.tc)}</span></p>` : '<p class="panel-note ch-stakes">Practice · no coins</p>';
+      return `<div class="ch-game">
+        ${offer}
+        ${chSide(g, opp, true)}
+        <div class="ch-wrap">${chBoardHTML(g)}</div>
+        ${chSide(g, g.me, false)}
+        ${chStatusHTML(g)}
+        <div class="pkr-row ch-actions">${actions}</div>
+        ${chMovesHTML(g.sans)}
+        ${stake}
+      </div>`;
+    }
+    const chInvitable = () => CH.friends || [];
+    function chLobbyHTML(st) {
+      const seg = (op, list, cur, label, fmtv = v => v) => `<div class="pkr-seats-pick"><span class="eyebrow">${label}</span><div class="seg" role="group" aria-label="${label}">${list.map(v => `<button data-ch="${op}" data-v="${v}" class="${String(v) === String(cur) ? 'on' : ''}"${op === 'stake' && v ? ' data-no-i18n' : ''}>${fmtv(v)}</button>`).join('')}</div></div>`;
+      const friends = chInvitable(), rec = st.record || { w: 0, l: 0, d: 0 };
+      const cost = CH.stake ? ` · 🪙 ${fmt(CH.stake)}` : '';
+      const open = (st.open || []).map(x => `<li class="pko-table"><span class="pko-names"><b data-no-i18n>${esc(x.name)}</b></span><span class="mono pko-count" data-no-i18n>${x.stake ? `🪙 ${fmt(x.stake)}` : '🤝'} · ${esc(x.tc)}</span>${x.mine ? '<span class="panel-note">Yours</span>' : `<button class="btn small" data-ch="join" data-code="${esc(x.code)}">Accept</button>`}</li>`).join('');
+      return `<div class="pkr-lobby ch-lobby">
+        ${(st.invites || []).map(x => `<div class="pkr-invite"><span>♟️ <b data-no-i18n>${esc(x.name)}</b> challenges you to chess</span><span class="mono" data-no-i18n>${x.stake ? `🪙 ${fmt(x.stake)}` : '🤝'} · ${esc(x.tc)}</span><span class="pkr-row"><button class="btn-roll small" data-ch="join" data-code="${esc(x.code)}">Accept</button><button class="btn ghost" data-ch="decline" data-code="${esc(x.code)}">Decline</button></span></div>`).join('')}
+        <div class="pkr-modes">
+          <div class="pkr-mode"><h4>🤖 Practice with the bot</h4><p class="panel-note">Free: no coins to win or lose.</p>
+            ${seg('level', [1, 2, 3], CH.level, 'Level', v => ['Easy', 'Medium', 'Hard'][v - 1])}
+            ${seg('side', ['w', 'b', 'r'], CH.side, 'Play as', v => ({ w: 'White', b: 'Black', r: 'Random' }[v]))}
+            <button class="btn-roll small" data-ch="bot">Play the bot</button>
+          </div>
+          <div class="pkr-mode"><h4>👥 Play a player</h4>
+            ${seg('stake', st.stakes || [0, 50, 100, 250, 500, 1000], CH.stake, 'Bet', v => (v ? chK(v) : 'Friendly'))}
+            ${seg('tc', st.clocks || ['3+2', '5+3', '10+0'], CH.tc, 'Clock')}
+            ${friends.length ? `<div class="pkr-row"><select class="input" id="ch-friend" aria-label="Friend">${friends.map(f => `<option value="${esc(f.name)}" data-no-i18n>${f.status === 'online' ? '🟢 ' : ''}${esc(f.name)}</option>`).join('')}</select><button class="btn" data-ch="create" data-with="1">Challenge${cost}</button></div>` : '<p class="panel-note">Add friends in Social to challenge them, or share a game code.</p>'}
+            <button class="btn" data-ch="create" data-open="1">Open challenge${cost}</button>
+            <button class="btn ghost" data-ch="create">Private game with a code</button>
+            <form class="pkr-row" id="ch-join"><input class="input mono" id="ch-code" maxlength="6" placeholder="Game code" autocomplete="off" spellcheck="false" aria-label="Game code"><button class="btn" type="submit">Join</button></form>
+          </div>
+        </div>
+        <div class="ch-open"><h4>Open challenges</h4>${open ? `<ul class="pko-list">${open}</ul>` : '<p class="panel-note">No open challenge right now. Post one!</p>'}</div>
+        <p class="panel-note pkr-rules">Against a player, both put in the same bet. The winner gets both bets, minus 5% for the house. A draw gives everyone their bet back. Bets need 300 rolls and an account 3 days old, and share the 2,500 coins a day limit with poker. Friendly games are always free.</p>
+        <p class="panel-note ch-record"><span>Left today for bets:</span> <b class="mono" data-no-i18n>🪙 ${fmt((st.bets && st.bets.left) || 0)}</b> · <span>Your record:</span> <b class="mono" data-no-i18n>${rec.w}</b> <span>won</span>, <b class="mono" data-no-i18n>${rec.l}</b> <span>lost</span>, <b class="mono" data-no-i18n>${rec.d}</b> <span>drawn</span></p>
+      </div>`;
+    }
+    // Défi qui n'a jamais commencé (retiré, expiré, auteur parti) : la raison, puis retour au salon.
+    const chGoneHTML = st => `<div class="pkr-wait"><p>${CH_WHY[(st.result && st.result.reason) || 'cancel'] || ''}</p><button class="btn-roll small" data-ch="ack">Back to the lobby</button></div>`;
+    function chWaitHTML(st) {
+      return `<div class="pkr-wait">
+        <span class="eyebrow">Game code</span><b class="pkr-code" data-no-i18n>${esc(st.code)}</b>
+        <button class="btn" data-ch="copy">📋 Copy code</button>
+        <p>${st.invited ? `Waiting for <b data-no-i18n>${esc(st.invited)}</b> to accept…` : st.open ? 'Waiting for someone to accept your open challenge…' : 'Send the code to a friend: they join with it.'}</p>
+        <p class="panel-note"><span data-no-i18n>${st.stake ? `🪙 ${fmt(st.stake)}` : '🤝'} · ${esc(st.tc)}</span> · <span>stay on this page, or the challenge is removed</span></p>
+        <button class="btn ghost" data-ch="cancel">${st.stake ? `Cancel · get 🪙 ${fmt(st.stake)} back` : 'Cancel'}</button>
+      </div>`;
+    }
+    function chDraw(force) {
+      if (currentView !== 'gamble' || !chBody.isConnected) return;
+      const g = chGame(), st = CH.st;
+      const sig = CH.view === 'bot' ? `bot${CH.bot ? CH.bot.ucis.join() + CH.bot.thinking + JSON.stringify(CH.bot.over) : ''}` : JSON.stringify(st, (k, v) => (k === 'clock' || k === 'first' || k === 'expires' || k === 'coins' ? undefined : v));
+      const full = sig + CH.sel + JSON.stringify(CH.promo) + CH.busy + CH.stake + CH.tc + CH.level + CH.side + (CH.friends ? CH.friends.length : 0);
+      if (!force && full === CH.sig) { chTick(); return; }
+      CH.sig = full;
+      const keep = document.activeElement && document.activeElement.id === 'ch-code' ? document.activeElement.value : null;
+      chBody.innerHTML = g ? chGameHTML(g) : !st ? '<div class="empty">Loading…</div>' : st.idle ? chLobbyHTML(st) : st.status === 'wait' ? chWaitHTML(st) : chGoneHTML(st);
+      if (keep != null && $('#ch-code')) { $('#ch-code').value = keep; $('#ch-code').focus(); }
+      const list = chBody.querySelector('.ch-moves'); if (list) list.scrollTop = list.scrollHeight;
+      if (g) chSounds(g);
+      chTick();
+    }
+    // Un son par coup nouveau (une prise sonne plus fort), et la fête quand on gagne.
+    function chSounds(g) {
+      const key = `${g.kind}:${g.sans.length}:${g.over ? g.over.reason : ''}`;
+      if (key === CH.seen) return;
+      const prev = CH.seen; CH.seen = key;
+      if (!prev || prev.split(':')[0] !== g.kind) return;
+      const last = g.sans[g.sans.length - 1] || '';
+      if (g.over && !(g.over.abort || g.over.reason === 'abort')) {
+        const won = g.kind === 'bot' ? g.over.winner === g.me : g.over.winner === 'me';
+        if (won) { Sound.play('reveal', { small: 1 }); FX.celebrate(g.kind === 'pvp' && g.st.stake ? 'epic' : 'uncommon', chBody.querySelector('.ch-wrap')); } else Sound.play('lock', { i: 1, soft: 1 });
+      } else if (last.includes('x')) Sound.play('lock', { i: 2, soft: 1 }); else if (last) Sound.tick({ soft: 1 });
+    }
+    // Pendules et compte à rebours du premier coup, redessinés seuls 5 fois par seconde.
+    function chTick() {
+      clearInterval(CH.tick);
+      const st = CH.st;
+      if (CH.view === 'bot' || !st || st.idle || st.status !== 'play') return;
+      const paint = () => {
+        if (!chBody.isConnected) { clearInterval(CH.tick); return; }
+        chBody.querySelectorAll('.ch-clock[data-c]').forEach(el => { const ms = chLeft(st, el.dataset.c); el.textContent = chClock(ms); el.classList.toggle('low', ms < 20000); });
+        const f = chBody.querySelector('[data-first]'); if (f && st.first != null) f.textContent = Math.max(0, Math.ceil((st.first - (Date.now() - CH.at)) / 1000));
+      };
+      paint(); CH.tick = setInterval(paint, 200);
+    }
+    // Sondage : 1 s pendant une partie, 2,5 s en attendant un adversaire, 5 s au salon ou onglet caché.
+    const chDelay = st => (document.hidden ? 5000 : !st || st.idle ? 5000 : st.status === 'wait' ? 2500 : st.status === 'play' ? 1000 : 5000);
+    const chPoll = () => { clearTimeout(CH.timer); CH.timer = setTimeout(chLoad, chDelay(CH.view === 'bot' ? null : CH.st)); };
+    async function chLoad() {
+      clearTimeout(CH.timer);
+      if (currentView !== 'gamble' || Gamble.tab !== 'chess' || !chBody.isConnected || !Store.player.name) return;
+      if (!CH.busy) {
+        try {
+          const st = await gamble('chess', { op: 'state' });
+          if (!CH.busy) { CH.st = st; CH.at = Date.now(); if (!st.idle && CH.view === 'bot' && st.status !== 'over') CH.view = 'pvp'; else if (CH.view !== 'bot') CH.view = st.idle ? 'lobby' : 'pvp'; if (CH.view !== 'bot') chDraw(); }
+        } catch (err) { /* hors ligne : on réessaie au prochain tour */ }
+      }
+      chPoll();
+    }
+    const chFriends = async () => {
+      if (CH.friends && Date.now() - CH.friendsAt < 60000) return;
+      try { const d = await Online.friends('list'); CH.friends = d.friends || []; CH.friendsAt = Date.now(); if (CH.view === 'lobby') chDraw(true); } catch (err) { /* sans la liste : le code reste possible */ }
+    };
+    Gamble.chStart = () => {
+      if (!Chess) { chBody.innerHTML = '<div class="empty">Unavailable right now, try again</div>'; return; }
+      if (!Store.player.name) { CH.view = 'lobby'; chBody.innerHTML = '<div class="empty">Roll once to start earning coins.</div>'; return; }
+      chDraw(true); chFriends(); chLoad();
+    };
+    Gamble.chStop = () => { clearTimeout(CH.timer); clearInterval(CH.tick); };
+    async function chSend(extra, btn, show = false) {
+      if (CH.busy) return;
+      CH.busy = true; if (btn) btn.disabled = true;
+      if (show) chDraw(true); // coup joué : affiché tout de suite, le serveur confirme
+      try {
+        const st = await gamble('chess', extra);
+        CH.busy = false; CH.st = st; CH.at = Date.now(); CH.sel = -1; CH.promo = null;
+        CH.view = st.idle ? 'lobby' : 'pvp';
+        if (['create', 'join', 'cancel'].includes(extra.op) || st.status === 'over') Online.shop().then(s => showCoins(s.coins)).catch(() => {});
+        chDraw(true);
+      } catch (err) { CH.busy = false; CH.sel = -1; CH.promo = null; if (err.status && err.status < 500 && err.status !== 429) toast(err.message); else fail(err); chDraw(true); chLoad(); return; }
+      chPoll();
+    }
+    // ---- partie d'entraînement contre le bot (rien ne part au serveur)
+    function chBotStart() {
+      const me = CH.side === 'r' ? (Math.random() < .5 ? 'w' : 'b') : CH.side, s = Chess.parse(Chess.START);
+      CH.bot = { s, me, level: CH.level, keys: [Chess.posKey(s)], sans: [], ucis: [], over: null, thinking: false, id: Date.now() };
+      CH.view = 'bot'; CH.sel = -1; CH.promo = null; CH.seen = '';
+      chDraw(true);
+      if (me === 'b') chBotThink();
+    }
+    function chBotPlay(m) {
+      const b = CH.bot;
+      b.sans.push(Chess.san(b.s, m)); b.ucis.push(Chess.uci(m)); b.s = Chess.apply(b.s, m); b.keys.push(Chess.posKey(b.s));
+      const end = Chess.status(b.s, b.keys);
+      if (end.over) b.over = { winner: end.winner, reason: end.reason };
+    }
+    function chBotThink() {
+      const b = CH.bot, id = b.id, len = b.ucis.length;
+      b.thinking = true; chDraw();
+      // Laisse la page dessiner le coup du joueur avant que le bot calcule (jusqu'à ~1 s au niveau Hard).
+      setTimeout(() => {
+        if (CH.bot !== b || b.id !== id || b.ucis.length !== len || b.over) return;
+        const m = Chess.bestMove(b.s, b.level, Math.random, b.keys);
+        b.thinking = false;
+        if (m) chBotPlay(m);
+        if (CH.view === 'bot') chDraw();
+      }, 350);
+    }
+    function chBotUndo() {
+      const b = CH.bot;
+      if (!b || b.thinking || !b.ucis.length) return;
+      let list = b.ucis.slice(0, -1);
+      if (list.length % 2 !== (b.me === 'w' ? 0 : 1)) list = list.slice(0, -1); // revenir à un moment où c'est à moi de jouer
+      const r = Chess.replay(list);
+      b.s = r.s; b.keys = r.keys; b.sans = r.sans; b.ucis = list; b.over = null; b.id = Date.now(); CH.sel = -1;
+      chDraw(true);
+      if (b.s.turn !== b.me) chBotThink();
+    }
+    // Un coup du joueur (bot ou adversaire réel). Contre un joueur, on l'affiche tout de suite et le serveur tranche.
+    function chMove(m) {
+      const g = chGame();
+      if (!g || !g.mine) return;
+      CH.sel = -1; CH.promo = null;
+      if (g.kind === 'bot') { chBotPlay(m); chDraw(); if (!CH.bot.over) chBotThink(); return; }
+      const st = CH.st, n = Chess.apply(g.s, m);
+      CH.st = { ...st, fen: Chess.fen(n), last: Chess.uci(m), turn: n.turn, moves: [...st.moves, Chess.san(g.s, m)], clock: { ...st.clock, [g.me]: chLeft(st, g.me) }, running: false };
+      chSend({ op: 'move', m: Chess.uci(m) }, null, true);
+    }
+    chBody.addEventListener('submit', e => { if (e.target.id !== 'ch-join') return; e.preventDefault(); const code = $('#ch-code').value.trim(); if (!code) { toast('Enter a game code'); return; } chSend({ op: 'join', code }); });
+    chBody.addEventListener('click', e => {
+      const sq = e.target.closest('[data-sq]');
+      if (sq) {
+        const g = chGame();
+        if (!g || !g.mine || CH.promo) return;
+        const i = Number(sq.dataset.sq), legal = Chess.moves(g.s);
+        const hits = CH.sel >= 0 ? legal.filter(m => m.from === CH.sel && m.to === i) : [];
+        if (hits.length > 1) { CH.promo = { from: CH.sel, to: i }; chDraw(); return; } // promotion : choisir la pièce
+        if (hits.length === 1) { chMove(hits[0]); return; }
+        CH.sel = legal.some(m => m.from === i) && i !== CH.sel ? i : -1;
+        chDraw();
+        return;
+      }
+      const b = e.target.closest('[data-ch]');
+      if (!b || CH.busy) return;
+      const op = b.dataset.ch;
+      if (op === 'level') { CH.level = Number(b.dataset.v); chDraw(true); return; }
+      if (op === 'side') { CH.side = b.dataset.v; chDraw(true); return; }
+      if (op === 'stake') { CH.stake = Number(b.dataset.v); chDraw(true); return; }
+      if (op === 'tc') { CH.tc = b.dataset.v; chDraw(true); return; }
+      if (op === 'promo') { const g = chGame(), p = CH.promo, m = g && p && Chess.moves(g.s).find(x => x.from === p.from && x.to === p.to && x.promo === b.dataset.v); if (m) chMove(m); return; }
+      if (op === 'bot' || op === 'again') { chBotStart(); return; }
+      if (op === 'undo') { chBotUndo(); return; }
+      if (op === 'lobby') { CH.view = CH.st && !CH.st.idle ? 'pvp' : 'lobby'; CH.bot = null; chDraw(true); chLoad(); return; }
+      if (op === 'copy') { navigator.clipboard.writeText(CH.st.code).then(() => toast('Code copied'), () => toast(CH.st.code)); return; }
+      if (op === 'resign') {
+        if (CH.view === 'bot') { if (CH.bot && !CH.bot.over && confirm(chT('Resign this game?'))) { CH.bot.over = { winner: CH.bot.me === 'w' ? 'b' : 'w', reason: 'quit' }; CH.bot.thinking = false; CH.bot.id = Date.now(); chDraw(); } return; }
+        const started = CH.st && CH.st.moves && CH.st.moves.length >= 2;
+        if (!confirm(chT(started ? (CH.st.stake ? 'Resign? You lose your bet.' : 'Resign this game?') : 'Cancel the game? Everyone gets their bet back.'))) return;
+        return chSend({ op: 'resign' }, b);
+      }
+      if (op === 'create') {
+        const sel = $('#ch-friend');
+        if (CH.stake && !confirm(`${chT('Bet')} 🪙 ${fmt(CH.stake)}?`)) return;
+        return chSend({ op: 'create', stake: CH.stake, tc: CH.tc, ...(b.dataset.with && sel ? { name: sel.value } : {}), ...(b.dataset.open ? { open: true } : {}) }, b);
+      }
+      if (op === 'join') {
+        const x = [...((CH.st && CH.st.invites) || []), ...((CH.st && CH.st.open) || [])].find(v => v.code === b.dataset.code);
+        if (x && x.stake && !confirm(`${chT('Bet')} 🪙 ${fmt(x.stake)}?`)) return;
+        return chSend({ op: 'join', code: b.dataset.code }, b);
+      }
+      if (op === 'decline') return chSend({ op: 'decline', code: b.dataset.code }, b);
+      if (['cancel', 'draw', 'nodraw', 'ack'].includes(op)) return chSend({ op }, b);
+    });
     // ---- bitcoin : vrai prix (api/_btc.js), relu toutes les 20 s tant que l'onglet est ouvert
     const btcFmt = sats => (sats / 1e8).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 6 });
     // Graphique en bougies, façon TradingView : bougies vertes / rouges, volume en bas, moyennes mobiles 20 et 50,
@@ -5912,10 +6338,11 @@
       // la mise remonte à 10.
       $('#g-chips').dataset.game = id;
       if (id !== 'plinko' && id !== 'wheel' && Gamble.chip < 10) $('#g-chips .gchip[data-chip="10"]').click();
-      const bet = document.querySelector('.g-bet'); if (bet) bet.hidden = id === 'btc' || id === 'poker'; // le poker a ses caves
+      const bet = document.querySelector('.g-bet'); if (bet) bet.hidden = id === 'btc' || id === 'poker' || id === 'chess'; // le poker a ses caves, les échecs leurs mises
       if (id === 'btc') { drawBtc(true); liveStart(); } else { clearTimeout(Gamble.btcTimer); liveStop(); }
       Gamble.tab = id;
       if (id === 'poker') Gamble.pkrStart(); else Gamble.pkrStop();
+      if (id === 'chess') Gamble.chStart(); else Gamble.chStop();
       Gamble.tab = id; document.querySelectorAll('.g-tab').forEach(b => b.classList.toggle('on', b.dataset.gameTab === id)); document.querySelectorAll('.g-game').forEach(g => { g.hidden = g.dataset.game !== id; }); };
     // Mode « Reorder » : chaque onglet a ses flèches ◀ ▶ (au doigt comme à la souris) et se glisse-dépose sur ordinateur.
     let editing = false, dragId = null;
@@ -6758,7 +7185,7 @@
   // Fonds d'écran (2026-10-16) : un aperçu animé par fond, acheter (il s'affiche aussitôt) ou choisir, et revenir au fond
   // d'origine.
   function drawWalls(state) {
-    const grid = $('#d-walls'), limitedGrid = $('#d-limited-walls');
+    const grid = $('#d-walls'), limitedGrids = [...app.querySelectorAll('[data-lim-walls]')];
     if (!grid) return;
     const owned = state.walls || [], on = state.wall || null;
     // Fonds limités (Halloween, puis Noël) : dans l'onglet Limités tant qu'ils sont en vente ; ensuite seulement chez ceux qui
@@ -6770,7 +7197,8 @@
         <div class="skin-name"><b>${w.emoji} ${esc(w.name)}</b><span>${esc(w.desc)}</span>${w.idea ? `<span class="skin-idea" title="This player gets 5% of every purchase">💡 Idea by <a href="${profileHref(w.idea)}" data-no-i18n>${esc(w.idea)}</a></span>` : ''}${ownTag('walls', w.id)}</div>
         <div class="skin-actions"><button class="btn ghost" data-wall-try="${w.id}" title="Preview">▶ Preview</button>${on === w.id ? '<span class="skin-state">Equipped</span>' : owned.includes(w.id) ? `<button class="btn" data-wall="${w.id}">Use</button>` : `<button class="btn${state.coins >= w.price ? '' : ' disabled'}" data-wall-buy="${w.id}">🪙 ${fmt(w.price)}</button>`}</div>
       </div>`;
-    if (limitedGrid) limitedGrid.innerHTML = Shop.WALLPAPERS.filter(w => w.until && onSale(w)).sort((a, b) => Date.parse(a.until) - Date.parse(b.until)).map(wallTile).join('') || '<div class="empty">No limited wallpaper right now.</div>';
+    // Fonds de chaque événement en cours, dans son bloc de l'onglet Limited (demandé par Sacha, 2026-11-05).
+    for (const g of limitedGrids) g.innerHTML = Shop.WALLPAPERS.filter(w => w.event === g.dataset.limWalls && onSale(w)).map(wallTile).join('');
     grid.innerHTML = `
       <div class="skin-tile wall-tile${on ? '' : ' equipped'}" data-have="1">
         <div class="wall-preview wp-none" aria-hidden="true"></div>
@@ -6795,7 +7223,7 @@
         drawShop(next);
       } catch (err) { btn.disabled = false; toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
     };
-    if (limitedGrid) limitedGrid.onclick = grid.onclick;
+    limitedGrids.forEach(g => { g.onclick = grid.onclick; });
   }
   // Aperçu d'un fond : il passe derrière tout le site, le contenu s'efface pour le montrer en plein écran, et une barre
   // en bas permet de l'acheter (ou de le mettre) ou de fermer. Rien n'est enregistré ; Échap ou Fermer remet le vrai fond.
@@ -6819,7 +7247,7 @@
     bar.onclick = e => {
       if (e.target.closest('[data-wall-close]')) { end(); return; }
       const act = e.target.closest('[data-wall-buy],[data-wall]');
-      if (act) { end(); document.querySelector(`#d-walls [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"], #d-premium-walls [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"], #d-limited-walls [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"]`)?.click(); }
+      if (act) { end(); document.querySelector(`#d-walls [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"], #d-premium-walls [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"], [data-lim-walls] [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"]`)?.click(); }
     };
   }
   // Calques en plus des ::before / ::after, seulement sur le vrai fond (pas dans les aperçus de la boutique).
@@ -7584,7 +8012,7 @@
     };
     const who = name => `<a class="player-link" href="${profileHref(name)}" data-no-i18n>${esc(name)}</a>`;
     const ago = n => (n === 0 ? 'today' : `${n}d ago`);
-    const GAME_NAMES = { crash: '🚀 Crash', mines: '💣 Mines', tower: '🗼 Tower', keno: '🎱 Keno', dice: '🎲 Dice', teddy: '🧸 Teddy Roulette', duck: '🦆 Duck Race', wheel: '🌀 Wheel', plinko: '🔻 Plinko', slots: '🎰 Slots', roulette: '🎡 Roulette', bj: '🃏 Blackjack', flip: '🪙 Coin flip', poker: '🃏 Poker' };
+    const GAME_NAMES = { crash: '🚀 Crash', mines: '💣 Mines', tower: '🗼 Tower', keno: '🎱 Keno', dice: '🎲 Dice', teddy: '🧸 Teddy Roulette', duck: '🦆 Duck Race', wheel: '🌀 Wheel', plinko: '🔻 Plinko', slots: '🎰 Slots', roulette: '🎡 Roulette', bj: '🃏 Blackjack', flip: '🪙 Coin flip', poker: '🃏 Poker', chess: '♟️ Chess' };
     const flag = c => (/^[A-Z]{2}$/.test(c) && c !== 'ZZ' ? String.fromCodePoint(...[...c].map(ch => 127397 + ch.charCodeAt(0))) : '🌐');
 
     // ---- ce qui attend une action du créateur (rempli quand la cagnotte et la boîte à idées ont répondu)
@@ -8448,7 +8876,7 @@
     // Nouveau message pendant qu'on joue ailleurs : un petit message en bas, qui ouvre les amis (idée de
     // JAKECisthebest, 2026-10-20). Relu toutes les 60 s au lieu de 3 min.
     set(n) { if (n > this.count && this.seenOnce && currentView !== 'friends' && !$('.dm-list')) { toast(`💬 ${n - this.count === 1 ? 'New message from a friend' : `${n - this.count} new messages from friends`} · open Friends`, 4500); dmPing(); } this.seenOnce = true; this.count = n; const link = document.querySelector('.nav a[data-route="friends"], a[data-route="friends"]'); if (link) link.classList.toggle('has-msg', n > 0); },
-    watch() { if (this.timer || !Store.player.name) return; const tick = () => { if (Store.player.name) Online.friends('gifts', undefined, { presence: presenceState(), ...bigAlertSince() }).then(r => { this.set(r.messages || 0); if (r.big) announceBigRolls(r.big); if (r.poker) announcePoker(r.poker); if (r.gifts && r.gifts.length && (currentView === 'friends' || r.gifts.some(g => g.kind === 'top'))) announceGifts(r); }).catch(() => {}); }; this.timer = setInterval(tick, 60000); setTimeout(tick, 4000); },
+    watch() { if (this.timer || !Store.player.name) return; const tick = () => { if (Store.player.name) Online.friends('gifts', undefined, { presence: presenceState(), ...bigAlertSince() }).then(r => { this.set(r.messages || 0); if (r.big) announceBigRolls(r.big); if (r.poker) announcePoker(r.poker); if (r.chess) announceChess(r.chess); if (r.gifts && r.gifts.length && (currentView === 'friends' || r.gifts.some(g => g.kind === 'top'))) announceGifts(r); }).catch(() => {}); }; this.timer = setInterval(tick, 60000); setTimeout(tick, 4000); },
   };
   // Réduit une image choisie par le joueur en JPEG de 190 000 caractères au plus (capture d'un bug, image entre amis).
   const shrinkImage = (file, max = 190000) => new Promise((done, fail) => {
@@ -8563,6 +8991,7 @@
       const loop = () => { if (!m.isConnected) { clearInterval(poll); checkGifts(); if (currentView === 'friends') drawFriends(); return; } load(); };
       poll = setInterval(loop, 5000);
       load();
+
       form.addEventListener('submit', async e => {
         e.preventDefault();
         if (!input.value.trim()) return;
@@ -8668,7 +9097,12 @@
   function roomError(err, retry) {
     if (err.status === 409) { askName(retry, '', `"${Store.player.name}" is already taken by another player. Pick a new name.`); return; }
     // 400 / 403 (pas de pseudo, exclu par l'hôte…) : la vraie raison, pas « Duel unavailable » (dylanbuckleyisjewish, 2026-10-30).
-    toast(err.status === 404 ? 'No duel with this code' : [400, 403, 422].includes(err.status) ? err.message : 'Duel unavailable right now, try again');
+    // « Duel unavailable » cachait tout le reste : trop de requêtes depuis le même réseau (429), compte suspendu (423),
+    // serveur trop lent à répondre, ou une erreur de la page. Le joueur voit maintenant la vraie raison, et les deux
+    // derniers cas sont comptés pour qu'on les voie (Jguz01 et IXOLAF2, 2026-11-04).
+    if (!err.status) clientEvt(err.name === 'AbortError' ? 'room_timeout' : 'room_js');
+    toast(err.status === 404 ? 'No duel with this code' : [400, 403, 422, 423, 429].includes(err.status) ? err.message
+      : err.name === 'AbortError' ? 'The server is slow to answer, try again' : 'Duel unavailable right now, try again');
   }
 
   // bots : nombre de bots pour une partie immédiate contre eux (0 = partie normale, on attend les joueurs).
@@ -8936,7 +9370,9 @@
     const d = Room.data, count = d.players.length;
     const wins = Array(count).fill(0), totals = Array(count).fill(0);
     d.rounds.slice(0, Room.shown).forEach(r => {
-      r.s.forEach((v, i) => { totals[i] += v; });
+      // Pas de nombre (arrivé en cours de partie, ou sorti) : -1 côté serveur, jamais compté, comme score() dans
+      // api/room.js. Additionné ici, un joueur arrivé après 13 manches affichait -13 (Jacksonw, 2026-11-01).
+      r.s.forEach((v, i) => { if (v > 0) totals[i] += v; });
       if (r.winner !== null) wins[r.winner]++;
     });
     return { wins, totals };
@@ -9183,7 +9619,9 @@
 
     const finished = d.status === 'done' && Room.shown === d.rounds.length && !Room.anim;
     { const q = $('#room-quit'); if (q) q.hidden = d.status !== 'playing'; }
-    const people = d.players.filter(p => !p.bot); // les bots sont toujours prêts : on ne compte que les humains
+    // Les bots sont toujours prêts : on ne compte que les humains. Un joueur sorti (🚪 left, ✕ removed) ne tire plus :
+    // le serveur ne l'attend pas, la page non plus (« Waiting for Sacha » après son départ, signalé par 123, 2026-11-04).
+    const people = d.players.filter(p => !p.bot && !p.out);
     const readyCount = people.filter(p => p.ready).length;
     const countdown = d.autoAt ? ` · starts by itself in ${Math.max(0, Math.ceil((d.autoAt - serverNow()) / 1000))} s` : '';
     let cta, hint = '';
@@ -9355,7 +9793,10 @@
     const d = Room.data, r = d.rounds[i];
     const stage = $('#room-stage');
     if (!stage) return;
-    const sides = r.n.map((n, j) => ({ n, s: r.s[j], a: analysis(n) }));
+    // Pas de nombre sur cette manche (arrivé après, ou sorti) : sa carte reste en « ? », sans rareté ni XP. analysis(null)
+    // donnait « 00null », un Anomaly et -1 XP (2026-11-06).
+    const none = r.n.map(n => n == null);
+    const sides = r.n.map((n, j) => ({ n, s: r.s[j], a: analysis(none[j] ? 0 : n) }));
     // 🎭 Farce du créateur : sur cette manche, la carte de la cible tourne et se pose, chiffre par chiffre et chez tout le
     // monde, sur le nombre choisi (rareté, XP, badges, confettis), puis reprend le vrai tirage avant l'annonce du gagnant.
     const real = sides.slice(), pk = d.prank && d.prank.round === i && d.players[d.prank.i] ? d.prank : null, faked = pk ? pk.i : -1;
@@ -9372,7 +9813,7 @@
     // ouvert sur History ne peut pas le montrer avant. Le serveur fait de même (queueReveal dans api/room.js).
     const mine = d.players.findIndex(p => p.me);
     const keepMine = () => {
-      if (mine < 0 || !real[mine] || Store.rolls.some(x => x[0] === real[mine].n && x[2] === r.t)) return;
+      if (mine < 0 || !real[mine] || none[mine] || Store.rolls.some(x => x[0] === real[mine].n && x[2] === r.t)) return;
       Collection.ensure();
       Store.addRoll(real[mine].n, real[mine].s, r.t);
       QuestWatch.bump(questDelta(real[mine].s, real[mine].a.tier));
@@ -9394,12 +9835,12 @@
     clearRoomFx();
     const roomFx = Room.fx = d.players.map((p, j) => {
       const skin = Shop.resolve(p.skin);
-      if (late || !cards[j] || !cards[j].offsetParent || (sides.length > FX_CARDS && !p.me)) return null;
+      if (late || none[j] || !cards[j] || !cards[j].offsetParent || (sides.length > FX_CARDS && !p.me)) return null;
       const o = { q: sides.length <= 2 ? 1 : .6 };
       return skin === 'owner' ? SkinFX.mount(cards[j].offsetParent, cards[j], '', { ...o, owner: true }) : SkinFX.mount(cards[j].offsetParent, cards[j], skin, o);
     });
     const spin = setInterval(() => {
-      slots.forEach((list, j) => { for (let k = revealed; k < slotCount; k++) list[k].textContent = spinChar(cards[j]); });
+      slots.forEach((list, j) => { for (let k = revealed; k < slotCount; k++) list[k].textContent = none[j] ? '?' : spinChar(cards[j]); });
       if (!late && revealed < slotCount) Sound.tick({ soft: 1 });
     }, 55);
     const at = (ms, fn) => timers.push(setTimeout(fn, Math.max(0, r.revealAt - Room.offset + ms - Date.now())));
@@ -9408,6 +9849,7 @@
       if (k) clock += digitDelay(k - 1, slotCount) * pace * digitK;
       at(clock, () => {
         slots.forEach((list, j) => {
+          if (none[j]) return;
           list[k].textContent = padded[j][k];
           list[k].classList.remove('spinning');
           list[k].classList.add('revealed');
@@ -9426,6 +9868,7 @@
       sfx('reveal', size);
       roomFx.forEach((fx, j) => { if (fx) fx.reveal(sides[j].a.tier); });
       sides.forEach((x, j) => {
+        if (none[j]) { $(`#rm-${j}`).innerHTML = '<span class="muted">—</span>'; return; }
         cards[j].classList.remove('neutral', 'charging');
         cards[j].dataset.tier = x.a.tier;
         $(`#rm-${j}`).innerHTML = `${tierPill(x.a.tier)}<span class="ep-pill">0 XP</span>`;
@@ -10303,7 +10746,7 @@
 
   function route() {
     Avatars.load();
-    if (session && !session.finished) session.cancel();
+    if (session && !session.finished) session.leave();
     FX.clear();
     clearTimeout(lbTimer);
     stopRoom();
@@ -10462,14 +10905,17 @@
     },
     last() { return this.msgs.length ? this.msgs[this.msgs.length - 1].t : 0; },
     list() { return this.el.querySelector('.gc-list'); },
+    // Ce que le pied du chat affiche : il n'est redessiné que si ça change. Avant, chaque tirage (me.rolls) recréait le
+    // champ et le bouton Send, et un appui en cours sur Send se perdait, le texte restait (Tumored, 2026-11-06).
+    footKey(me) { return JSON.stringify(me && me.can ? ['can', genClass()] : me && [me.reason, me.mutedUntil, me.muteWhy, me.need, me.rolls]); },
     apply(d) {
-      const before = JSON.stringify(this.me);
+      const before = this.footKey(this.me);
       this.rev = d.rev; this.del = d.del; this.max = d.max || 200; if (d.editMs) this.editMs = d.editMs;
       { const on = this.el && this.el.querySelector('.gc-online'); if (on) { on.hidden = !Number.isInteger(d.online); if (!on.hidden) on.textContent = `🟢 ${fmt(d.online)} online`; } } // Thermonuclear Bomb, 2026-11-01
       if (this.open) { this.seen(d.rev); this.seenAt(d.me); this.dot(false); }
       if (d.me) this.me = d.me;
       { const ml = this.el && this.el.querySelector('.gc-modlink'); if (ml) ml.hidden = !(this.me && this.me.mod); } // page des Modérateurs (Sacha, 2026-11-01)
-      if (JSON.stringify(this.me) !== before || !this.el.querySelector('.gc-foot').childElementCount) this.drawFoot();
+      if (this.footKey(this.me) !== before || !this.el.querySelector('.gc-foot').childElementCount) this.drawFoot();
       if (JSON.stringify(d.pin || null) !== JSON.stringify(this.pin)) { this.pin = d.pin || null; this.drawPin(); }
       // Réactions (Sacha, 2026-11-02) : envoyées seulement quand elles ont changé (rxrev).
       const rxNew = d.rx && JSON.stringify(d.rx) !== JSON.stringify(this.rx);
@@ -10618,16 +11064,17 @@
       const input = this.el.querySelector('.gc-input'); if (!input || this.busy) return;
       const text = input.value.trim(); if (!text) return;
       this.busy = true; const btn = this.el.querySelector('.gc-send'); btn.disabled = true;
+      // Le message restait dans la zone d'écriture (Niall, randomguy, Jacksonw, Idkwhatnamemyself, 2026-11 ; encore
+      // Tumored, 2026-11-06) : le champ n'était vidé qu'au retour du serveur, et seulement s'il contenait encore
+      // exactement ce texte. Il est vidé dès l'envoi ; ce qui est tapé pendant l'envoi est le message suivant.
+      input.value = ''; this.fit(input);
       try {
         const d = await Online.global('gcSend', { text, since: this.last(), del: this.del, ...(this.reply ? { replyTo: this.reply.id } : {}) });
-        // Le message restait dans la zone d'écriture (Niall, randomguy, Jacksonw, Idkwhatnamemyself, 2026-11) : une
-        // actualisation du chat pendant l'envoi redessine le pied (drawFoot) avec un nouveau champ qui reprend le brouillon,
-        // et seul l'ancien champ, déjà retiré de la page, était vidé. On vide le champ affiché, s'il contient encore ce texte.
         this.apply(d);
-        const cur = this.el.querySelector('.gc-input') || input;
-        if (cur.value.trim() === text) { cur.value = ''; this.fit(cur); }
         this.list().scrollTop = this.list().scrollHeight; this.setReply(null); this.toggleEmoji(false);
       } catch (err) {
+        // pas envoyé : le texte revient, sauf si le joueur a déjà écrit autre chose
+        const cur = this.el.querySelector('.gc-input'); if (cur && !cur.value.trim()) { cur.value = text; this.fit(cur); }
         toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again', 4500); if (err.status === 403) this.poll();
         if (err.status === 404 && this.reply) this.setReply(null); // l'original vient d'être supprimé : le message reste à envoyer
       }
@@ -10825,10 +11272,9 @@
     }).catch(() => {});
   }
 
-  // Le jeu est servi comme une copie intégrée dans Agenda. La version upstream du site officiel
-  // évolue indépendamment de cette copie ; comparer leurs tampons provoquait donc un faux
-  // « New version available » et des rechargements intempestifs pendant une partie.
-  // Les mises à jour de la copie Agenda passent par son propre déploiement.
+  // Nouvelle version en ligne (demandé par Sacha, 2026-10-22) : la page relit la version au serveur toutes les 5 min et au retour sur
+  // l'onglet, compare le tampon de js/app.js avec le sien, et se recharge seule à un moment sans risque (rien en cours :
+  // pas de tirage, d'auto-roll, de duel, de partie de casino ni de fenêtre ouverte). Sinon, un bandeau propose de recharger.
   const Updater = {
     ready: false,
     check() {},
