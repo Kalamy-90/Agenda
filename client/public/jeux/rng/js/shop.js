@@ -272,7 +272,7 @@
     // Idée de finnnnn (2026-10-21) : un océan profond ; fusionnée avec Deadshot (2026-11-02 : poissons, requins, tortues,
     // calmars, algues, une ancre une fois sur 50), YeeHao2 (2026-10-27 : une baleine) et LEVIATHAN (2026-10-29 : un
     // léviathan qui domine le nombre). Le skin Ocean (700 pièces) reste tel quel.
-    { id: 'deepsea', name: 'Deep Sea', emoji: '🐋', price: 2600, desc: 'Glowing digits in the dark abyss while fish, turtles and squid swim by; great rolls bring a shark, Mythic rolls a whale, Divine rolls the leviathan, and once in a while an anchor drifts down', idea: 'finnnnn' },
+    { id: 'deepsea', name: 'Deep Sea', emoji: '🐋', price: 2600, desc: 'Glowing digits in the dark abyss while fish, turtles and squid swim by; great rolls bring a shark, Mythic rolls a whale, Divine rolls the leviathan, and once in a while an anchor drifts down', idea: 'finnnnn', with: ['Deadshot', 'YeeHao2', 'LEVIATHAN'] },
     // Idée de finnnnn (2026-11-05) : chaque chiffre est une bulle qui éclate pour laisser place au suivant ; dès Mythic, un
     // pistolet à bulles en lance partout.
     { id: 'bubble', name: 'Bubble', emoji: '🫧', price: 1400, desc: 'Every digit floats in a soap bubble that pops into the next one; Mythic rolls fire a bubble gun everywhere', idea: 'finnnnn' },
@@ -457,6 +457,10 @@
   const caseById = new Map(CASES.map(c => [c.id, c]));
   // Fonds d'écran animés (idée de MAYO, 2026-10-16) : changent tout l'arrière-plan du site, pour soi seul.
   const WALLPAPERS = [
+    // Cadeaux Supporter (Sacha, 2026-11-08 : « plus de goodies pour les supporters, des fonds, des skins, pas d'argent ») :
+    // hidden + supporter, comme le skin Supporter : ni en vente, ni dans les caisses, donné par le serveur aux joueurs qui
+    // ont contribué à la cagnotte (stats.supporter, api/shop.js state).
+    { id: 'rosegold', name: 'Rose Gold', emoji: '💗', price: 0, hidden: true, supporter: true, desc: 'Rose gold dust drifting over a plum night, with a slow heartbeat' },
     { id: 'forest', name: 'Night Forest', emoji: '🌲', price: 500, desc: 'Fireflies over a dark forest' },
     { id: 'stars', name: 'Starry Sky', emoji: '🌌', price: 600, desc: 'A night sky full of twinkling stars' },
     { id: 'abyss', name: 'Abyss', emoji: '🌊', price: 700, desc: 'Deep ocean, swaying light and bubbles' },
@@ -564,6 +568,10 @@
     // tirages, donc premium, hors caisse. Les quatre autres sont des fonds normaux.
     // Idée de finnnnn : des formes qui se retournent dans la 4e dimension, des couleurs et des motifs qui changent.
     { id: 'fourthdim', name: '4th Dimension', emoji: '🌀', price: 4500, premium: true, idea: 'finnnnn', desc: 'A glowing tesseract turns inside out through the fourth dimension over shifting patterns; Rare+ rolls send a wave of their colour, and Mythic+ rolls flip it inside out' },
+    // Idée de MAYO (2026-11-06) : un fond légendaire assorti au skin Yin and Yang, d'après son image (le taiji qui tourne,
+    // le noir et le blanc qui se mélangent). Légendaire : il réagit aux tirages, donc premium, hors caisse. Id « taiji » :
+    // « yinyang » est l'identifiant du skin.
+    { id: 'taiji', name: 'Yin and Yang', emoji: '☯️', price: 5000, premium: true, idea: 'MAYO', desc: 'A glowing yin and yang turns slowly while black and white smoke swirls and mixes around it; Rare+ rolls send a ring of their colour, and Mythic+ rolls swap black and white' },
     // Idée de qwertyuiop : une dimension infernale, plutôt orange et rouge clair (un paysage, aucun symbole).
     { id: 'avernus', name: 'Avernus', emoji: '🌋', price: 1100, idea: 'qwertyuiop', desc: 'A volcanic dimension under orange smoke: rivers of lava flow, embers rise, rocks float and a lava geyser erupts now and then' },
     // Trois idées de jia jun : un pays en bonbons, un écran cassé, des liasses de billets (id « moneystacks » et
@@ -581,7 +589,8 @@
     // Fond de Noël (événement de Noël, 2026-11-01) : un petit village sous la neige, fenêtres allumées et cheminées qui
     // fument. Limité (onglet Limités, hors caisse), jusqu'au 26 décembre comme les skins de Noël. Proche du « Snowy Cabin »
     // d'IXOLAF2 (idée de 3 joueurs), crédité ; part de 5 % comme pour les skins depuis le 2026-11-05 (idée de qwertyuiop).
-    { id: 'snowvillage', name: 'Snowy Village', emoji: '🏘️', price: 777, idea: 'IXOLAF2', desc: 'Cozy houses with glowing windows under falling snow · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    // G8_floppa aussi nommé (2026-11-07 : on lui avait répondu que c'était son fond de neige, la page ne citait qu'IXOLAF2).
+    { id: 'snowvillage', name: 'Snowy Village', emoji: '🏘️', price: 777, idea: 'IXOLAF2', with: ['G8_floppa'], desc: 'Cozy houses with glowing windows under falling snow · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Fond de Noël (événement de Noël, 2026-11-01) : un salon, une cheminée qui crépite en bas de l'écran, des chaussettes
     // sur le manteau et la neige derrière la fenêtre. Limité (onglet Limités, hors caisse) jusqu'au 26 décembre.
     { id: 'fireplace', name: 'Cozy Fireplace', emoji: '🔥', price: 1224, desc: 'A crackling fire, stockings on the mantel and snow at the window · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
@@ -611,7 +620,7 @@
   const casePool = c => c.emo ? EMOTES.filter(e => !e.until && !e.hidden).sort((a, b) => a.price - b.price)
     : c.snd ? SOUNDS.filter(p => p.price && !p.until && !p.hidden).sort((a, b) => a.price - b.price)
     : c.btn ? BUTTONS.filter(b => !b.until && !b.hidden && !b.noCase).sort((a, b) => a.price - b.price)
-    : c.wall ? WALLPAPERS.filter(w => !w.until && !w.premium).sort((a, b) => a.price - b.price) : SKINS.filter(s => !s.caseOnly && !s.until && s.price >= c.min && s.price <= c.max).concat(caseOnly(c));
+    : c.wall ? WALLPAPERS.filter(w => !w.until && !w.premium && !w.hidden).sort((a, b) => a.price - b.price) : SKINS.filter(s => !s.caseOnly && !s.until && s.price >= c.min && s.price <= c.max).concat(caseOnly(c));
   // Doublon : une part du prix de la caisse revient, selon la rareté du skin tiré (de la moitié pour un Common à
   // 90 % pour un Legendary). Toujours moins que le prix de la caisse.
   const DUPLICATE_REFUND = { blue: .5, purple: .55, pink: .65, red: .75, gold: .9 };
@@ -749,6 +758,8 @@
     { id: 'pray', name: 'Praying', price: 350, img: true },
     { id: 'ko', name: 'K.O.', price: 400, img: true },
     { id: 'onfire', name: 'On fire', price: 450, img: true },
+    // Cadeau Supporter (2026-11-08) : la mascotte fait un cœur avec ses mains (js/emotes.js). Ni en vente ni en caisse.
+    { id: 'supporter', name: 'Supporter', price: 0, hidden: true, supporter: true },
   ];
   const emoteById = new Map(EMOTES.map(e => [e.id, e]));
 

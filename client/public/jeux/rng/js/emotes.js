@@ -32,6 +32,18 @@
   const wrap = body => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${body}</svg>`;
 
   const DRAW = {
+    // Supporter (cadeau aux joueurs qui ont contribué à la cagnotte, 2026-11-08) : écusson or rose comme le skin, le dé
+    // ferme les yeux de bonheur, joues roses, et tient devant lui un grand cœur qui bat (deux coups puis un temps) ;
+    // de petits cœurs or rose montent autour.
+    supporter: () => wrap(`${badge('#d48a7e', '#ffe1d6')}
+      ${heart(17, 30, 3.6, 'em-float', 'animation-delay:.2s')}${heart(83, 26, 4.2, 'em-float', 'animation-delay:.9s')}${heart(80, 60, 3, 'em-float', 'animation-delay:1.5s')}
+      <g class="em em-bounce">${cube()}${arcEyes(42, true)}
+        <ellipse cx="33" cy="51" rx="5" ry="3" fill="#ff8fa3" opacity=".75"/><ellipse cx="67" cy="51" rx="5" ry="3" fill="#ff8fa3" opacity=".75"/>
+        <path d="M45 51 Q50 55 55 51" fill="none" ${S} stroke-width="3"/></g>
+      <g class="em em-beat">
+        <path d="M50 86 C31 74 30 59 40 56 C45 54.5 49 57 50 61 C51 57 55 54.5 60 56 C70 59 69 74 50 86Z" fill="#fb7185" ${S} stroke-width="3.2"/>
+        <path d="M41 61 C43 59 46 59.5 47 62" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/>
+        <circle cx="34" cy="68" r="5.2" fill="#fff6e6" ${S} stroke-width="2.8"/><circle cx="66" cy="68" r="5.2" fill="#fff6e6" ${S} stroke-width="2.8"/></g>`),
     // GG : yeux rieurs, pouce levé qui se balance, pastille « GG » qui saute.
     gg: () => wrap(`${badge('#2563eb', '#93c5fd')}
       <g class="em em-bounce">${cube()}${arcEyes(47, true)}${smile(13)}

@@ -761,6 +761,7 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 .coll .emoji { font-size: 1.05rem; }
 .coll .name { font-size: .74rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; flex: 1; min-width: 0; }
 .coll .desc { font-size: .66rem; color: var(--prose-3); line-height: 1.35; }
+.coll .coll-note { font-size: .62rem; font-style: italic; color: var(--prose-2); line-height: 1.3; }
 .coll .foot { display: flex; align-items: center; justify-content: space-between; gap: .4rem; margin-top: .15rem; font-size: .66rem; color: var(--prose-2); }
 .coll .count { font-family: var(--font-mono); font-weight: 700; }
 .seg { display: inline-flex; border: 1px solid var(--outline-mid); border-radius: .45rem; overflow: hidden; }
@@ -910,6 +911,10 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 .duel-entry-row { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; }
 .duel-join { display: flex; gap: .4rem; }
 .duel-join .input { width: 6.5rem; text-align: center; text-transform: uppercase; letter-spacing: .2em; }
+/* Formulaire des amis : pseudo, Add friend et View profile (idée de Paul, 2026-11-05). Le pseudo prend la ligne
+   quand les boutons ne tiennent pas à côté, et garde sa casse (ce n'est pas un code de duel). */
+#f-add { flex-wrap: wrap; }
+#f-add .input { flex: 1 1 11rem; width: auto; text-align: left; text-transform: none; letter-spacing: normal; }
 .room-code-box { text-align: center; border: 1px solid var(--outline); border-radius: .8rem; background: var(--surface); padding: 1.6rem 1rem; max-width: 26rem; margin: 0 auto; }
 .room-code { font-size: 3rem; font-weight: 700; letter-spacing: .25em; margin: .3rem 0 .6rem; padding-left: .25em; }
 .room-wait { text-align: center; color: var(--prose-3); margin: 1rem 0; animation: wait-pulse 1.6s ease-in-out infinite; }
@@ -2254,6 +2259,13 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 .case-box { font-size: 2.6rem; line-height: 1; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .35)); transition: transform .25s var(--ease-snap); }
 .case-tile:hover .case-box { transform: translateY(-4px) rotate(-6deg) scale(1.06); }
 .case-odds { font-size: .7rem; color: var(--prose-3); cursor: help; text-decoration: underline dotted; }
+.duel-away { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .6rem; margin-bottom: .8rem; color: var(--prose); text-decoration: none; border-color: rgba(245, 158, 11, .7); }
+.duel-away:hover { border-color: rgb(245, 158, 11); }
+.duel-away .panel-note { flex-basis: 100%; }
+.case-odds-btn { background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; }
+.case-odds-list { columns: 2 13rem; column-gap: 1.2rem; margin: .6rem 0 0; padding: 0; list-style: none; font-size: .78rem; line-height: 1.5; color: var(--prose); }
+.case-odds-list li { break-inside: avoid; }
+.case-odds-list b { color: var(--prose-3); font-weight: 600; }
 .case-reel { position: relative; overflow: hidden; margin: 1rem 0; padding: .6rem 0; border: 1px solid var(--outline); border-radius: .7rem; background: var(--surface-dim);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .case-strip { display: flex; gap: .5rem; width: max-content; will-change: transform; }
@@ -2578,7 +2590,7 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 @media (max-width: 760px) { .gamble-grid { grid-template-columns: 1fr; } }
 
 /* Journal des mises à jour : au-dessus du lien GitHub ; pastille rouge tant que la dernière entrée n'est pas lue. */
-.gh-corner.news-corner { bottom: 60px; font-size: 1rem; cursor: pointer; }
+.gh-corner.news-corner { bottom: 14px; font-size: 1rem; cursor: pointer; }
 .news-corner.unread::after, .idea-corner.unread::after, .gc-corner.unread::after { content: ''; position: absolute; top: 2px; right: 2px; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--site-bg); animation: news-pulse 1.8s ease-in-out infinite; }
 @keyframes news-pulse { 50% { transform: scale(1.25); } }
 .news-list { display: grid; gap: .9rem; max-height: 60vh; overflow-y: auto; }
@@ -3040,6 +3052,7 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 .fund-foot .panel-note { flex: 1 1 14rem; margin: 0; }
 .fund-perk { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; padding: .8rem; margin-bottom: .8rem; border-radius: .7rem; border: 1px solid var(--outline); background: var(--surface-dim); }
 .fund-perk > div:last-child { display: grid; gap: .2rem; flex: 1 1 12rem; }
+.fund-perk-list { list-style: none; margin: .35rem 0 0; padding: 0; display: grid; gap: .2rem; font-size: .82rem; color: var(--prose-2); } /* cadeaux Supporter (2026-11-08) */
 .fund-steps { margin: 0 0 .8rem; padding-left: 1.2rem; display: grid; gap: .3rem; font-size: .86rem; }
 .supporter-tile { border-color: rgba(232, 167, 152, .55); background: radial-gradient(120% 80% at 50% 0%, rgba(251, 113, 133, .1), transparent 60%), var(--surface); }
 .o-fund-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: .4rem 0 1rem; }
@@ -3097,6 +3110,16 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 /* ---------------------------------------------------------------- page Owner : onglets, graphiques, cohortes */
 .o-tabs { position: sticky; top: .4rem; z-index: 5; display: flex; gap: .35rem; margin: 0 0 1rem; padding: .35rem; border: 1px solid var(--outline); border-radius: .85rem; background: var(--surface); overflow-x: auto; scrollbar-width: none; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
 .o-tabs::-webkit-scrollbar { display: none; }
+/* Souris (signalé par Sacha, 2026-11-06) : la barre se faisait défiler au doigt ou au pavé tactile du Mac, mais la molette
+   d'une souris ne fait défiler que de haut en bas, et la barre de défilement est cachée : sur PC, les derniers onglets
+   (Avatars, Chat…) étaient hors d'atteinte. Avec un pointeur précis, les onglets passent à la ligne au lieu de défiler. */
+@media (hover: hover) and (pointer: fine) { .o-tabs { flex-wrap: wrap; overflow-x: visible; } }
+/* 🤖 Bot watch (2026-11-06) : rafales d'inscriptions et comptes à regarder */
+.o-tr.o-bt { grid-template-columns: 6.6rem repeat(3, minmax(3.4rem, .6fr)) minmax(8rem, 2.4fr) 7.5rem; min-width: 36rem; align-items: center; }
+.o-tr.o-st { grid-template-columns: minmax(7rem, 1.4fr) repeat(2, minmax(3.6rem, .7fr)) 3.6rem minmax(4.2rem, .7fr) minmax(4.6rem, .8fr) 9.5rem; min-width: 40rem; align-items: center; }
+.o-tr.o-bt span, .o-tr.o-st span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.o-bot-names { font-family: var(--font-sans); color: var(--prose-2); text-align: left; }
+.o-tr.o-bt > span:nth-child(5) { text-align: left; }
 .o-tabs button { position: relative; flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .55rem .8rem; border: 0; border-radius: .6rem; background: none; color: var(--prose-2); font: 800 .76rem var(--font-sans); letter-spacing: .02em; cursor: pointer; white-space: nowrap; }
 .o-tabs button i { font-style: normal; font-size: 1rem; line-height: 1; filter: grayscale(.6); }
 .o-tabs button:hover { color: var(--prose); background: var(--surface-raised); }
@@ -3207,6 +3230,21 @@ button.o-chip { cursor: pointer; }
 .hero .solo-auto { margin: .2rem auto .4rem; }
 .solo-auto-row { display: flex; justify-content: center; margin-top: -.2rem; }
 /* Badges Top 1 / 5 / 10 du classement du mois */
+/* Étoile de renaissance (idée de JUAN SEBASTIAN, 2026-11-07, js/app.js rbHTML) : une étoile découpée (mask) dans une
+   matière qui change à chaque renaissance ; le nombre à côté à partir de 2. Lisible en clair et en sombre (contour). */
+.rb-mark { --rb: linear-gradient(135deg, #f3c08a, #b5651d 55%, #7c3f12); --rb-c: #9a5418; display: inline-flex; align-items: center; gap: .12em; margin-left: .3em; vertical-align: -.12em; font: 800 .72em/1 var(--font-mono, ui-monospace, monospace); color: var(--rb-c); white-space: nowrap; }
+.rb-star { display: inline-block; width: 1.35em; height: 1.35em; background: var(--rb); background-size: 200% 200%; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.6l3.1 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.4 5.6 21l1.5-7.1L1.7 9l7.2-.8z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.6l3.1 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.4 5.6 21l1.5-7.1L1.7 9l7.2-.8z'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 0 .5px rgba(0, 0, 0, .55)); }
+.rb-mark.rb-2 { --rb: linear-gradient(135deg, #ffffff, #b8c2d0 50%, #6b7686); --rb-c: #5f6b7c; }
+.rb-mark.rb-3 { --rb: linear-gradient(135deg, #fff3b0, #f5b301 50%, #a86b00); --rb-c: #a86b00; }
+.rb-mark.rb-4 { --rb: linear-gradient(135deg, #f5d0fe, #c026d3 50%, #6b21a8); --rb-c: #a21caf; }
+.rb-mark.rb-5 { --rb: linear-gradient(135deg, #67e8f9, #a78bfa, #f472b6, #fde047, #67e8f9); --rb-c: #7c3aed; }
+.rb-mark.rb-5 .rb-star { animation: rb-shine 4s linear infinite; filter: drop-shadow(0 0 .5px rgba(0, 0, 0, .55)) drop-shadow(0 0 .25em rgba(167, 139, 250, .8)); }
+@keyframes rb-shine { to { background-position: 200% 200%; } }
+.dark .rb-mark { --rb-c: #e7b27e; } .dark .rb-mark.rb-2 { --rb-c: #d4dbe6; } .dark .rb-mark.rb-3 { --rb-c: #fcd34d; }
+.dark .rb-mark.rb-4 { --rb-c: #f0abfc; } .dark .rb-mark.rb-5 { --rb-c: #c4b5fd; }
+.rb-mark.big { font-size: .62em; margin-left: .4em; vertical-align: .15em; }
+.rb-mark.big .rb-star { width: 1.5em; height: 1.5em; }
+html.perf .rb-mark.rb-5 .rb-star { animation: none; }
 .top-mark { display: inline-flex; align-items: center; gap: .2rem; margin-left: .35rem; padding: .05rem .45rem; border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: .02em; white-space: nowrap; vertical-align: middle; border: 1px solid transparent; }
 .top-mark.gold { color: #7a4b00; background: linear-gradient(120deg, #fde68a, #f59e0b, #fde68a); border-color: #d97706; box-shadow: 0 0 10px rgba(245, 158, 11, .45); }
 .top-mark.silver { color: #374151; background: linear-gradient(120deg, #f3f4f6, #cbd5e1, #f3f4f6); border-color: #94a3b8; }
@@ -3230,6 +3268,9 @@ button.o-chip { cursor: pointer; }
    pendant un tirage. Les particules, secousses et signatures de skin sont coupées côté JS (reducedMotion). */
 html.perf *:not(.slot), html.perf *::before, html.perf *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; }
 html.perf .slot:not(.spinning) { animation: none !important; }
+/* les canevas des fonds en JS sont mesurés juste après un changement de taille : avec la transition de .01s ci-dessus,
+   ils lisaient encore l'ancienne hauteur et le fond restait étiré après F11 (signalé par Fwm, 2026-11-08) */
+html.perf #wallpaper canvas { transition: none !important; }
 html.perf * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 html.perf .rays, html.perf .vignette, html.perf .skin-fx-in, html.perf .skin-fx-out { display: none !important; }
 /* Boîte de réception (page Owner) : un onglet par statut, des cartes qui se rangent d'un clic */
@@ -3279,6 +3320,10 @@ html.perf .rays, html.perf .vignette, html.perf .skin-fx-in, html.perf .skin-fx-
 .solo-badges.on { border-color: #818cf8; color: var(--prose); background: color-mix(in srgb, #818cf8 14%, var(--surface)); }
 .solo-badges:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
 .ab-search { width: 100%; margin-top: .3rem; }
+.ab-tiers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+.ab-tier { padding: .15rem .45rem; border: 1px solid var(--outline); border-radius: 999px; background: var(--surface); color: var(--prose); font: 600 .72rem var(--font-sans); cursor: pointer; }
+.ab-tier .pill { pointer-events: none; }
+.ab-tier[aria-pressed="true"] { border-color: var(--prose); box-shadow: 0 0 0 1px var(--prose); }
 .ab-count { margin: .45rem 0 .3rem; }
 .ab-list { display: flex; flex-direction: column; gap: .25rem; max-height: min(50vh, 22rem); overflow-y: auto; overscroll-behavior: contain; padding-right: .15rem; }
 .ab-row { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 2.4rem; padding: .35rem .55rem; border: 1px solid var(--outline); border-radius: .5rem; background: var(--surface); color: var(--prose); font: 600 .82rem var(--font-sans); text-align: left; cursor: pointer; }
@@ -3342,8 +3387,8 @@ html.perf .rays, html.perf .vignette, html.perf .skin-fx-in, html.perf .skin-fx-
 /* Messages entre amis : bouton avec pastille de non-lus, fenêtre de conversation, point sur le lien Amis du menu. */
 .fr-chat { position: relative; }
 .fr-unread { position: absolute; top: -.35rem; right: -.35rem; min-width: 1.1rem; padding: 0 .25rem; border-radius: 999px; background: #ef4444; color: #fff; font: 800 .6rem/1.1rem var(--font-mono); text-align: center; }
-a[data-route="friends"].has-msg { position: relative; }
-a[data-route="friends"].has-msg::after { content: ''; position: absolute; top: .2rem; right: .1rem; width: .5rem; height: .5rem; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--site-bg); }
+a.has-msg[href="#/friends"] { position: relative; }
+a.has-msg[href="#/friends"]::after { content: ''; position: absolute; top: .2rem; right: .1rem; width: .5rem; height: .5rem; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--site-bg); }
 .dm-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding-right: 2rem; }
 .dm-head h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dm-note { margin: .3rem 0 .6rem; }
@@ -3904,6 +3949,31 @@ a[data-route="friends"].has-msg::after { content: ''; position: absolute; top: .
 .case-free[hidden] { display: none; }
 .case-free { margin-top: .35rem; }
 
+/* Renaissance (idée de JUAN SEBASTIAN, 2026-11-07) : la carte des quêtes, la fenêtre et la cérémonie. */
+.quest.rebirth .quest-emoji .rb-mark { margin: 0; font-size: 1.5rem; }
+.quest.rebirth .quest-emoji.rb-ghost { opacity: .45; filter: grayscale(.6); }
+.quest.rebirth .quest-bar > span { background: linear-gradient(90deg, #f59e0b, #f43f5e, #a855f7); }
+.quest.rebirth.ready { border-color: rgba(244, 63, 94, .65); box-shadow: 0 0 0 1px rgba(244, 63, 94, .25), 0 0 18px rgba(244, 63, 94, .18); }
+.rb-modal { text-align: center; }
+.rb-preview { font-size: 2.6rem; line-height: 1; margin: .2rem 0 .4rem; }
+.rb-preview .rb-mark { margin: 0; }
+.rb-list { margin: .8rem auto 1rem; padding: 0; max-width: 26rem; list-style: none; text-align: left; display: grid; gap: .45rem; font-size: .82rem; color: var(--prose); }
+.rb-list .rb-mark { margin: 0 .4em 0 0; }
+.rb-born { --rb: linear-gradient(135deg, #f3c08a, #b5651d 55%, #7c3f12); position: relative; width: 9rem; height: 9rem; margin: .4rem auto .6rem; display: grid; place-items: center; }
+.rb-born.rb-2 { --rb: linear-gradient(135deg, #ffffff, #b8c2d0 50%, #6b7686); }
+.rb-born.rb-3 { --rb: linear-gradient(135deg, #fff3b0, #f5b301 50%, #a86b00); }
+.rb-born.rb-4 { --rb: linear-gradient(135deg, #f5d0fe, #c026d3 50%, #6b21a8); }
+.rb-born.rb-5 { --rb: linear-gradient(135deg, #67e8f9, #a78bfa, #f472b6, #fde047, #67e8f9); }
+.rb-born .rb-star { position: relative; z-index: 1; width: 7rem; height: 7rem; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .6)) drop-shadow(0 0 14px rgba(250, 204, 21, .45)); animation: rb-born 1.1s cubic-bezier(.2, .9, .25, 1.25) both, rb-shine 4s linear 1.1s infinite; }
+.rb-rays { position: absolute; inset: -1.5rem; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(250, 204, 21, .32) 0 6deg, transparent 6deg 22deg); -webkit-mask: radial-gradient(circle, #000 25%, transparent 70%); mask: radial-gradient(circle, #000 25%, transparent 70%); animation: rb-rays-in .9s ease-out .45s both, rb-rays-turn 14s linear .45s infinite; }
+.rb-born-title { animation: rb-rise .5s ease-out .8s both; }
+.rb-born-note { animation: rb-rise .5s ease-out 1s both; }
+/* Anticipation (petite et tournée à l'envers), éclat (dépasse), repos. */
+@keyframes rb-born { 0% { transform: scale(.15) rotate(-160deg); opacity: 0; } 35% { transform: scale(.35) rotate(-200deg); opacity: 1; } 75% { transform: scale(1.18) rotate(12deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes rb-rays-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+@keyframes rb-rays-turn { to { transform: rotate(360deg); } }
+@keyframes rb-rise { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: none; } }
+
 /* Route des récompenses de niveau. */
 .quest.level { cursor: pointer; }
 .level-road-link { display: block; margin-top: .15rem; font-size: .66rem; font-weight: 700; color: #f59e0b; }
@@ -3980,6 +4050,37 @@ a[data-route="friends"].has-msg::after { content: ''; position: absolute; top: .
 .wp-sakura::before { left: -300px; right: 0; top: -300px; bottom: 0;
   background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><g fill='%23fbcfe8'><ellipse cx='40' cy='60' rx='6' ry='4' opacity='.85' transform='rotate(30 40 60)'/><ellipse cx='140' cy='220' rx='7' ry='4' opacity='.7' transform='rotate(-20 140 220)'/><ellipse cx='90' cy='130' rx='4' ry='3' opacity='.55'/><ellipse cx='240' cy='280' rx='4' ry='3' opacity='.55'/></g><g fill='%23f9a8d4'><ellipse cx='200' cy='30' rx='5' ry='3' opacity='.75' transform='rotate(50 200 30)'/><ellipse cx='10' cy='260' rx='5' ry='3' opacity='.5'/><ellipse cx='160' cy='110' rx='5' ry='3' opacity='.5' transform='rotate(70 160 110)'/></g><ellipse cx='260' cy='170' rx='5' ry='3' fill='%23fce7f3' opacity='.8' transform='rotate(-40 260 170)'/></svg>") 0 0 / 300px 300px; animation: wp-fall 18s linear infinite; }
 @keyframes wp-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(150px, 300px, 0); } }
+
+/* 💗 Rose Gold (cadeau Supporter, 2026-11-08) : le monde du skin Supporter (plaque prune, or rose, pouls). Une nuit
+   prune veloutée ; deux couches de poussière d'or rose (bokeh) montent en ondulant, la proche plus vite (profondeur) ;
+   en bas, la ligne du pouls défile et une lueur rose bat deux coups toutes les 2,4 s. Mythic ou mieux : un battement
+   franc, une fois (data-react). Coupé en mouvement réduit et en mode performance. */
+.wp-rosegold { background: radial-gradient(ellipse at 50% 118%, rgba(251, 113, 133, .26), transparent 56%), radial-gradient(ellipse at 12% -8%, rgba(255, 209, 196, .14), transparent 48%), linear-gradient(180deg, #2b1321 0%, #1e0d18 55%, #12070e 100%); }
+.wp-rosegold::before { left: 0; right: 0; top: 0; bottom: -360px; background-image: radial-gradient(3px 3px at 40px 60px, rgba(255, 226, 214, 1), rgba(255, 226, 214, 0.5) 45%, transparent 100%),radial-gradient(2px 2px at 130px 210px, rgba(255, 210, 196, 0.9), rgba(255, 210, 196, 0.4) 45%, transparent 100%),radial-gradient(4px 4px at 250px 120px, rgba(242, 168, 152, 1), rgba(242, 168, 152, 0.45) 45%, transparent 100%),radial-gradient(2.5px 2.5px at 310px 300px, rgba(255, 236, 228, 0.95), rgba(255, 236, 228, 0.4) 45%, transparent 100%),radial-gradient(2px 2px at 70px 300px, rgba(251, 113, 133, 0.85), rgba(251, 113, 133, 0.35) 45%, transparent 100%),radial-gradient(3px 3px at 190px 30px, rgba(255, 210, 196, 0.9), rgba(255, 210, 196, 0.4) 45%, transparent 100%),radial-gradient(2.5px 2.5px at 330px 190px, rgba(242, 168, 152, 0.9), rgba(242, 168, 152, 0.4) 45%, transparent 100%),radial-gradient(2px 2px at 20px 170px, rgba(255, 226, 214, 0.8), rgba(255, 226, 214, 0.3) 45%, transparent 100%),radial-gradient(3px 3px at 160px 130px, rgba(255, 236, 228, 0.85), rgba(255, 236, 228, 0.35) 45%, transparent 100%),radial-gradient(2px 2px at 280px 40px, rgba(251, 113, 133, 0.8), rgba(251, 113, 133, 0.3) 45%, transparent 100%); background-size: 300px 300px; animation: wprg-rise 60s linear infinite, wprg-twinkle 5s ease-in-out infinite; }
+.wp-rosegold .wprg-near { position: absolute; left: -40px; right: -40px; top: 0; bottom: -520px; background-image: radial-gradient(16px 16px at 80px 120px, rgba(255, 214, 200, 0.42), rgba(255, 214, 200, 0.16) 45%, transparent 100%),radial-gradient(22px 22px at 330px 60px, rgba(242, 168, 152, 0.32), rgba(242, 168, 152, 0.12) 45%, transparent 100%),radial-gradient(12px 12px at 420px 330px, rgba(255, 236, 228, 0.5), rgba(255, 236, 228, 0.18) 45%, transparent 100%),radial-gradient(20px 20px at 180px 430px, rgba(251, 113, 133, 0.3), rgba(251, 113, 133, 0.1) 45%, transparent 100%),radial-gradient(10px 10px at 480px 200px, rgba(255, 226, 214, 0.55), rgba(255, 226, 214, 0.2) 45%, transparent 100%),radial-gradient(18px 18px at 40px 330px, rgba(242, 168, 152, 0.3), rgba(242, 168, 152, 0.1) 45%, transparent 100%),radial-gradient(13px 13px at 260px 250px, rgba(255, 214, 200, 0.4), rgba(255, 214, 200, 0.14) 45%, transparent 100%); background-size: 520px 520px; filter: blur(1px); animation: wprg-rise-near 38s linear infinite, wprg-sway 9s ease-in-out infinite alternate; }
+.wp-rosegold .wprg-ecg { position: absolute; left: 0; right: 0; bottom: 9vh; height: 70px; opacity: .22;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='70' viewBox='0 0 240 70'%3E%3Cpath d='M0 40H70l8-6 8 6h14l7-30 11 52 9-34 7 12h106' fill='none' stroke='%23f9a8a0' stroke-width='2.4' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 240px 70px repeat-x;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); animation: wprg-ecg 4.8s linear infinite; }
+.wp-rosegold::after { left: 50%; bottom: -30vmin; width: 120vmin; height: 70vmin; margin-left: -60vmin; border-radius: 50%; background: radial-gradient(closest-side, rgba(251, 113, 133, .5), rgba(244, 148, 132, .18) 55%, transparent); animation: wprg-beat 2.4s ease-in-out infinite; }
+.wp-rosegold[data-react="mythic"]::after, .wp-rosegold[data-react="celestial"]::after, .wp-rosegold[data-react="divine"]::after, .wp-rosegold[data-react="godlike"]::after, .wp-rosegold[data-react="infinite"]::after { animation: wprg-big 1.6s cubic-bezier(.3, 1.4, .5, 1) 1, wprg-beat 2.4s ease-in-out 1.6s infinite; }
+@keyframes wprg-rise { to { transform: translate3d(0, -300px, 0); } }
+@keyframes wprg-rise-near { to { transform: translate3d(0, -520px, 0); } }
+@keyframes wprg-sway { from { margin-left: -14px; } to { margin-left: 14px; } }
+@keyframes wprg-twinkle { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+@keyframes wprg-ecg { to { background-position-x: -240px; } }
+@keyframes wprg-beat { 0%, 100% { opacity: .55; transform: scale(1); } 10% { opacity: .95; transform: scale(1.06); } 20% { opacity: .65; transform: scale(1.01); } 30% { opacity: .85; transform: scale(1.04); } 48% { opacity: .55; transform: scale(1); } }
+@keyframes wprg-big { 0% { opacity: .5; transform: scale(.96); } 22% { opacity: 1; transform: scale(1.35); } 55% { opacity: .8; transform: scale(1.12); } 100% { opacity: .55; transform: scale(1); } }
+/* Reflet satiné (le côté bijou) : une large bande claire traverse lentement en biais, toutes les 14 s. */
+.wp-rosegold .wprg-sheen { position: absolute; top: -20%; bottom: -20%; left: -60%; width: 45%; background: linear-gradient(105deg, transparent, rgba(255, 220, 205, .07) 40%, rgba(255, 236, 228, .13) 50%, rgba(255, 220, 205, .07) 60%, transparent); transform: translate3d(0, 0, 0) skewX(-12deg); animation: wprg-sheen 14s ease-in-out infinite; }
+@keyframes wprg-sheen { 0%, 30% { transform: translate3d(0, 0, 0) skewX(-12deg); } 75%, 100% { transform: translate3d(360%, 0, 0) skewX(-12deg); } }
+html:not(.dark) .wp-rosegold .wprg-sheen { background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .25) 40%, rgba(255, 255, 255, .45) 50%, rgba(255, 255, 255, .25) 60%, transparent); }
+html.perf #wallpaper .wprg-near, html.perf #wallpaper .wprg-ecg, html.perf #wallpaper .wprg-sheen { animation: none; }
+/* Thème clair : un matin crème rosé, la poussière et le pouls en or rose plus soutenu (le texte sombre reste lisible). */
+html:not(.dark) .wp-rosegold { background: radial-gradient(ellipse at 50% 118%, rgba(251, 113, 133, .22), transparent 56%), radial-gradient(ellipse at 12% -8%, rgba(255, 255, 255, .9), transparent 50%), linear-gradient(180deg, #fff6f2 0%, #fde9e2 60%, #f9d9cf 100%); }
+html:not(.dark) .wp-rosegold::before { background-image: radial-gradient(3px 3px at 40px 60px, rgba(201, 117, 109, 0.85), rgba(201, 117, 109, 0.35) 45%, transparent 100%),radial-gradient(2px 2px at 130px 210px, rgba(214, 138, 126, 0.75), rgba(214, 138, 126, 0.3) 45%, transparent 100%),radial-gradient(4px 4px at 250px 120px, rgba(190, 104, 96, 0.8), rgba(190, 104, 96, 0.3) 45%, transparent 100%),radial-gradient(2.5px 2.5px at 310px 300px, rgba(232, 167, 152, 0.9), rgba(232, 167, 152, 0.35) 45%, transparent 100%),radial-gradient(2px 2px at 70px 300px, rgba(225, 29, 72, 0.45), rgba(225, 29, 72, 0.15) 45%, transparent 100%),radial-gradient(3px 3px at 190px 30px, rgba(214, 138, 126, 0.7), rgba(214, 138, 126, 0.3) 45%, transparent 100%),radial-gradient(2.5px 2.5px at 330px 190px, rgba(190, 104, 96, 0.75), rgba(190, 104, 96, 0.3) 45%, transparent 100%),radial-gradient(2px 2px at 20px 170px, rgba(201, 117, 109, 0.7), rgba(201, 117, 109, 0.25) 45%, transparent 100%),radial-gradient(3px 3px at 160px 130px, rgba(232, 167, 152, 0.8), rgba(232, 167, 152, 0.3) 45%, transparent 100%),radial-gradient(2px 2px at 280px 40px, rgba(225, 29, 72, 0.4), rgba(225, 29, 72, 0.15) 45%, transparent 100%); background-size: 300px 300px; }
+html:not(.dark) .wp-rosegold .wprg-near { background-image: radial-gradient(16px 16px at 80px 120px, rgba(214, 138, 126, 0.34), rgba(214, 138, 126, 0.12) 45%, transparent 100%),radial-gradient(22px 22px at 330px 60px, rgba(232, 167, 152, 0.36), rgba(232, 167, 152, 0.12) 45%, transparent 100%),radial-gradient(12px 12px at 420px 330px, rgba(201, 117, 109, 0.36), rgba(201, 117, 109, 0.12) 45%, transparent 100%),radial-gradient(20px 20px at 180px 430px, rgba(244, 114, 182, 0.24), rgba(244, 114, 182, 0.08) 45%, transparent 100%),radial-gradient(10px 10px at 480px 200px, rgba(190, 104, 96, 0.38), rgba(190, 104, 96, 0.14) 45%, transparent 100%),radial-gradient(18px 18px at 40px 330px, rgba(232, 167, 152, 0.3), rgba(232, 167, 152, 0.1) 45%, transparent 100%),radial-gradient(13px 13px at 260px 250px, rgba(214, 138, 126, 0.32), rgba(214, 138, 126, 0.1) 45%, transparent 100%); }
+html:not(.dark) .wp-rosegold .wprg-ecg { opacity: .3; filter: brightness(.7) saturate(1.3); }
+html:not(.dark) .wp-rosegold::after { background: radial-gradient(closest-side, rgba(251, 113, 133, .22), rgba(244, 148, 132, .08) 55%, transparent); }
 
 /* 🌲 Forêt de nuit : des sapins sombres en bas, des lucioles qui s'allument et dérivent. */
 .wp-forest { background: radial-gradient(ellipse at 80% 0%, rgba(253, 224, 71, .12), transparent 40%), linear-gradient(180deg, #052e16 0%, #06210f 55%, #020a05 100%); }
@@ -5771,6 +5872,20 @@ html:not(.dark) .wp-moneystacks { background: linear-gradient(180deg, #f0faf4 0%
 html:not(.dark) .wall-preview.wp-moneystacks::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMax slice'><rect y='90' width='200' height='10' fill='%23e3ece7'/><rect x='12.0' y='88.0' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='12.3' y='86.6' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='11.5' y='85.2' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='12.6' y='83.8' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='11.4' y='82.4' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='12.5' y='81.0' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='11.7' y='79.6' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='12.0' y='78.2' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='12.2' y='76.8' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='11.6' y='75.4' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='12.6' y='74.0' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='11.4' y='72.6' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='12.5' y='71.2' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='11.7' y='69.8' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='20' y='68.4' width='4' height='19.599999999999998' fill='%23f3d27a'/><g transform='translate(22 63.800000000000004) rotate(0)'><rect x='-10' y='-4.6' width='20' height='9.2' rx='.8' fill='%2386d19b'/><rect x='-9' y='-3.6' width='18' height='7.2' rx='.6' fill='none' stroke='%23166534' stroke-width='.35' opacity='.6'/><text x='0' y='1.8' font-size='6' font-weight='800' text-anchor='middle' fill='%23166534' font-family='sans-serif'>%E2%88%9E</text></g><rect x='36.0' y='88.0' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='36.3' y='86.6' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='35.5' y='85.2' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='36.6' y='83.8' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='35.4' y='82.4' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='36.5' y='81.0' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='35.7' y='79.6' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='36.0' y='78.2' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='36.2' y='76.8' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='44' y='75.4' width='4' height='12.6' fill='%23f3d27a'/><g transform='translate(46 70.80000000000001) rotate(0)'><rect x='-10' y='-4.6' width='20' height='9.2' rx='.8' fill='%2386d19b'/><rect x='-9' y='-3.6' width='18' height='7.2' rx='.6' fill='none' stroke='%23166534' stroke-width='.35' opacity='.6'/><text x='0' y='1.8' font-size='6' font-weight='800' text-anchor='middle' fill='%23166534' font-family='sans-serif'>%E2%88%9E</text></g><rect x='160.0' y='88.0' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='160.3' y='86.6' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='159.5' y='85.2' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='160.6' y='83.8' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='159.4' y='82.4' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='160.5' y='81.0' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='159.7' y='79.6' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='160.0' y='78.2' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='160.2' y='76.8' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='159.6' y='75.4' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='160.6' y='74.0' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='159.4' y='72.6' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='160.5' y='71.2' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='159.7' y='69.8' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='160.1' y='68.4' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='160.2' y='67.0' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='168' y='65.6' width='4' height='22.4' fill='%23f3d27a'/><g transform='translate(170 60.99999999999999) rotate(0)'><rect x='-10' y='-4.6' width='20' height='9.2' rx='.8' fill='%2386d19b'/><rect x='-9' y='-3.6' width='18' height='7.2' rx='.6' fill='none' stroke='%23166534' stroke-width='.35' opacity='.6'/><text x='0' y='1.8' font-size='6' font-weight='800' text-anchor='middle' fill='%23166534' font-family='sans-serif'>%E2%88%9E</text></g><rect x='182.0' y='88.0' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='182.3' y='86.6' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='181.5' y='85.2' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='182.6' y='83.8' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='181.4' y='82.4' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='182.5' y='81.0' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='181.7' y='79.6' width='20' height='1.3' fill='%2386d19b' opacity='1'/><rect x='182.0' y='78.2' width='20' height='1.3' fill='%2386d19b' opacity='0.85'/><rect x='190' y='76.8' width='4' height='11.2' fill='%23f3d27a'/><g transform='translate(192 72.2) rotate(0)'><rect x='-10' y='-4.6' width='20' height='9.2' rx='.8' fill='%2386d19b'/><rect x='-9' y='-3.6' width='18' height='7.2' rx='.6' fill='none' stroke='%23166534' stroke-width='.35' opacity='.6'/><text x='0' y='1.8' font-size='6' font-weight='800' text-anchor='middle' fill='%23166534' font-family='sans-serif'>%E2%88%9E</text></g><ellipse cx='60' cy='92' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='66' cy='92' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='72' cy='92' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='63' cy='90' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='69' cy='90' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='66' cy='88' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='130' cy='93' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='136' cy='93' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='142' cy='93' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='133' cy='91' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='139' cy='91' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><ellipse cx='136' cy='89' rx='3.2' ry='1.2' fill='%23facc15' stroke='%23c08a1e' stroke-width='.4'/><g transform='translate(80 26) rotate(-20)'><rect x='-10' y='-4.6' width='20' height='9.2' rx='.8' fill='%2386d19b'/><rect x='-9' y='-3.6' width='18' height='7.2' rx='.6' fill='none' stroke='%23166534' stroke-width='.35' opacity='.6'/><text x='0' y='1.8' font-size='6' font-weight='800' text-anchor='middle' fill='%23166534' font-family='sans-serif'>%E2%88%9E</text></g><g transform='translate(120 14) rotate(25)'><rect x='-10' y='-4.6' width='20' height='9.2' rx='.8' fill='%2386d19b'/><rect x='-9' y='-3.6' width='18' height='7.2' rx='.6' fill='none' stroke='%23166534' stroke-width='.35' opacity='.6'/><text x='0' y='1.8' font-size='6' font-weight='800' text-anchor='middle' fill='%23166534' font-family='sans-serif'>%E2%88%9E</text></g><g transform='translate(150 44) rotate(-35)'><rect x='-10' y='-4.6' width='20' height='9.2' rx='.8' fill='%2386d19b'/><rect x='-9' y='-3.6' width='18' height='7.2' rx='.6' fill='none' stroke='%23166534' stroke-width='.35' opacity='.6'/><text x='0' y='1.8' font-size='6' font-weight='800' text-anchor='middle' fill='%23166534' font-family='sans-serif'>%E2%88%9E</text></g></svg>"); }
 /* fin du lot « étranges » du 2026-11-05 */
 
+/* Fond légendaire Yin and Yang (idée de MAYO, 2026-11-06) : le dessin est dans js/wallfx.js (SCENES.taiji). Sombre : de la
+   fumée lumineuse dans la nuit ; clair : de l'encre sur du papier. */
+#wallpaper :is(.wyy-bg, .wyy-fg) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#wallpaper.wp-taiji::after { content: none; }
+.wall-preview.wp-taiji::after { inset: 0; background-repeat: no-repeat; background-position: center; background-size: cover; background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMid slice'><g fill='none' stroke='%23fff' stroke-linecap='round'><path d='M108 52A42 42 0 0 1 150 10' stroke-opacity='.3' stroke-width='5'/><path d='M192 52A42 42 0 0 1 150 94' stroke-opacity='.3' stroke-width='5'/><path d='M94 74A58 58 0 0 1 132 -4' stroke-opacity='.16' stroke-width='8'/><path d='M206 30A58 58 0 0 1 168 108' stroke-opacity='.16' stroke-width='8'/><path d='M80 92A76 76 0 0 1 104 -10' stroke-opacity='.08' stroke-width='12'/></g><circle cx='150' cy='52' r='30' fill='%23f4f4f5' stroke='%23fff' stroke-width='1'/><path d='M150 22A30 30 0 0 1 150 82A15 15 0 0 0 150 52A15 15 0 0 1 150 22Z' fill='%23060607'/><circle cx='150' cy='37' r='4' fill='%23f4f4f5'/><circle cx='150' cy='67' r='4' fill='%23060607'/></svg>"); }
+html:not(.dark) .wall-preview.wp-taiji::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMid slice'><g fill='none' stroke='%23111' stroke-linecap='round'><path d='M108 52A42 42 0 0 1 150 10' stroke-opacity='.3' stroke-width='5'/><path d='M192 52A42 42 0 0 1 150 94' stroke-opacity='.3' stroke-width='5'/><path d='M94 74A58 58 0 0 1 132 -4' stroke-opacity='.16' stroke-width='8'/><path d='M206 30A58 58 0 0 1 168 108' stroke-opacity='.16' stroke-width='8'/><path d='M80 92A76 76 0 0 1 104 -10' stroke-opacity='.08' stroke-width='12'/></g><circle cx='150' cy='52' r='30' fill='%23f4f4f5' stroke='%23111' stroke-width='1'/><path d='M150 22A30 30 0 0 1 150 82A15 15 0 0 0 150 52A15 15 0 0 1 150 22Z' fill='%23060607'/><circle cx='150' cy='37' r='4' fill='%23f4f4f5'/><circle cx='150' cy='67' r='4' fill='%23060607'/></svg>"); }
+.wp-taiji { background: radial-gradient(ellipse 45% 55% at 80% 56%, rgba(226, 232, 240, .1), transparent 70%), linear-gradient(180deg, #050506 0%, #0b0b0e 60%, #050506 100%); }
+html:not(.dark) .wp-taiji { background: radial-gradient(ellipse 45% 55% at 80% 56%, rgba(10, 10, 12, .06), transparent 70%), linear-gradient(180deg, #f6f6f4 0%, #ecebe8 100%); }
+@media (max-aspect-ratio: 11/10) {
+  .wp-taiji { background: radial-gradient(ellipse 70% 30% at 50% 86%, rgba(226, 232, 240, .1), transparent 70%), linear-gradient(180deg, #050506 0%, #0b0b0e 60%, #050506 100%); }
+  html:not(.dark) .wp-taiji { background: radial-gradient(ellipse 70% 30% at 50% 86%, rgba(10, 10, 12, .06), transparent 70%), linear-gradient(180deg, #f6f6f4 0%, #ecebe8 100%); }
+}
+/* fin du fond Yin and Yang */
+
 /* Aperçu d'un fond d'écran : le contenu du site s'efface pour montrer le fond en plein écran, une barre reste en bas. */
 html.wall-trying body > *:not(#wallpaper):not(.wall-try-bar) { opacity: 0; pointer-events: none; transition: opacity .35s; }
 .wall-try-bar { position: fixed; left: 50%; bottom: 1.5rem; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: .75rem;
@@ -5931,7 +6046,7 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
   --deco-a: '🌵'; --deco-b: '🤠'; }
 
 /* Bouton Discord (serveur RNG∞, 2026-10-17) : au-dessus des nouveautés, à gauche ; violet Discord au survol. */
-@media (min-width: 901px) { .gh-corner.discord-corner { bottom: 106px; } } /* téléphone : rangé en bas de page avec les autres */
+@media (min-width: 901px) { .gh-corner.discord-corner { bottom: 60px; } } /* 60 px : le bouton GitHub d'en bas est parti (dépôt privé, 2026-11-08) */ /* téléphone : rangé en bas de page avec les autres */
 .gh-corner.discord-corner:hover, .gh-corner.discord-corner:focus-visible { color: #5865f2; }
 
 /* Corrections d'affichage sur téléphone (audit du 2026-10-17). Boutique : 7 onglets, libellés longs (WALLPAPERS,
@@ -5992,6 +6107,7 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
   .pf-tabs { display: flex; overflow-x: auto; scrollbar-width: none; }
   .pf-tabs button { flex: 0 0 auto; padding-left: .8rem; padding-right: .8rem; white-space: nowrap; }
 }
+@media (max-width: 760px) and (hover: hover) and (pointer: fine) { .pf-tabs { flex-wrap: wrap; overflow-x: visible; } }
 .pf-best .num-card { font-size: 2.7rem; padding: .35em .55em; }
 @media (max-width: 760px) { .pf-best .num-card { font-size: 2.2rem; } }
 
@@ -7586,9 +7702,10 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
    il passait dessous, invisible (jia jun, 2026-10-22). On lui laisse la place.
    Même chose pour les lutins d'Elves' Workshop : leurs têtes et leurs bonnets dépassent d'une hauteur de carte, la barre
    du haut leur coupait la tête (« the elves got beheaded », costoroll, 2026-10-27). Et pour Chess : la pièce et le
-   « Checkmate! » de la célébration montent au-dessus de la carte (casmicgraything, 2026-11-05). */
-#card-stage .num-card.skin-wheelie, #card-stage .num-card.skin-workshop, #card-stage .num-card.skin-chess { margin-top: 3.6rem; }
-@media (max-width: 560px) { #card-stage .num-card.skin-wheelie, #card-stage .num-card.skin-workshop, #card-stage .num-card.skin-chess { margin-top: 3rem; } }
+   « Checkmate! » de la célébration montent au-dessus de la carte (casmicgraything, 2026-11-05). Et pour Orbital Cannon :
+   le satellite tire d'au-dessus de la carte et restait sous la barre du haut (LEVIATHAN, 2026-11-06). */
+#card-stage .num-card.skin-wheelie, #card-stage .num-card.skin-workshop, #card-stage .num-card.skin-chess, #card-stage .num-card.skin-orbital { margin-top: 3.6rem; }
+@media (max-width: 560px) { #card-stage .num-card.skin-wheelie, #card-stage .num-card.skin-workshop, #card-stage .num-card.skin-chess, #card-stage .num-card.skin-orbital { margin-top: 3rem; } }
 
 .prank-bar[hidden] { display: none; }
 
@@ -9610,6 +9727,97 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
   .cl-banner { padding: .75rem; }
   .cl-emoji.big { font-size: 2.1rem; }
 }
+/* ---------------------------------------------------------------- cadeaux Supporter (2026-11-08)
+   💗 à côté du pseudo (classements, chat, duels, profil) et gerbe de cœurs du bouton Generate Supporter. */
+.sup-heart { margin-left: .22em; font-size: .85em; line-height: 1; vertical-align: .02em; filter: drop-shadow(0 0 2px rgba(251, 113, 133, .55)); }
+.gen-hearts { position: fixed; z-index: 60; width: 0; height: 0; pointer-events: none; }
+.gen-hearts i { position: absolute; left: 0; top: 0; font-style: normal; font-size: calc(18px * var(--s, 1)); line-height: 1; color: #fb7185; text-shadow: 0 0 6px rgba(251, 113, 133, .7), 0 1px 0 #7a3340; opacity: 0; transform: translate(-50%, -50%) scale(.4); animation: gen-heart .9s var(--dl, 0ms) cubic-bezier(.15, .7, .35, 1) forwards; }
+@keyframes gen-heart { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.4); } 35% { opacity: 1; transform: translate(calc(-50% + var(--dx) * .8), calc(-50% + var(--dy) * .8)) scale(1.1); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 22px)) scale(.8) rotate(18deg); } }
+/* ---------------------------------------------------------------- avantages d'un clan fort (Sacha, 2026-11-08)
+   Ligue devant le tag (.cl-tagw), panneaux Ligue et Quête de clan, avantages achetés avec le coffre : bannière animée
+   (.cl-anim), aura à la révélation (.cl-aura), fond d'écran (.wp-clan) et émote de duel (.cl-emote). */
+.cl-tagw { display: inline-block; margin-left: .3rem; white-space: nowrap; }
+.cl-tagw .cl-tag { margin-left: .15rem; }
+.cl-lg { font-size: .85em; line-height: 1; vertical-align: .02em; }
+.cl-card-name .cl-tagw { align-self: flex-start; margin-left: 0; }
+.cl-banner .cl-tagw, .cl-log .cl-tagw, .cl-vs .cl-tagw, .cl-team-head .cl-tagw, .cl-past .cl-tagw, .cl-ptag .cl-tagw { margin-left: 0; }
+/* Bannière animée : les couleurs de la bannière coulent lentement et un reflet la balaie de temps en temps. */
+.cl-banner.cl-anim, .cl-card.cl-anim { position: relative; overflow: hidden; isolation: isolate; background-size: 220% 100%; animation: cl-flow 7s ease-in-out infinite alternate; }
+.cl-anim::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, #fff 38%, transparent) 50%, transparent 65%); transform: translateX(-100%); animation: cl-sweep 5s ease-in-out infinite; }
+.dark .cl-anim::after { background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--cl-bc) 45%, transparent) 50%, transparent 65%); }
+.cl-anim .cl-emoji { display: inline-block; animation: cl-bob 3.2s ease-in-out infinite; }
+@keyframes cl-flow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+@keyframes cl-sweep { 0%, 55% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes cl-bob { 50% { transform: translateY(-3px) rotate(-5deg); } }
+html.perf .cl-anim, html.perf .cl-anim .cl-emoji { animation: none; }
+html.perf .cl-anim::after { display: none; }
+/* Ligue et quête de clan. */
+.cl-league-now { display: flex; align-items: center; gap: .6rem; margin: 0 0 .7rem; font-size: 1.05rem; }
+.cl-league-ico { font-size: 2rem; line-height: 1; }
+.cl-quest-goal { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .2rem .8rem; margin: 0 0 .45rem; }
+.cl-qbar { position: relative; height: .7rem; margin-bottom: .55rem; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--prose-3) 20%, transparent); }
+.cl-qbar span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #f59e0b, #eab308); transition: width .6s ease; }
+.cl-qbar i { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--surface); }
+.cl-qsteps { list-style: none; display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: 0 0 .7rem; padding: 0; font-size: .85rem; }
+.cl-qsteps li.done { font-weight: 700; }
+.cl-qpay { color: var(--prose-2); }
+/* Avantages achetés avec le coffre. */
+.cl-perks-box { margin: .9rem 0 .4rem; padding-top: .8rem; border-top: 1px solid var(--outline); }
+.cl-perks-title { display: block; margin-bottom: .35rem; }
+.cl-perks { list-style: none; display: flex; flex-direction: column; gap: .55rem; margin: 0; padding: 0; }
+.cl-perk { display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; border: 1px solid var(--outline); border-radius: .6rem; }
+.cl-perk.owned { border-color: color-mix(in srgb, #22c55e 45%, var(--outline)); }
+.cl-perk-ico { flex: 0 0 2.6rem; font-size: 1.5rem; text-align: center; }
+.cl-perk .cl-emote { flex: 0 0 auto; width: 2.6rem; height: 2.6rem; font-size: 1.3rem; }
+.cl-perk-wall { position: relative; overflow: hidden; flex: 0 0 auto; width: 2.6rem; height: 2.6rem; border-radius: .45rem; }
+.cl-perk-txt { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.cl-perk-txt small { color: var(--prose-2); font-size: .78rem; }
+.cl-perk .btn, .cl-perk .cl-pill, .cl-perk > .panel-note { flex: 0 0 auto; margin: 0; }
+.cl-owned { color: #15803d; border-color: color-mix(in srgb, #22c55e 50%, var(--outline)); }
+.dark .cl-owned { color: #4ade80; }
+@media (max-width: 480px) {
+  .cl-perk { flex-wrap: wrap; }
+  .cl-perk-txt { flex-basis: calc(100% - 3.4rem); }
+  .cl-perk .btn, .cl-perk .cl-pill, .cl-perk > .panel-note { margin-left: auto; }
+}
+/* Émote du clan (duels) : l'emoji du clan sur un jeton de la couleur de sa bannière. */
+.cl-emote { display: inline-grid; place-items: center; border-radius: 50%; line-height: 1; border: 2px solid rgba(255, 255, 255, .85); box-shadow: 0 2px 6px rgba(0, 0, 0, .3);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--cl-bc) 45%, #fff), var(--cl-bc) 65%, color-mix(in srgb, var(--cl-bc) 65%, #000)); }
+.react-btn .emote.cl-emote { display: grid; width: 46px; height: 46px; font-size: 24px; }
+.react-bubble .emote.cl-emote { width: 76px; height: 76px; font-size: 40px; }
+/* Aura de clan (révélation d'un Epic ou plus rare) : le sceau descend comme un tampon sur le coin de la carte
+   (grand et transparent → écrasé → rebond → posé), un anneau part au contact, des éclats de l'emoji s'envolent,
+   et un contour de la couleur du clan fait le tour de la carte. Coupé en mouvement réduit (rien n'est créé). */
+.cl-aura { position: fixed; z-index: 39; pointer-events: none; }
+.cl-aura-seal { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; line-height: 1; border: 2px solid rgba(255, 255, 255, .9);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--cl-bc) 50%, #fff), var(--cl-bc) 62%, color-mix(in srgb, var(--cl-bc) 65%, #000));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cl-bc) 40%, transparent), 0 6px 16px rgba(0, 0, 0, .35), 0 0 24px var(--cl-bc);
+  animation: cl-seal 2.2s 180ms both; }
+.cl-aura::before { content: ''; position: absolute; inset: -6%; border-radius: 50%; border: 3px solid var(--cl-bc); opacity: 0; animation: cl-seal-ring .65s 480ms cubic-bezier(.15, .75, .3, 1) forwards; } /* forwards : invisible pendant le délai */
+.cl-aura-spark { position: absolute; left: 50%; top: 50%; font-size: .68em; filter: drop-shadow(0 0 4px var(--cl-bc)); font-style: normal; line-height: 1; opacity: 0; transform: translate(-50%, -50%); animation: cl-spark .85s var(--dl, 480ms) cubic-bezier(.15, .7, .35, 1) forwards; }
+.cl-aura-edge { position: fixed; z-index: 37; pointer-events: none; border: 2px solid var(--cl-bc); box-shadow: 0 0 22px var(--cl-bc); opacity: 0; animation: cl-edge 1s 480ms ease-out both; }
+@keyframes cl-seal {
+  0% { opacity: 0; transform: scale(2) rotate(-28deg); animation-timing-function: cubic-bezier(.55, 0, .9, .45); }
+  14% { opacity: 1; transform: scale(.8) rotate(5deg); animation-timing-function: cubic-bezier(.2, 1.5, .5, 1); }
+  27% { transform: scale(1.07) rotate(-2deg); }
+  38%, 84% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(.88) translateY(-8px); }
+}
+@keyframes cl-seal-ring { 0% { opacity: .95; transform: scale(.85); } 100% { opacity: 0; transform: scale(2.5); } }
+@keyframes cl-spark { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.5); } 70% { opacity: .9; } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(30deg); } }
+@keyframes cl-edge { 0% { opacity: 0; transform: scale(.985); } 25% { opacity: 1; transform: scale(1.01); } 100% { opacity: 0; transform: scale(1.05); } }
+/* Fond d'écran du clan : la couleur de la bannière sur un fond nuit, l'emoji du clan en motif qui glisse en diagonale
+   (--wpc-img, dessiné par paintClanWall), et une lueur qui respire en bas. */
+/* Thème clair : une teinte pâle de la bannière (les textes de la page restent sombres et lisibles) ; sombre : fond nuit. */
+.wp-clan { background: radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--cl-bc) 30%, transparent), transparent 62%), linear-gradient(180deg, color-mix(in srgb, var(--cl-bc) 16%, #f8fafc) 0%, #f1f5f9 100%); }
+.dark .wp-clan, :root[data-theme="dark"] .wp-clan { background: radial-gradient(ellipse at 50% -10%, color-mix(in srgb, var(--cl-bc) 55%, transparent), transparent 62%), linear-gradient(180deg, color-mix(in srgb, var(--cl-bc) 32%, #0b1020) 0%, #070a14 100%); }
+.wp-clan::before { content: ''; position: absolute; inset: -120px; pointer-events: none; background: var(--wpc-img) 0 0 / 120px 120px repeat; animation: wpc-drift 50s linear infinite; }
+.wp-clan::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; pointer-events: none; background: radial-gradient(ellipse at 50% 115%, color-mix(in srgb, var(--cl-bc) 45%, transparent), transparent 70%); animation: wpc-breathe 7s ease-in-out infinite alternate; }
+.cl-perk-wall.wp-clan::before { inset: -40px; background-size: 40px 40px; animation-name: wpc-drift-sm; }
+@keyframes wpc-drift { to { transform: translate(120px, 120px); } }
+@keyframes wpc-drift-sm { to { transform: translate(40px, 40px); } }
+@keyframes wpc-breathe { from { opacity: .45; } to { opacity: 1; } }
+html.perf .wp-clan::before, html.perf .wp-clan::after { animation: none; }
 /* ---------------------------------------------------------------- chat global (demandé par Sacha, 2026-10-25)
    Bouton 💬 au-dessus de 💡 à droite (bureau) ; sur téléphone il rejoint la rangée des coins en bas de page.
    Le panneau : une colonne à droite sur grand écran, toute la largeur en bas sur téléphone. */
@@ -9676,6 +9884,27 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
 @media (max-width: 900px) {
   .gc-panel { left: 0; right: 0; bottom: 0; width: auto; height: min(78vh, 600px); height: min(78dvh, 600px); border-radius: 16px 16px 0 0; border-bottom: 0; }
 }
+/* Grand chat (Social → Global chat, demandé par Sacha, 2026-11-08) : le même panneau posé dans la page (#/chat), plus
+   large et plus haut, texte un peu plus grand pour lire les longs messages. Pas de ✕ : on quitte la page. */
+.gcp-page { max-width: 980px; }
+.gc-panel.gc-big { position: relative; left: auto; right: auto; bottom: auto; z-index: auto; width: 100%; height: calc(100vh - 300px); height: calc(100dvh - 300px); min-height: 400px; border-radius: 14px; border-bottom: 1px solid var(--outline); box-shadow: none; }
+.gc-big .gc-close { display: none; }
+/* Bandeau du dernier tirage au-dessus du grand chat (2026-11-08) : le nombre dans les couleurs de sa rareté ([data-tier]). */
+.gcp-roll { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; margin: .4rem 0 .75rem; padding: .55rem .8rem; border-radius: 12px; border: 1px solid var(--outline); background: var(--surface); }
+.gcp-roll-label { font-size: .8rem; font-weight: 700; color: var(--prose-2); text-transform: uppercase; letter-spacing: .04em; }
+.gcp-roll-num { font-family: var(--font-mono); font-weight: 800; font-size: 1.3rem; line-height: 1.2; padding: .1rem .55rem; border-radius: .5rem; border: 1px solid var(--t-border, var(--outline)); color: var(--t-text, var(--prose)); background: linear-gradient(135deg, var(--t-from, var(--surface)), var(--t-via, var(--surface)), var(--t-to, var(--surface))); box-shadow: var(--t-glow, none); }
+.gcp-roll-num.pop { animation: gcp-pop .5s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes gcp-pop { 0% { transform: scale(.82); } 55% { transform: scale(1.12); } 100% { transform: none; } }
+.gcp-roll-xp { font-family: var(--font-mono); font-weight: 700; font-size: .85rem; color: var(--prose-2); }
+.gcp-roll-none { color: var(--prose-2); font-size: .9rem; }
+.gcp-roll-acts { display: inline-flex; align-items: center; gap: .6rem; margin-left: auto; }
+.gcp-auto { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.gc-big .gc-list { padding: .7rem 1rem; }
+.gc-big .gc-line { font-size: .95rem; line-height: 1.55; }
+.gc-big .gc-line .gc-name { max-width: 20em; }
+.gc-big .gc-foot { padding: .7rem 1rem; }
+.subnav-tab.unread { position: relative; }
+.subnav-tab.unread::after { content: ''; position: absolute; top: 4px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--surface); }
 /* Prestige (2026-10-25) : titres de luxe achetés dans la boutique, en stock limité */
 .title-fx.tt-tycoon { --owner-a: #065f46 !important; --owner-b: #10b981 !important; --owner-shine: #d1fae5 !important; }
 .title-fx.tt-magnate { --owner-a: #1e3a8a !important; --owner-b: #6366f1 !important; --owner-shine: #e0e7ff !important; }

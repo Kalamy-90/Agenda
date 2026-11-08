@@ -604,6 +604,9 @@
 @keyframes em-z { 0% { transform: translate(-4px, 6px) scale(.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(4px, -7px) scale(1.1); opacity: 0; } }
 @keyframes em-drop { 0% { transform: translateY(-4px) scale(.7); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(16px) scale(1); opacity: 0; } }
 @keyframes em-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.22); } }
+.em-beat { animation-name: em-beat; animation-duration: 1.4s !important; }
+/* Émote Supporter : un vrai battement de cœur, deux coups rapprochés puis un temps (comme le pouls du skin Supporter). */
+@keyframes em-beat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.16); } 24% { transform: scale(.97); } 36% { transform: scale(1.12); } 52% { transform: scale(1); } }
 @keyframes em-float { 0% { transform: translateY(8px) scale(.5); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-14px) scale(1.1); opacity: 0; } }
 @keyframes em-steam { 0% { transform: translateY(6px) scale(.5); opacity: 0; } 35% { opacity: 1; } 100% { transform: translateY(-9px) scale(1.15); opacity: 0; } }
 @keyframes em-tilt { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(7deg) translateY(-1px); } }
