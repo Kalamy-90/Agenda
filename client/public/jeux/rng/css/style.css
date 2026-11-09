@@ -14618,8 +14618,10 @@ html[data-last-tier="infinite"], .num-card[data-tier="infinite"], [data-tier="in
 /* Agenda iPad fix: keep Moi, sound, coins, language and settings as separate controls. */
 @media (max-width: 1079px) {
   .topbar-left { flex: 1 1 auto; min-width: 0; }
-  .topbar-right { flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+  /* La navigation et les contrôles ne partagent plus une largeur variable :
+     une ligne complète empêche l'avatar et le solde de se recouvrir. */
+  .topbar-right { flex: 1 0 100%; width: 100%; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; gap: .4rem; }
   .topbar-right > * { flex: 0 0 auto; }
   .hdr-coins { flex: 0 0 auto; }
-  .player-btn { flex: 0 1 auto; min-width: 0; max-width: 7rem; }
+  .player-btn { flex: 0 1 auto; min-width: 0; max-width: 11rem; }
 }
