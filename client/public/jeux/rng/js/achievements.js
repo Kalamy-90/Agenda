@@ -111,7 +111,7 @@
     // Idées de dailycb (Discord #ideas, 2026-10-27) : tous les packs de sons, et tout ce qui s'achète en pièces.
     { id: 'allsounds', emoji: '🎧', title: 'Sound Collector', desc: 'Own every sound pack', test: st => num(st.allSounds) >= 1 },
     { id: 'shopaholic', emoji: '🛍️', title: 'Shopaholic', desc: 'Own every skin, button, emote, wallpaper, sound pack and upgrade sold for coins (limited ones excepted)', test: st => num(st.allShop) >= 1 },
-    { id: 'millionaire', emoji: '💰', title: 'Millionaire', desc: 'Roll a number worth 1,000,000 XP or more', test: st => Math.max(num(st.best), num(st['h:best'])) >= 1000000 },
+    { id: 'millionaire', emoji: '💰', title: 'Million XP Roll', desc: 'Roll a number worth 1,000,000 XP or more', test: st => Math.max(num(st.best), num(st['h:best'])) >= 1000000 },
     { id: 'drastix', emoji: '💥', title: 'Drastix Fan', desc: 'Earn the Drastix badge (a number containing 235)', test: st => num(st.drastix) >= 1 },
     // Titre d'ancien : pour qui a joué en 2026 (premier tirage avant le 1er janvier 2027). Les joueurs d'avant le champ
     // « first » ont forcément commencé en 2026 (le jeu date de 2026).

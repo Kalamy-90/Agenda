@@ -14613,3 +14613,13 @@ html[data-last-tier="infinite"], .num-card[data-tier="infinite"], [data-tier="in
 .ch-lobby .seg { flex-wrap: wrap; max-width: 100%; }
 .ch-lobby .pkr-row .btn { max-width: 100%; }
 @media (max-width: 420px) { .ch-lobby .seg button { padding: .45rem .5rem; } }
+
+
+/* Agenda iPad fix: keep Moi, sound, coins, language and settings as separate controls. */
+@media (max-width: 1079px) {
+  .topbar-left { flex: 1 1 auto; min-width: 0; }
+  .topbar-right { flex: 0 0 auto; flex-wrap: wrap; justify-content: flex-end; gap: .4rem; }
+  .topbar-right > * { flex: 0 0 auto; }
+  .hdr-coins { flex: 0 0 auto; }
+  .player-btn { flex: 0 1 auto; min-width: 0; max-width: 7rem; }
+}

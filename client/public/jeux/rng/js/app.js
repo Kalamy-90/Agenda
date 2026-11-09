@@ -112,6 +112,8 @@
   // Erreur JavaScript du site (une fois par visite, clientevt:<jour>) : les tirages bloqués sur « ??? XP » (Idkwhatnamemyself,
   // 2026-11-07) ne se reproduisent pas ici, ce compteur dira si une exception les cause en vrai.
   window.addEventListener('error', e => { if (e && /\/js\/[\w-]+\.js/.test(e.filename || '')) clientEvt('js_error'); });
+  // startRoll est async : une exception dans playReveal devient une promesse rejetée, que 'error' ne voit pas (2026-11-09).
+  window.addEventListener('unhandledrejection', e => { const st = String((e && e.reason && e.reason.stack) || ''); if (/\/js\/[\w-]+\.js/.test(st)) clientEvt('js_reject'); });
   // Achats qui équipent d'eux-mêmes ; « Equip what you buy » sur off les laisse seulement débloqués (api/shop.js).
   const BUY_ACTIONS = new Set(['buy', 'buywall', 'buybutton', 'buysound']);
   const autoEquip = () => Store.settings.autoEquip !== 'off';
@@ -1811,8 +1813,9 @@
     let img = null, mine = null;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = AV_SIDE; canvas.className = 'av-canvas';
-    const draw = () => {
-      const c = canvas.getContext('2d'), w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h) / Number(zoom.value);
+    const draw = (cv = canvas) => {
+      const c = cv.getContext('2d'), w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h) / Number(zoom.value);
+      if (!c) return;
       c.fillStyle = '#fff'; c.fillRect(0, 0, AV_SIDE, AV_SIDE); // fond blanc : les PNG transparents ne deviennent pas noirs
       c.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, AV_SIDE, AV_SIDE);
     };
@@ -1865,9 +1868,21 @@
     m.querySelector('#av-send').addEventListener('click', async e => {
       if (!img) return;
       const btn = e.currentTarget; btn.disabled = true;
-      // Qualité ~0,8, baissée si l'image dépasse la limite du serveur (60 Ko).
-      let data = '';
-      for (const q of [0.8, 0.7, 0.6, 0.5, 0.4]) { data = canvas.toDataURL('image/jpeg', q); if (data.length * 0.75 < 58 * 1024) break; }
+      // Qualité ~0,8, baissée si l'image dépasse la limite du serveur (60 Ko). Encore refusé sur iPad, Chrome (We luv u bee,
+      // 2026-11-09) : iOS peut rendre « data:, » (canvas perdu, mémoire) ou un PNG ; on vérifie avant d'envoyer, on essaie
+      // toBlob, puis un canvas neuf, et sinon on le dit au lieu d'envoyer une image vide.
+      const isJpeg = d => /^data:image\/jpeg;base64,./.test(d), bytes = d => (d.length - d.indexOf(',') - 1) * 0.75;
+      const jpegOf = async cv => {
+        let d = '';
+        for (const q of [0.8, 0.7, 0.6, 0.5, 0.4, 0.3]) { try { d = cv.toDataURL('image/jpeg', q); } catch (e2) { d = ''; } if (!isJpeg(d) || bytes(d) < 56 * 1024) break; }
+        if (isJpeg(d) && bytes(d) < 58 * 1024) return d;
+        const blob = await new Promise(done => { try { cv.toBlob(done, 'image/jpeg', 0.5); } catch (e2) { done(null); } });
+        if (!blob || blob.type !== 'image/jpeg' || blob.size > 56 * 1024) return '';
+        return new Promise(done => { const fr = new FileReader(); fr.onload = () => done(isJpeg(String(fr.result)) ? String(fr.result) : ''); fr.onerror = () => done(''); fr.readAsDataURL(blob); });
+      };
+      draw(); let data = await jpegOf(canvas);
+      if (!data) { const cv = document.createElement('canvas'); cv.width = cv.height = AV_SIDE; draw(cv); data = await jpegOf(cv); }
+      if (!data) { toast('Your browser could not prepare this picture. Close a few tabs and try again.', 5000); btn.disabled = false; return; }
       if (mine && mine.price && !confirm(window.RNGI18n.t(`Send this picture for ${fmt(mine.price)} coins? You get them back if it is refused.`))) { btn.disabled = false; return; }
       try { const d = await Online.avatar('upload', { img: data }); img = null; edit.hidden = true; btns.hidden = false; show(d); if (typeof d.coins === 'number') HdrCoins.set(d.coins); toast('Picture sent. The creator will check it soon.'); } catch (err) { fail(err); } finally { btn.disabled = false; }
     });
@@ -2410,6 +2425,11 @@
   // semble vide (CrazyMiner22, 2026-11-05).
   const retrySync = () => { toast('Your rolls are still loading, they will appear in a moment', 5000); setTimeout(() => syncHistory().catch(() => {}), 5000); return 0; };
   const fullKey = (id = Store.player.id) => `histFull:${id}${Mode.hard ? ":hard" : ""}`;
+  // Jusqu'où la dernière lecture du serveur est allée (heure du plus récent tirage reçu, moins 10 min de marge pour les
+  // tirages de duel enregistrés en fin de révélation). Signalé par casmicgraything (2026-11-09) : son 104 Divine manquait
+  // à l'appareil. « since » était l'heure du dernier tirage de l'appareil, donc un tirage fait avant sur un autre appareil
+  // ou dans un autre onglet (qui écrase l'enregistrement) n'arrivait qu'à la relecture complète, 24 h plus tard.
+  const toKey = (id = Store.player.id) => `histTo:${id}${Mode.hard ? ":hard" : ""}`;
   let syncing = null;
   function syncHistory() {
     if (!Store.player.google && !Store.player.name) return Promise.resolve(0);
@@ -2420,7 +2440,11 @@
         try {
           let lastFull = 0; try { lastFull = Number(localStorage.getItem(fullKey(id))) || 0; } catch (e) { lastFull = 0; }
           let since = 0;
-          if (Date.now() - lastFull < FULL_SYNC_MS) for (let i = Store.rolls.length - 1; i >= 0; i--) if (!Store.rolls[i][3]) { since = Store.rolls[i][2]; break; }
+          if (Date.now() - lastFull < FULL_SYNC_MS) {
+            for (let i = Store.rolls.length - 1; i >= 0; i--) if (!Store.rolls[i][3]) { since = Store.rolls[i][2]; break; }
+            let to = 0; try { to = Number(localStorage.getItem(toKey(id))) || 0; } catch (e) { to = 0; }
+            if (to > 0) since = Math.min(since || to, to);
+          }
           const mode = Mode.name;
           const server = await Online.history(undefined, true, since || undefined);
           if (Mode.name !== mode || Store.player.id !== id) return 0; // mode ou joueur changé pendant la lecture
@@ -2431,6 +2455,8 @@
           // Les tirages déjà marqués hors ligne ont été proposés au serveur, qui ne les prend plus : inutile d'y revenir.
           const localOnly = Store.rolls.filter(r => r[2] > after && !r[3] && !onServer.has(r[0], r[2])).map(r => [r[0], r[2]]);
           const added = Store.mergeRolls(server.rolls, n => Engine.scoreOf(n));
+          const newest = server.rolls.reduce((x, r) => Math.max(x, r[1]), 0);
+          if (newest) try { localStorage.setItem(toKey(id), String(Math.max(part ? since : 0, newest - 600000))); } catch (e) { /* tout relire la prochaine fois */ }
           if (mode !== 'hard') for (let i = 0; i < localOnly.length; i += 2000) await Online.history(localOnly.slice(i, i + 2000), false);
           if (!part) try { localStorage.setItem(fullKey(id), String(Date.now())); } catch (e) { /* stockage bloqué : tout relire la prochaine fois */ }
           // L'XP affiché ne compte que les tirages présents sur le compte : c'est le même total qu'au classement.
@@ -2485,6 +2511,9 @@
     if (box) box.removeAttribute('aria-busy');
     if (!ok) { toast('Hard mode could not load: check your connection and try again'); return; }
     Collection.built = false; ServerLife.at = 0; ServerLife.xp = null;
+    // signalé par korbinluck (2026-11-09) : le choix Normal/Hard du duel, retenu sur l'appareil, restait sur l'ancien
+    // mode ; passé en Hard sous le logo, on créait un duel… normal. Il suit maintenant l'interrupteur.
+    if (Store.settings.duel) Store.setSetting('duel', { ...Store.settings.duel, level: mode });
     drawModeSwitch();
     if (mode === 'hard' && !Store.settings.hardSeen) { Store.setSetting('hardSeen', 1); toast('🔥 Hard mode: 10-digit numbers, rarities 50 times rarer, and its own leaderboards', 6000); }
     else toast(mode === 'hard' ? '🔥 Hard mode' : 'Normal mode');
@@ -2613,6 +2642,10 @@
   // Journal des mises à jour : un rond en bas à gauche, au-dessus du lien GitHub, avec une pastille tant que la
   // dernière entrée n'a pas été lue sur cet appareil. Les textes sont écrits dans les deux langues (pas traduits au vol).
   const UPDATES = [
+    { id: '2026-11-09-fixes-2', date: 'Nov 9, 2026', en: ['🗑️ Trash leaderboard: players with the same score no longer all share 1st place. Whoever rolled it first ranks higher (reported by TibotyTWO). Trash King stays shared by everyone tied at the end of the month', '🎰 Slots: the rows above and below the payline no longer show 7-7-7 or other lines that don\'t pay, and the machine no longer starts on 7-7-7. Only the middle line pays, as before, and the odds did not change (reported by Arlo)', '♟️ Chess: the Hard bot thinks deeper and plays much stronger, especially on phones and Chromebooks (reported by Arlo)', '🖼️ Profile pictures: more iPad and iPhone pictures are accepted, and the site tells you if your browser could not prepare the picture (reported by Bee Is Unknown)', '🎲 A roll can no longer get stuck on "??? XP" or spin forever: the reveal finishes by itself, and your roll is always kept (reported by Idkwhatnamemyself and Mike hawk). Your sound pack now also plays in duels and tournaments (JUAN SEBASTIAN)', '💬 The big chat opens on the newest messages instead of the top (reported by Kilou)'],
+      fr: ['🗑️ Classement Poubelle : les joueurs au même score ne sont plus tous 1ers. Celui qui l\'a tiré en premier passe devant (signalé par TibotyTWO). Le Trash King reste partagé par tous les ex aequo de fin de mois', '🎰 Machine à sous : les rangées au-dessus et en dessous de la ligne de gain n\'affichent plus 7-7-7 ni d\'autres lignes qui ne paient pas, et la machine ne démarre plus sur 7-7-7. Seule la ligne du milieu paie, comme avant, et les chances n\'ont pas changé (signalé par Arlo)', '♟️ Échecs : le bot Hard réfléchit plus loin et joue bien plus fort, surtout sur téléphone et Chromebook (signalé par Arlo)', '🖼️ Photos de profil : plus de photos d\'iPad et d\'iPhone sont acceptées, et le site te prévient si ton navigateur n\'a pas pu préparer l\'image (signalé par Bee Is Unknown)', '🎲 Un tirage ne peut plus rester bloqué sur « ??? XP » ni tourner sans fin : la révélation se termine toute seule et ton tirage est toujours gardé (signalé par Idkwhatnamemyself et Mike hawk). Ton pack de sons joue aussi en duel et en tournoi (JUAN SEBASTIAN)', '💬 Le grand chat s\'ouvre sur les derniers messages au lieu du haut (signalé par Kilou)'] },
+    { id: '2026-11-09-fixes', date: 'Nov 9, 2026', en: ['🔥 Hard mode duels: a duel you create follows the Normal / Hard switch, so it no longer starts in Normal mode (reported by korbinluck). The waiting room shows 🔥 Hard, and the cards show 10 digits before the first round (kingston)', '👤 Me page: in Hard mode it shows your Hard rolls, XP, best roll and rank (reported by Kag)', '📜 Roll history: rolls made on another device or in another tab now show up on your next visit instead of the next day (reported by casmicgraything)', '💬 Global chat: the ⋯ menu no longer moves when a new message arrives, so Edit and Delete hit the right button (reported by ElectroX). Two game numbers side by side are no longer taken for a phone number (CoderGenius72), and a message that was sent slowly no longer comes back in the box (ruan)', '🧮 Fixes: \"371 of 370 players\" on a badge (Kag), Lifetime XP now the same on your profile and in Stats (Luckyblock), the Fisherman skin shows its number of owners (Jacksonw), clan timers say \"6 d 15 h\" instead of \"159 h\" (Kilou), and the 💡 Ideas window no longer closes by itself when a roll lands (Thermonuclear Bomb)', '🏷️ The Millionaire title (a 1,000,000 XP roll) is now called Million XP Roll, so it is not confused with Coin Millionaire (reported by Paulindustry). In Hard mode, the leaderboard explains that the weekly event counts Normal rolls only (CococoCUsingHardMode)'],
+      fr: ['🔥 Duels en mode difficile : un duel que tu crées suit l\'interrupteur Normal / Hard, il ne démarre plus en mode normal (signalé par korbinluck). La salle d\'attente affiche 🔥 Hard et les cartes montrent 10 chiffres avant la première manche (kingston)', '👤 Page Moi : en mode difficile, elle montre tes tirages, ton XP, ton meilleur tirage et ton rang du mode difficile (signalé par Kag)', '📜 Historique : les tirages faits sur un autre appareil ou dans un autre onglet apparaissent à ta visite suivante, et plus le lendemain (signalé par casmicgraything)', '💬 Chat global : le menu ⋯ ne bouge plus quand un nouveau message arrive, donc Modifier et Supprimer touchent le bon bouton (signalé par ElectroX). Deux nombres du jeu côte à côte ne sont plus pris pour un numéro de téléphone (CoderGenius72), et un message parti lentement ne revient plus dans la zone d\'écriture (ruan)', '🧮 Corrections : « 371 of 370 players » sur un badge (Kag), l\'XP à vie est la même sur ton profil et dans Stats (Luckyblock), le skin Fisherman affiche son nombre de propriétaires (Jacksonw), les minuteurs du clan disent « 6 j 15 h » au lieu de « 159 h » (Kilou), et la fenêtre 💡 Idées ne se ferme plus toute seule quand un tirage arrive (Thermonuclear Bomb)', '🏷️ Le titre Millionaire (un tirage à 1 000 000 d\'XP) s\'appelle maintenant Tirage à un million d\'XP, pour ne plus le confondre avec Millionnaire en pièces (signalé par Paulindustry). En mode difficile, le classement explique que l\'événement de la semaine ne compte que les tirages du mode normal (CococoCUsingHardMode)'] },
     { id: '2026-11-08-chat-roll', date: 'Nov 8, 2026', en: ['🎲 On top of the big chat (Social → Global chat): your last roll with its rarity and XP, an Auto-roll switch to keep rolling while you chat, and a Roll button. The number updates by itself on every roll'],
       fr: ['🎲 En haut du grand chat (Social → Global chat) : ton dernier tirage avec sa rareté et son XP, un interrupteur Auto-roll pour continuer à tirer en discutant, et un bouton Roll. Le nombre se met à jour tout seul à chaque tirage'] },
     { id: '2026-11-08-big-chat', date: 'Nov 8, 2026', en: ['💬 Big chat: Social → Global chat now opens the chat as a full page, wider and taller, so long messages are easy to read. The small 💬 chat in the corner is still there'],
@@ -3464,6 +3497,7 @@
     if (SoloAuto.on && force !== true && session && !session.finished) return;
     if (!Store.player.name) { askName(() => startRoll(force), '', '', 'Save & roll'); return; }
     rollPending = true;
+    const modalAtStart = $('#modal-root').firstChild; // fenêtre déjà ouverte avant ce tirage
     const buttons = Array.from(document.querySelectorAll('#roll-btn, #r-again'));
     buttons.forEach(b => { b.disabled = true; });
     // Pause du serveur pas finie (voir RollGate) : le clic attend la fin au lieu d'être refusé.
@@ -3559,7 +3593,9 @@
     // Le tirage compte déjà sur le serveur : on le garde sans révélation et un message le montre (toucher = l'ouvrir).
     if (currentView !== 'home' && currentView !== 'result') { keepRollAway(n, online); return; }
     if (session && !session.finished) session.cancel();
-    closeModal();
+    // Une fenêtre ouverte pendant la réponse du serveur (💡 Ideas & bugs avec l'auto-roll, signalé par Thermonuclear
+    // Bomb, 2026-10-31 : elle « disparaissait ») reste ouverte : la révélation se joue dessous.
+    if ($('#modal-root').firstChild === modalAtStart) closeModal();
     Collection.ensure();
     const a = analysis(n);
     const previous = (Collection.seen.get(n) || []).slice();
@@ -3579,7 +3615,17 @@
       toast(online ? 'This device is out of space: your rolls still count on your account, but the history on this device stops here.' : 'This device is out of space: this roll could not be kept.');
     }
     setLastRoll(Store.rolls[index - 1]); // Last Roll : sur l'écran de tirage, le nombre d'avant (G8_floppa, 2026-11-01)
-    session = playReveal({ n, a, previous, newIds: isFirst ? null : newIds, isFirst, lifetimeBefore, index, online });
+    try {
+      session = playReveal({ n, a, previous, newIds: isFirst ? null : newIds, isFirst, lifetimeBefore, index, online });
+    } catch (e) {
+      // Révélation qui plante avant de démarrer (Mike hawk, 2026-11-06) : le tirage est déjà enregistré ; on le dit et on
+      // revient à l'accueil (Roll et tirage auto repartent) au lieu de laisser une carte figée.
+      clientEvt('reveal_step');
+      session = null;
+      currentView = 'home';
+      route();
+      toast(`🎲 Roll saved: ${a.str} (${cap(a.tier)}, ${fmt(a.total)} XP) · tap to see it`, 5000, '', () => openRollModal(index));
+    }
   }
   // Tirage arrivé alors que le joueur a quitté l'écran de tirage (Stepa et daddy finger, 2026-10-30) : enregistré comme
   // d'habitude, succès et quêtes compris, mais sans révélation ; l'auto-roll s'arrête comme en quittant la page.
@@ -3724,11 +3770,6 @@
     const skinFx = SkinFX.mount($('#card-stage'), card, owner ? '' : Shop.resolve(Store.settings.skin), { owner });
     if (!ctx.replay) watchFps(1800);
 
-    const spin = setInterval(() => {
-      for (let i = revealed; i < slotCount; i++) slots[i].textContent = spinChar(card);
-      // Cliquetis des rouleaux ; sur le dernier, il devient de plus en plus grave et fort jusqu'au chiffre.
-      if (revealed < slotCount) Sound.tick(revealed === slotCount - 1 ? { last: Math.min(8, 1 + Math.floor((8 * (performance.now() - lastFrom)) / lastWait)) } : {});
-    }, 55);
     requestAnimationFrame(() => vignette.classList.add('on'));
     // Pendant la révélation, seul le choix du mode attend la fin (body.locked). Le menu reste libre (KMC, Stepa,
     // 2026-11-06) : avec le tirage auto, il était grisé 18 s sur 20 ; partir pendant la révélation passe par leave().
@@ -3844,19 +3885,41 @@
       }
     });
 
-    const runStep = s => { if (!s.done) { s.done = true; late = performance.now() - began - s.at > 250; s.run(false); } };
+    // Une étape qui plante (skin, fond, son…) est notée et n'empêche pas les suivantes (Idkwhatnamemyself, 2026-11-07).
+    const runStep = (s, quick = false) => {
+      if (s.done) return;
+      s.done = true;
+      late = quick || performance.now() - began - s.at > 250;
+      try { s.run(quick); } catch (e) { clientEvt('reveal_step'); }
+    };
     $('#r-share').addEventListener('click', () => share(a, ctx.replay ? ctx.replay.owner || '' : Store.player.name || ''));
     if (ctx.replay) {
       $('#r-back').addEventListener('click', () => { if (session) session.cancel(); session = null; if (location.hash === ctx.replay.back) route(); else location.hash = ctx.replay.back || '#/'; });
       $('#r-replay').addEventListener('click', () => { if (session) session.cancel(); session = null; rewatch(n, ctx.replay.caption, ctx.replay.owner); });
     } else { $('#r-again').addEventListener('click', () => startRoll('again')); bindSoloAuto(); } // pas « true » : ce bouton ne doit pas couper un tirage auto en cours (jaxoncool43, kingston, 2026-10-23)
 
-    steps.forEach(s => timers.push(setTimeout(() => runStep(s, false), s.at)));
+    steps.forEach(s => timers.push(setTimeout(() => runStep(s), s.at)));
+    // Le rouleau ne démarre qu'ici, une fois ses étapes programmées : avant, une exception plus haut le laissait tourner
+    // sans fin, sans chiffre ni son d'arrêt (« it rolled for like 10 minutes », Mike hawk, 2026-11-06).
+    const spin = setInterval(() => {
+      for (let i = revealed; i < slotCount; i++) slots[i].textContent = spinChar(card);
+      // Cliquetis des rouleaux ; sur le dernier, il devient de plus en plus grave et fort jusqu'au chiffre.
+      if (revealed < slotCount) Sound.tick(revealed === slotCount - 1 ? { last: Math.min(8, 1 + Math.floor((8 * (performance.now() - lastFrom)) / lastWait)) } : {});
+    }, 55);
+    // Filet (« ??? XP » qui ne part jamais, Idkwhatnamemyself, 2026-11-07) : 5 s après l'heure prévue de la fin, ce qui
+    // n'a pas tourné se joue d'un coup, sans animation ni son. BgTimer : il sonne aussi onglet caché. Le tirage est déjà
+    // enregistré (serveur et appareil) : seul l'affichage était bloqué.
+    const dog = BgTimer.set(() => {
+      if (finished || !card.isConnected) return;
+      clientEvt('reveal_dog');
+      clearInterval(spin);
+      steps.forEach(s => runStep(s, true));
+    }, steps.reduce((m, s) => Math.max(m, s.at), 0) + 5000);
 
     return {
       get finished() { return finished; },
       get canReroll() { return canReroll; },
-      cancel() { timers.forEach(clearTimeout); clearInterval(spin); finished = true; document.body.classList.remove('locked'); Sound.stop(); if (skinFx) skinFx.stop(); },
+      cancel() { timers.forEach(clearTimeout); clearInterval(spin); BgTimer.clear(dog); finished = true; document.body.classList.remove('locked'); Sound.stop(); if (skinFx) skinFx.stop(); },
       // Parti sur une autre page pendant la révélation (KMC, Stepa, 2026-11-06) : le tirage est déjà enregistré ; on fait
       // sans animation ce que la fin aurait fait, comme pour un tirage fait depuis une autre page (bgSoloRoll).
       leave() {
@@ -5268,7 +5331,7 @@
       return `
         <div class="skin-tile fisher-tile${equipped ? ' equipped' : ''}" data-have="${owned ? 1 : 0}">
           <div class="num-card md skin-fisher" data-tier="rare">${slotsHTML('235711')}</div>
-          <div class="skin-name"><b>${k.emoji} ${esc(k.name)}</b><span>${esc(k.desc)}</span>${owned ? '' : `<ol class="fisher-steps">
+          <div class="skin-name"><b>${k.emoji} ${esc(k.name)}</b><span>${esc(k.desc)}</span>${ownTag('skins', k.id)}${owned ? '' : `<ol class="fisher-steps">
             <li>${Store.player.google ? '<span class="fisher-done">✓ Signed in with Google on RNG∞</span>' : '<button class="btn ghost small" data-fish-google>Sign in with Google here</button>'}</li>
             <li>Open Canne &amp; Dauphins and sign in with the <b>same Google account</b></li>
             <li>Come back here: the skin unlocks by itself</li>
@@ -6803,9 +6866,19 @@
     const SM_NAMES = Object.keys(SM), SM_THREE = { seven: 250, diamond: 75, star: 30, bell: 12, lemon: 8, cherry: 5 }, SM_TWO = { seven: 5, cherry: 2, lemon: 1 };
     const smCell = (s, extra = '') => `<span class="sm-cell${extra}" data-sym="${s}">${SM[s]}</span>`;
     const smAny = () => SM_NAMES[Math.floor(Math.random() * SM_NAMES.length)];
+    // Signalé par Arlo (2026-11-06) : « Once I got 777 and I got nothing ». Seule la ligne du milieu paie, mais les cases
+    // au-dessus et en dessous étaient tirées au hasard (un 7 sur 6 cases, contre 1 sur 20 sur les vrais rouleaux) : un
+    // 7-7-7 hors ligne s'affichait 1 manche sur 86, et la machine démarrait sur 7-7-7. Les cases hors ligne ne forment
+    // plus jamais trois symboles identiques, ni en rangée ni en diagonale. Les gains et les chances ne changent pas.
+    const smFrame = mid => {
+      for (;;) {
+        const top = mid.map(smAny), bot = mid.map(smAny);
+        if (![top, bot, [top[0], mid[1], bot[2]], [bot[0], mid[1], top[2]]].some(l => l[0] === l[1] && l[1] === l[2])) return mid.map((m, r) => [top[r], m, bot[r]]);
+      }
+    };
     const machine = $('#sm-machine'), strips = [...document.querySelectorAll('.sm-strip')];
-    // Ce que chaque rouleau montre au repos : [au-dessus, ligne de gain, en dessous].
-    Gamble.smShown = Gamble.smShown || [['lemon', 'seven', 'bell'], ['star', 'seven', 'cherry'], ['diamond', 'seven', 'lemon']];
+    // Ce que chaque rouleau montre au repos : [au-dessus, ligne de gain, en dessous]. Jamais une ligne gagnante.
+    Gamble.smShown = Gamble.smShown || smFrame(['seven', 'diamond', 'star']);
     strips.forEach((st, r) => { st.innerHTML = Gamble.smShown[r].map(s => smCell(s)).join(''); });
     $('#sm-pays').innerHTML = [...Object.entries(SM_THREE).map(([s, m]) => [SM[s].repeat(3), m]), ...Object.entries(SM_TWO).map(([s, m]) => [SM[s].repeat(2), m])]
       .map(([icons, m]) => `<span class="sm-pay"><span class="sm-pay-icons">${icons}</span><b class="mono">${m}×</b></span>`).join('');
@@ -6850,7 +6923,8 @@
         const tease = res.reels[0] === res.reels[1] && !reducedMotion;
         const times = [1500, 2150, tease ? 4100 : 2800].map(x => x * quick);
         const ticks = setInterval(() => { if (currentView === 'gamble') Sound.tick({ soft: 1 }); }, 85);
-        const stops = res.reels.map((sym, r) => smSpin(r, [smAny(), sym, smAny()], times[r]).then(() => {
+        const frame = smFrame(res.reels);
+        const stops = res.reels.map((sym, r) => smSpin(r, frame[r], times[r]).then(() => {
           if (currentView !== 'gamble') return;
           Sound.play('lock', { i: r + 2, final: r === 2 ? 1 : 0 });
           if (r === 1 && tease) machine.dataset.state = 'tease';
@@ -8811,6 +8885,8 @@
         + (d.readOnly ? '' : panel('About me', 'clear the "About me" line of a player\'s profile', '<form class="im-add bio-clear-form"><input class="input" name="name" placeholder="Player name" maxlength="20" autocomplete="off"><button class="btn">🗑️ Clear</button></form>'))
         // Code de récupération (2026-11-03) : pour un joueur qui a perdu son compte (appareil effacé, ni Google ni mot de passe).
         + (d.readOnly ? '' : panel('Account recovery', 'a one-time code (7 days) that gives a lost player back to whoever types it in ⚙️ Settings. Only send it after checking it is really them.', '<form class="im-add recover-form"><input class="input" name="name" placeholder="Old player name" maxlength="20" autocomplete="off"><button class="btn">🔑 Create a code</button></form><p class="panel-note mono" id="recover-out" data-no-i18n></p>')
+          // Code personnel (Sacha, 2026-11-09) : un code cadeau pour un seul joueur (CONSOLECAT sans console, etc.).
+          + panel('Private code', 'a gift code that only works for one player, once (30 days). For a hidden code they cannot find, like CONSOLECAT on a school Chromebook. Send it to them in a private message.', '<form class="im-add pcode-form"><input class="input" name="name" placeholder="Player name" maxlength="20" autocomplete="off"><input class="input" name="code" placeholder="Code (CONSOLECAT…)" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn">🎁 Create</button></form><p class="panel-note mono" id="pcode-out" data-no-i18n></p>')
           // Suspendre un joueur (fermes de bots signalées par jonahfr, 2026-11-04) : rien n'est effacé.
           + panel('Suspend a player', 'for bots and cheaters: they can no longer roll, chat, gift, play or join anything, and leave the leaderboards and the online count. Nothing is deleted; Restore gives them access back (not their old leaderboard spots).', '<form class="im-add ban-form"><input class="input" name="name" placeholder="Player name" maxlength="20" autocomplete="off"><button class="btn" name="on" value="1">⛔ Suspend</button><button class="btn" name="on" value="0">↩️ Restore</button></form><p class="panel-note" id="ban-out"></p>'));
     };
@@ -8842,6 +8918,12 @@
     const chatSubmit = e => {
       const bf = e.target.closest('.bio-clear-form');
       if (bf && currentView === 'owner') { e.preventDefault(); const n = bf.elements.name.value.trim(); if (n) clearBio(n).then(ok => { if (ok) bf.elements.name.value = ''; }); return; }
+      const pf = e.target.closest('.pcode-form');
+      if (pf && currentView === 'owner') {
+        e.preventDefault(); const n = pf.elements.name.value.trim(), c = pf.elements.code.value.trim(); if (!n || !c) return;
+        Online.site('pcode', { name: n, code: c }).then(r => { const o = $('#pcode-out'); if (o) o.textContent = `${r.name}: ${r.code} → ${r.gives} (${r.days} days, only for them). Message: Your personal code is ${r.code}. Enter it in ⚙️ Settings → Redeem a code. It only works for you!`; }).catch(err => toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again'));
+        return;
+      }
       const rf = e.target.closest('.recover-form');
       if (rf && currentView === 'owner') {
         e.preventDefault(); const n = rf.elements.name.value.trim(); if (!n) return;
@@ -9124,14 +9206,18 @@
     // Mon profil, en résumé (fusion des onglets Profil et Amis, 2026-10-16).
     if ($('#f-settings')) $('#f-settings').addEventListener('click', openSettings);
     if ($('#f-discord')) drawDiscordLink();
-    if (Store.player.name) Online.profile(Store.player.name, false, 'normal').then(p => { // résumé commun aux deux modes
+    // signalé par Kag (2026-11-09) : en mode difficile, le résumé montrait les chiffres du mode normal. Comme le profil
+    // public : le commun (niveau, titre) du mode normal ; tirages, XP, meilleur tirage et rang du mode en cours.
+    const meP = name => (Mode.hard ? Promise.all([Online.profile(name, false, 'normal'), Online.profile(name, false, 'hard')])
+      .then(([base, h]) => ({ ...base, rolls: h.rolls, lifetime: h.lifetime, best: h.best, rank: h.rank })) : Online.profile(name, false, 'normal'));
+    if (Store.player.name) meP(Store.player.name).then(p => {
       const box = $('#f-me-body'); if (!box) return;
       const t = p.title ? titleHTML(p.title) : '';
       box.innerHTML = `
         ${t ? `<div class="me-title">${t}</div>` : ''}
         <div class="tiles me-tiles">
           <button class="tile tile-btn" id="f-level" title="See the level rewards road"><div class="l">Level</div><div class="v">${p.level != null ? `⭐ ${fmt(p.level)}` : '–'}</div><div class="s" id="f-level-sub">🛣️ See all rewards</div></button>
-          ${tile('Lifetime XP', compact(p.lifetime), `${fmt(p.rolls)} rolls`)}
+          ${tile('Lifetime XP', compact(p.lifetime), plural(Number(p.rolls) || 0, 'roll'))}
           ${tile('Best roll', p.best && p.best[0] ? analysis(p.best[0].n).str : '–', p.best && p.best[0] ? `${fmt(p.best[0].s)} XP` : '')}
           ${tile('All-time rank', p.rank ? '#' + p.rank : '–', 'best single roll')}
         </div>`;
@@ -9802,7 +9888,7 @@
       const html = `
         <div class="eyebrow">Duel code</div>
         <div class="room-code mono">${esc(d.code)}</div>
-        <p class="panel-note">${d.size} players · ${goalText(d)} · each round goes to the highest roll${stakeText(d)}</p>
+        <p class="panel-note">${d.hard ? '<span class="gc-hardtag">🔥 Hard</span> · ' : ''}${d.size} players · ${goalText(d)} · each round goes to the highest roll${stakeText(d)}</p>
         <div class="pill-row room-seats">${seats}</div>
         <p class="panel-note">${d.players.length} / ${d.size} players</p>
         <div class="room-buttons">
@@ -9844,7 +9930,7 @@
       Room.chatSig = ''; // salon reconstruit (un joueur arrive) : la liste du chat est neuve, il faut la redessiner
       body.innerHTML = `
       <div class="room-layout"><div class="room-main">
-        <p class="panel-note profile-sub">${d.players.length} players · ${goalText(d)} · each round goes to the highest roll · ${d.bots ? 'with bots: your rolls count, but not duel wins or rivalries' : 'duel rolls count on the leaderboard'}${stakeText(d)} <button class="room-order" id="room-order" type="button" aria-pressed="false" hidden></button></p>
+        <p class="panel-note profile-sub">${d.hard ? '<span class="gc-hardtag">🔥 Hard</span> · ' : ''}${d.players.length} players · ${goalText(d)} · each round goes to the highest roll · ${d.bots ? 'with bots: your rolls count, but not duel wins or rivalries' : 'duel rolls count on the leaderboard'}${stakeText(d)} <button class="room-order" id="room-order" type="button" aria-pressed="false" hidden></button></p>
         <div class="room-board" id="room-board"></div>
         <div class="room-arena">
           <div class="room-stage${d.players.length > 2 ? ' many' : ''}" id="room-stage"></div>
@@ -10125,7 +10211,7 @@
       const won = a && r.winner === j;
       const card = withLever(a
         ? `<div class="num-card md${skinClass(p.skin)}" data-tier="${a.tier}" data-number="${r.n[j]}" data-owner="${esc(p.name)}" data-caption="${esc(p.name)}" style="cursor:pointer">${slotsHTML(a.str)}</div>`
-        : `<div class="num-card md neutral${spinning ? ' charging' : ''}${skinClass(p.skin)}" id="rc-${j}">${'??????'.split('').map(c => `<span class="slot${spinning ? ' spinning' : ''}">${spinning ? '0' : c}</span>`).join('')}</div>`, p.skin);
+        : `<div class="num-card md neutral${spinning ? ' charging' : ''}${skinClass(p.skin)}" id="rc-${j}">${'?'.repeat(d.hard ? 10 : 6).split('').map(c => `<span class="slot${spinning ? ' spinning' : ''}">${spinning ? '0' : c}</span>`).join('')}</div>`, p.skin);
       return `
         <div class="room-side${won ? ' won' : ''}${p.me ? ' me' : ''}${skinClass(p.skin).replace('skin-', 'side-')}" id="rs-${j}">${Shop.resolve(p.skin) === 'fire' ? '<span class="side-embers" aria-hidden="true"></span>' : ''}
           <div class="room-name">${won ? '🏆 ' : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.clan ? ` [${esc(p.clan.tag)}]` : ''}${supHTML(p)}${titleEmoji(p.title)}${topEmoji(p.top)}</div>
@@ -10202,6 +10288,8 @@
     const pace = r.pace || 1; // contre des bots : la vitesse de tirage du joueur (voir roundLength)
     const late = r.revealAt - Room.offset + REVEAL.digitStart * pace - Date.now() < -250;
     const sfx = (type, o) => { if (!late) Sound.play(type, o); };
+    // Le pack de sons acheté joue aussi en duel et en tournoi (JUAN SEBASTIAN, 2026-10-27 : « suena otro sonido »).
+    const pack = Store.settings.soundPack && Store.settings.soundPack !== 'classic' ? Store.settings.soundPack : undefined;
     const size = sides.length <= 2 ? {} : { small: 1 };
     // La séquence de chaque skin se joue en duel comme en solo, sur la carte de son joueur (la signature du créateur
     // avec le skin Owner). Celles de la manche d'avant sont retirées d'abord : leur calque vit hors de la scène
@@ -10233,7 +10321,7 @@
         sides.forEach((x, j) => replay($(`#rs-${j}`), 'thump'));
         revealed = k + 1;
         roomFx.forEach((fx, j) => { if (fx) fx.lock(slots[j][k], { ghost: k < slotCount - sides[j].a.str.length, last: k === slotCount - 1 }); });
-        sfx('lock', { i: k, soft: 1 });
+        sfx('lock', { i: k, soft: 1, ...(pack ? { pack } : {}) });
       });
     }
     at(clock - Sound.LEAD, () => roomFx.forEach(fx => { if (fx) fx.build(Sound.LEAD); })); // la tension monte avant le dernier chiffre
@@ -10317,6 +10405,7 @@
           <span id="lb-rule">${lbRule()}</span> ·
           ${name ? `playing as <b>${esc(name)}</b> · <a href="javascript:void 0" id="lb-name">change</a>` : '<a href="javascript:void 0" id="lb-name">pick a name</a>'}
         </p>
+        ${Mode.hard ? '<p class="panel-note" style="text-align:center">🎯 The weekly event counts Normal mode rolls only: switch to Normal to see its leaderboard</p>' : ''}
       </div>`;
     $('#lb-name').addEventListener('click', openSettings);
     $('#lb-list').addEventListener('click', e => {
@@ -10801,7 +10890,8 @@
   Rx.on('clan', { send: async (t, emoji) => drawClanChat(await Online.clan('react', { t: Number(t), emoji })), redraw: () => { if (clanChatLast) drawClanChat(clanChatLast); } });
   function stopClan() { clearInterval(clanTimer); clanTimer = 0; }
   const clanErr = err => toast([400, 403, 404, 409, 422, 429].includes(err.status) ? err.message : 'Clans unavailable right now, try again');
-  const clanLeft = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
+  // Plus d'un jour : jours + heures (Kilou, 2026-11-09 : « Fin dans 159 h 5 min » se lisait mal) ; « j » en français.
+  const clanLeft = ms => { const m = Math.max(0, Math.ceil(ms / 60000)); if (m >= 1440) return `${Math.floor(m / 1440)} ${window.RNGI18n && window.RNGI18n.lang === 'fr' ? 'j' : 'd'} ${Math.floor(m / 60) % 24} h`; return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
   // Page du grand chat (Social → Global chat) : voir GChat.dock. Au-dessus, un bandeau du dernier tirage (demandé par
   // Sacha, 2026-11-08 : « avec un petit espace en haut, voir le nombre qu'on est en train de tirer ») : le nombre dans
   // la couleur de sa rareté, son XP, l'interrupteur Auto-roll (les tirages continuent pendant qu'on discute, comme sur
@@ -11226,7 +11316,9 @@
   function route() {
     if (location.hash !== Nav.cur) { Nav.prev = Nav.cur; Nav.cur = location.hash; }
     Avatars.load();
-    if (session && !session.finished) session.leave();
+    // leave() annule d'abord la révélation : s'il plantait ensuite, la page demandée ne s'affichait pas et le tirage restait
+    // figé sur « ??? XP » (Idkwhatnamemyself, 2026-11-07).
+    if (session && !session.finished) { try { session.leave(); } catch (e) { clientEvt('reveal_step'); } }
     FX.clear();
     clearTimeout(lbTimer);
     // Duel quitté en cours (Liconc, 2026-11-06 : « it kicks me from the duel and I have to join from the friends tab ») :
@@ -11361,6 +11453,7 @@
       el.hidden = false; this.open = true;
       document.querySelectorAll('[data-gchat]').forEach(b => b.setAttribute('aria-expanded', 'true'));
       this.rev = null; // première lecture : la liste entière
+      this.toBottom = true; const list = this.list(); if (list) list.scrollTop = list.scrollHeight;
       this.dot(false);
       this.poll();
     },
@@ -11434,7 +11527,13 @@
     drawList() {
       if (this.muting && this.list().querySelector('.gc-mute-form')) { this.stale = true; return; } // ne pas effacer le formulaire
       this.stale = false;
-      const box = this.list(), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+      // toBottom : panneau qui vient de s'ouvrir ou d'être déplacé dans la page (déplacer un élément remet son défilement en
+      // haut) : on descend aux derniers messages (signalé par Kilou, 2026-11-09 : « on est mis en haut de la discussion »).
+      const box = this.list(), stick = this.toBottom || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+      this.toBottom = false;
+      // Menu ⋯ ouvert : le message garde sa place à l'écran (signalé par ElectroX, 2026-11-08 : Edit / Delete « parfois ») ;
+      // un nouveau message faisait défiler la liste d'une ligne et le clic tombait à côté du bouton.
+      const held = this.menu ? box.querySelector(`.gc-msg[data-id="${this.menu}"]`) : null, heldY = held ? held.offsetTop - box.scrollTop : 0;
       const me = this.me || {}, signed = !!Store.player.name, rxCan = signed && me.reason !== 'muted', rx = this.rx || {};
       const time = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       // Une seule ligne « pseudo [TAG] titre : message » (idée d'Idkwhatnamemyself, 2026-11-01 : le pseudo et le texte
@@ -11445,7 +11544,8 @@
           ${Rx.row('gc', m.id, rx[m.id], rxCan)}
           ${this.menu === m.id ? `<div class="gc-actions">${!m.mine && signed ? '<button data-gc="report">🚩 Report</button>' : ''}${m.mine && Date.now() - m.t < (this.editMs || 300000) ? '<button data-gc="edit">✏️ Edit</button>' : ''}${me.mod || m.mine ? (m.mine ? '<button data-gc="delete">🗑️ Delete</button>' : '<button data-gc="delform">🗑️ Delete…</button><button data-gc="muteform">🔇 Mute…</button>') : ''}${this.pinBtn(m, me)}</div>${this.muting === m.id ? this.muteHTML(me, this.muteKind) : ''}` : ''}
         </div>`).join('') : '<div class="empty">No message yet. Say hi! 👋</div>';
-      if (stick) box.scrollTop = box.scrollHeight;
+      const again = held && box.querySelector(`.gc-msg[data-id="${this.menu}"]`);
+      if (again) box.scrollTop = again.offsetTop - heldY; else if (stick) box.scrollTop = box.scrollHeight;
     },
     // Silence (demandé par Sacha, 2026-11-01) : durée courte et raison obligatoire, la note est lue seulement sur la page
     // Owner. « Pour toujours » reste au créateur : les modérateurs ne bannissent pas.
@@ -11580,6 +11680,9 @@
         this.apply(d);
         this.list().scrollTop = this.list().scrollHeight; this.setReply(null); this.toggleEmoji(false);
       } catch (err) {
+        // Délai dépassé : le message est peut-être parti ; on relit avant de rendre le texte (ruan, 2026-11-08 : « it
+        // randomly types something », l'ancien message revenait dans le champ).
+        if (!err.status) { try { await this.poll(); } catch (e) { /* hors ligne */ } if (this.msgs.some(m => m.mine && m.text === text.replace(/\s+/g, ' '))) return; }
         // pas envoyé : le texte revient, sauf si le joueur a déjà écrit autre chose
         const cur = this.el.querySelector('.gc-input'); if (cur && !cur.value.trim()) { cur.value = text; this.fit(cur); }
         toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again', 4500); if (err.status === 403) this.poll();

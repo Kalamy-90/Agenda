@@ -209,7 +209,7 @@
 
   // ---------------------------------------------------------------- bot d'entraînement (sans pièces : jamais de mise)
   // Recherche alpha-bêta avec tables de cases (valeurs classiques de Tomasz Michniewski), quiescence sur les prises.
-  // Trois niveaux : Easy fait des fautes (bruit de ±1,5 pion), Medium voit 2 coups, Hard cherche ~0,8 s.
+  // Trois niveaux : Easy fait des fautes (bruit de ±1,5 pion), Medium voit 2 coups, Hard cherche ~1 s (Arlo, 2026-11-06).
   const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
   /* eslint-disable array-element-newline */
   const PST = {
@@ -243,10 +243,23 @@
   function bestMove(s, level = 2, rand = Math.random, keys = []) {
     const all = moves(s);
     if (!all.length) return null;
-    const cfg = level <= 1 ? { depth: 1, noise: 150, ms: 0 } : level === 2 ? { depth: 2, noise: 25, ms: 0 } : { depth: 6, noise: 4, ms: 800 };
+    // Signalé par Arlo (2026-11-06) : « chess difficulties are non-existent … hard mode is easy ». Hard cherchait
+    // 0,8 s sans table ni coupure à la racine : profondeur 3 à 4 sur un Mac, 1 à 3 sur un téléphone lent, soit le
+    // niveau d'Easy sans le bruit. Maintenant : 1 s, alpha-bêta jusqu'à la racine, meilleur coup mémorisé par position
+    // et coups « killer » pour l'ordre des coups, et la profondeur coupée par le temps n'est plus jetée. Environ deux
+    // demi-coups de plus à temps égal ; Easy et Medium ne changent pas.
+    const cfg = level <= 1 ? { depth: 1, noise: 150, ms: 0 } : level === 2 ? { depth: 2, noise: 25, ms: 0 } : { depth: 32, noise: 0, ms: 1000 };
     const t0 = Date.now(), seen = new Set(keys.slice(-12));
     let nodes = 0, stop = false;
     const out = () => { if (cfg.ms && (++nodes & 1023) === 0 && Date.now() - t0 > cfg.ms) stop = true; return stop; };
+    const key = p => p.b.join(',') + p.turn + p.castle + p.ep;
+    const mk = m => m.from * 64 + m.to;
+    const tt = new Map(), killers = [];
+    const sortMoves = (list, first, ply) => {
+      const k = killers[ply] || [];
+      const score = m => (mk(m) === first ? 1e6 : 0) + (m.x ? 10 * VAL[m.x.toLowerCase()] - VAL[m.p.toLowerCase()] / 10 + 1000 : 0) + (m.promo ? 800 : 0) + (k.includes(mk(m)) ? 500 : 0);
+      return list.map(m => [score(m), m]).sort((a, c) => c[0] - a[0]).map(x => x[1]);
+    };
     function quiesce(p, alpha, beta, qd) {
       const stand = evaluate(p);
       if (stand >= beta) return stand;
@@ -266,28 +279,40 @@
       if (!list.length) return inCheck(p) ? -MATE + ply : 0;
       if (p.half >= 100 || deadDraw(p.b)) return 0;
       if (depth <= 0) return quiesce(p, alpha, beta, 0);
-      let best = -Infinity;
-      for (const m of order(list)) {
+      const k = key(p), hit = tt.get(k);
+      let best = -Infinity, bestM = null;
+      for (const m of sortMoves(list, hit, ply)) {
         const v = -search(apply(p, m), depth - 1, -beta, -alpha, ply + 1);
-        if (v > best) best = v;
+        if (v > best) { best = v; bestM = m; }
         if (v > alpha) alpha = v;
-        if (alpha >= beta || stop) break;
+        if (alpha >= beta) { if (!m.x) { const kl = killers[ply] || (killers[ply] = []); if (!kl.includes(mk(m))) { kl.unshift(mk(m)); kl.length = Math.min(kl.length, 2); } } break; }
+        if (stop) break;
       }
+      if (bestM && !stop) tt.set(k, mk(bestM));
       return best;
     }
-    let scored = all.map(m => ({ m, v: 0 }));
+    let scored = order(all.slice()).map(m => ({ m, v: 0 }));
     for (let depth = 1; depth <= cfg.depth; depth++) {
       const round = [];
+      let alpha = -Infinity;
       for (const x of scored) {
         const n = apply(s, x.m);
-        let v = -search(n, depth - 1, -Infinity, Infinity, 1);
+        // Avec du bruit (Easy, Medium), chaque coup garde sa vraie note ; sans bruit (Hard), les coups moins bons que
+        // le meilleur déjà vu sont coupés tôt (alpha-bêta jusqu'à la racine).
+        let v = -search(n, depth - 1, -Infinity, cfg.noise ? Infinity : -alpha, 1);
         if (stop) break;
-        if (seen.has(posKey(n)) && v > -200) v -= 30; // évite de répéter quand il est devant
+        if (seen.has(posKey(n)) && v > -200) v -= 30;
         round.push({ m: x.m, v });
+        if (v > alpha) alpha = v;
       }
-      if (round.length < scored.length) break; // coupé par le temps : on garde la profondeur précédente
+      if (round.length < scored.length) {
+        // Coupé par le temps : le coup qui était le meilleur est cherché en premier ; si un coup a fait mieux à cette
+        // profondeur, on le garde, sinon on reste sur la profondeur précédente.
+        if (round.length) { const top = round.reduce((a, c) => (c.v > a.v ? c : a)); if (top.m !== scored[0].m) scored = [top, ...scored.filter(x => x.m !== top.m)]; }
+        break;
+      }
       scored = round.sort((a, c) => c.v - a.v);
-      if (Math.abs(scored[0].v) > MATE - 100 || (cfg.ms && Date.now() - t0 > cfg.ms / 2)) break;
+      if (Math.abs(scored[0].v) > MATE - 100 || (cfg.ms && Date.now() - t0 > cfg.ms * .6)) break;
     }
     let pick = scored[0], top = -Infinity;
     for (const x of scored) { const v = x.v + (rand() * 2 - 1) * cfg.noise; if (v > top) { top = v; pick = x; } }
