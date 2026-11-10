@@ -213,6 +213,8 @@
     },
     shopAction(action, skin, extra = {}) {
       const p = Store.player;
+      // Visiteur sans compte dans la boutique (2026-11-09) : rien à acheter tant qu'il n'a pas tiré une fois.
+      if (!p.name) return Promise.reject(Object.assign(new Error('Roll once first: every roll earns coins'), { status: 422 }));
       // Réglage « Equip what you buy » (idée d'infinity, 2026-11-05) : sur off, un achat ne remplace pas ce qui est équipé.
       const keep = BUY_ACTIONS.has(action) && !autoEquip() ? { equip: false } : {};
       return this.request('/api/shop', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action, skin, ...extra, ...keep }) });
@@ -278,6 +280,9 @@
   };
 
   const app = document.getElementById('app');
+  // Hauteur de l'en-tête collé en haut (--topbar-h) : la barre d'onglets de la boutique, collée elle aussi, se place
+  // juste dessous au lieu de passer derrière (2026-11-09). Elle change avec la largeur (deux rangées sur téléphone).
+  { const tb = document.querySelector('.topbar'); if (tb && 'ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${tb.offsetHeight}px`)).observe(tb); }
   // Mode performance (réglages) : pour les tablettes et appareils qui rament. Mêmes coupes que « réduire les
   // animations » du système (pas de particules, de secousse ni de signature de skin), et en plus, par la classe perf
   // sur <html>, plus aucune animation décorative en boucle ni flou d'arrière-plan (css/style.css) ; les chiffres
@@ -556,6 +561,7 @@
     Store.setSetting('speedLv', state.speed || 0);
     Store.setSetting('soundPack', state.sound || 'classic'); // pas 'sound' : ce réglage-là, c'est le son coupé ou non
     Store.setSetting('skinsOwned', state.owned || []);
+    Store.setSetting('fins', state.fins || {});
     Store.setSetting('wall', state.wall || '');
     paintWallpaper();
     paintRollButtons();
@@ -568,6 +574,11 @@
   const LEVER = '<span class="slot-lever" aria-hidden="true"></span>';
   const withLever = (card, raw) => (Shop.resolve(raw) === 'slots' ? `<span class="lever-wrap">${card}${LEVER}</span>` : card);
   const slotsHTML = str => str.split('').map(c => `<span class="slot">${c}</span>`).join('');
+  // Finitions de skins (Sacha, 2026-11-09) : niveau 1 Foil, 2 Gold, 3 Prismatic, posé par-dessus le skin (css « finitions
+  // de skins ») : une classe sur la carte et un ou deux calques à la fin de la carte.
+  const finLv = (skin, fins = Store.settings.fins) => { const lv = Number((fins || {})[Shop.resolve(skin)]) || 0; return lv >= 1 && lv <= 3 ? lv : 0; };
+  const finClass = lv => (lv ? ` fin-${lv}` : '');
+  const finLayers = lv => (lv ? `<i class="sk-fin" aria-hidden="true"></i>${lv === 3 ? '<i class="sk-fin2" aria-hidden="true"></i>' : ''}` : '');
 
   // Skin Matrix : chaque carte reçoit un canvas derrière ses chiffres, avec des colonnes de caractères (katakana et
   // chiffres) qui tombent à des vitesses différentes, tête presque blanche, traînée verte qui s'efface, comme dans le film.
@@ -897,7 +908,15 @@
   const SKIP_BADGES_AT = 500;
   // Tirages des deux modes : en mode difficile, Store.rolls ne contient que ceux du mode difficile, et le réglage se
   // reverrouillait à la sortie du mode difficile (Jacksonw, 2026-11-03). Store.other = l'historique de l'autre mode.
-  const skipRolls = () => countedRolls() + (Store.other && Store.other.rolls ? Store.other.rolls.reduce((acc, r) => acc + (r[3] ? 0 : 1), 0) : 0);
+  // Signalé par Kilou (2026-11-09) : 42 000 tirages sur son compte, mais un appareil qui n'en gardait que quelques-uns
+  // (autre appareil, navigateur vidé, Chromebook d'école) rebloquait le réglage. On prend aussi le total du compte gardé
+  // par le serveur (ServerLife), et une fois débloqué, il le reste sur cet appareil (skipOpen).
+  const skipRolls = () => {
+    const local = countedRolls() + (Store.other && Store.other.rolls ? Store.other.rolls.reduce((acc, r) => acc + (r[3] ? 0 : 1), 0) : 0);
+    const n = Math.max(local, Number(ServerLife.rolls) || 0);
+    if (n >= SKIP_BADGES_AT && !Store.settings.skipOpen) Store.setSetting('skipOpen', 1);
+    return Store.settings.skipOpen ? Math.max(n, SKIP_BADGES_AT) : n;
+  };
   const skipBadgesOn = () => Store.settings.skipBadges === 'on' && skipRolls() >= SKIP_BADGES_AT;
 
   function bestRollIndex() {
@@ -2642,6 +2661,12 @@
   // Journal des mises à jour : un rond en bas à gauche, au-dessus du lien GitHub, avec une pastille tant que la
   // dernière entrée n'a pas été lue sur cet appareil. Les textes sont écrits dans les deux langues (pas traduits au vol).
   const UPDATES = [
+    { id: '2026-11-09-skip', date: 'Nov 9, 2026', en: ['⏩ Skip known badges no longer locks itself again on a new device, a cleared browser or a school Chromebook: it counts all the rolls of your account, not only the ones saved on the device (reported by Kilou)'],
+      fr: ['⏩ « Passer les badges connus » ne se rebloque plus sur un nouvel appareil, un navigateur vidé ou un Chromebook d\'école : il compte tous les tirages de ton compte, pas seulement ceux gardés sur l\'appareil (signalé par Kilou)'] },
+    { id: '2026-11-09-walls', date: 'Nov 9, 2026', en: ['🖼️ Wallpapers are now sorted like skins: the ones that react to your rolls first, then by rarity, with filters, a sort, your collection progress and a sheet for each wallpaper (preview, buy, use)'],
+      fr: ['🖼️ Les fonds d\'écran sont rangés comme les skins : ceux qui réagissent à tes tirages d\'abord, puis par rareté, avec des filtres, un tri, ta progression de collection et une fiche pour chaque fond (aperçu, acheter, mettre)'] },
+    { id: '2026-11-09-shop', date: 'Nov 9, 2026', en: ['🛍️ A new Shop: 6 tabs on one line (Featured, Skins, Wallpapers, Buttons · Emotes · Sounds, Cases, Upgrades & Prestige). Featured shows the limited items, the newest skins, the most popular ones, skins from player ideas and the cheapest ones you are missing', '🎨 Skins are grouped by rarity with filters (Animated, each rarity, Player ideas), a sort (newest, most owned, price, name) and your collection progress. Tap a skin to see everything about it: preview, who had the idea, owners, buy or equip', '✨ Skin finishes, for players who have everything: give any skin you own a Foil, then Gold, then Prismatic finish (10,000 / 50,000 / 200,000 coins). It shows on your rolls and in duels, with its own shine when the number lands. Looks only: luck never changes'],
+      fr: ['🛍️ Une nouvelle Boutique : 6 onglets sur une ligne (À la une, Skins, Fonds, Boutons · Émotes · Sons, Caisses, Améliorations et Prestige). « À la une » montre les objets limités, les derniers skins, les plus populaires, les skins nés d\'idées de joueurs et les moins chers qui te manquent', '🎨 Les skins sont rangés par rareté, avec des filtres (Animés, chaque rareté, Idées de joueurs), un tri (récents, plus possédés, prix, nom) et ta progression de collection. Touche un skin pour tout voir : aperçu, auteur de l\'idée, propriétaires, acheter ou équiper', '✨ Finitions de skins, pour ceux qui ont tout : donne à un skin que tu possèdes une finition Holo, puis Or, puis Prismatique (10 000 / 50 000 / 200 000 pièces). Elle se voit sur tes tirages et en duel, avec son propre éclat quand le nombre tombe. Seulement l\'apparence : la chance ne change jamais'] },
     { id: '2026-11-09-fixes-2', date: 'Nov 9, 2026', en: ['🗑️ Trash leaderboard: players with the same score no longer all share 1st place. Whoever rolled it first ranks higher (reported by TibotyTWO). Trash King stays shared by everyone tied at the end of the month', '🎰 Slots: the rows above and below the payline no longer show 7-7-7 or other lines that don\'t pay, and the machine no longer starts on 7-7-7. Only the middle line pays, as before, and the odds did not change (reported by Arlo)', '♟️ Chess: the Hard bot thinks deeper and plays much stronger, especially on phones and Chromebooks (reported by Arlo)', '🖼️ Profile pictures: more iPad and iPhone pictures are accepted, and the site tells you if your browser could not prepare the picture (reported by Bee Is Unknown)', '🎲 A roll can no longer get stuck on "??? XP" or spin forever: the reveal finishes by itself, and your roll is always kept (reported by Idkwhatnamemyself and Mike hawk). Your sound pack now also plays in duels and tournaments (JUAN SEBASTIAN)', '💬 The big chat opens on the newest messages instead of the top (reported by Kilou)'],
       fr: ['🗑️ Classement Poubelle : les joueurs au même score ne sont plus tous 1ers. Celui qui l\'a tiré en premier passe devant (signalé par TibotyTWO). Le Trash King reste partagé par tous les ex aequo de fin de mois', '🎰 Machine à sous : les rangées au-dessus et en dessous de la ligne de gain n\'affichent plus 7-7-7 ni d\'autres lignes qui ne paient pas, et la machine ne démarre plus sur 7-7-7. Seule la ligne du milieu paie, comme avant, et les chances n\'ont pas changé (signalé par Arlo)', '♟️ Échecs : le bot Hard réfléchit plus loin et joue bien plus fort, surtout sur téléphone et Chromebook (signalé par Arlo)', '🖼️ Photos de profil : plus de photos d\'iPad et d\'iPhone sont acceptées, et le site te prévient si ton navigateur n\'a pas pu préparer l\'image (signalé par Bee Is Unknown)', '🎲 Un tirage ne peut plus rester bloqué sur « ??? XP » ni tourner sans fin : la révélation se termine toute seule et ton tirage est toujours gardé (signalé par Idkwhatnamemyself et Mike hawk). Ton pack de sons joue aussi en duel et en tournoi (JUAN SEBASTIAN)', '💬 Le grand chat s\'ouvre sur les derniers messages au lieu du haut (signalé par Kilou)'] },
     { id: '2026-11-09-fixes', date: 'Nov 9, 2026', en: ['🔥 Hard mode duels: a duel you create follows the Normal / Hard switch, so it no longer starts in Normal mode (reported by korbinluck). The waiting room shows 🔥 Hard, and the cards show 10 digits before the first round (kingston)', '👤 Me page: in Hard mode it shows your Hard rolls, XP, best roll and rank (reported by Kag)', '📜 Roll history: rolls made on another device or in another tab now show up on your next visit instead of the next day (reported by casmicgraything)', '💬 Global chat: the ⋯ menu no longer moves when a new message arrives, so Edit and Delete hit the right button (reported by ElectroX). Two game numbers side by side are no longer taken for a phone number (CoderGenius72), and a message that was sent slowly no longer comes back in the box (ruan)', '🧮 Fixes: \"371 of 370 players\" on a badge (Kag), Lifetime XP now the same on your profile and in Stats (Luckyblock), the Fisherman skin shows its number of owners (Jacksonw), clan timers say \"6 d 15 h\" instead of \"159 h\" (Kilou), and the 💡 Ideas window no longer closes by itself when a roll lands (Thermonuclear Bomb)', '🏷️ The Millionaire title (a 1,000,000 XP roll) is now called Million XP Roll, so it is not confused with Coin Millionaire (reported by Paulindustry). In Hard mode, the leaderboard explains that the weekly event counts Normal rolls only (CococoCUsingHardMode)'],
@@ -3716,8 +3741,8 @@
       <div class="page">
         <section class="result" data-tier="${a.tier}">
           <div class="card-stage" id="card-stage"><div class="rays" aria-hidden="true"></div>
-          <div class="num-card lg neutral charging${skinClass(Store.settings.skin)}" id="num-card">
-            ${Array.from({ length: slotCount }, () => '<span class="slot spinning">0</span>').join('')}
+          <div class="num-card lg neutral charging${skinClass(Store.settings.skin)}${finClass(finLv(Store.settings.skin))}" id="num-card">
+            ${Array.from({ length: slotCount }, () => '<span class="slot spinning">0</span>').join('')}${finLayers(finLv(Store.settings.skin))}
           </div>${Shop.resolve(Store.settings.skin) === 'slots' ? LEVER : ''}</div>
           <div class="result-meta invisible" id="r-meta">${tierPill(a.tier)}<span class="dot">•</span>${percentileHTML(a.percentile)}</div>
           <div class="ep-big pending" id="r-ep">??? XP</div>
@@ -3838,6 +3863,7 @@
       document.body.classList.remove('locked');
       rated = true;
       card.classList.remove('neutral');
+      if (card.querySelector('.sk-fin')) card.classList.add('fin-hit'); // éclat de la finition (2026-11-09)
       card.removeAttribute('title');
       if (!reducedMotion) card.classList.add(TIER_RANK[a.tier] >= TIER_RANK.anomaly ? 'shake' : 'reveal-pulse');
       ep.classList.remove('pending');
@@ -5035,7 +5061,7 @@
           </section>`;
     }).join('') + '<p class="panel-note lim-past" id="lim-past" hidden>Items from past events that you own are in your profile, under Inventory.</p>';
   };
-  const SHOP_OWN_TABS = ['limited', 'skins', 'buttons', 'emotes', 'sounds', 'walls'];
+  const SHOP_OWN_TABS = ['skins', 'walls', 'extras'];
   // Recherche dans la boutique (idée de Deadshot, 2026-11-01) : par nom, description ou auteur de l'idée, dans la langue
   // affichée ; gardée tant que la page reste ouverte (pas sur l'appareil).
   let shopQuery = '';
@@ -5044,7 +5070,8 @@
     const mode = SHOP_OWN.some(([v]) => v === Store.settings.shopOwn) ? Store.settings.shopOwn : 'all';
     const q = foldText(shopQuery.trim());
     document.querySelectorAll('#shop-own [data-own]').forEach(b => { b.classList.toggle('on', b.dataset.own === mode); b.setAttribute('aria-pressed', b.dataset.own === mode); });
-    app.querySelectorAll('.shop-pane .skin-grid').forEach(grid => {
+    // Pas les skins des événements (Featured) : ils restent tous visibles, le filtre n'y est pas proposé.
+    app.querySelectorAll('.shop-pane:not([data-shop-pane="limited"]) .skin-grid').forEach(grid => {
       const tiles = grid.querySelectorAll(':scope > [data-have]');
       let shown = 0;
       tiles.forEach(t => {
@@ -5057,6 +5084,7 @@
         note.textContent = q ? 'Nothing matches your search' : mode === 'owned' ? 'You don\'t own any of these yet' : 'You already own all of these';
       } else if (note) note.remove();
     });
+    layoutSkins();
   }
   // Popularité (idée d'ann joe et de YU CHUAN 23, 2026-10-28) : combien de joueurs possèdent chaque objet, jamais qui.
   // Une lecture (GET /api/shop?owners=1, en cache 60 s sur le serveur) gardée deux minutes ici.
@@ -5105,24 +5133,44 @@
     paintOwners();
   }
 
-  // Catégories de la boutique, dans l'ordre des onglets.
-  const SHOP_TABS = [['limited', '🎄', 'Limited'], ['skins', '🎨', 'Skins'], ['buttons', '🔘', 'Buttons'], ['emotes', '😎', 'Emotes'], ['sounds', '🔊', 'Sounds'], ['walls', '🖼️', 'Wallpapers'], ['cases', '📦', 'Cases'], ['speed', '⚡', 'Upgrades'], ['prestige', '👑', 'Prestige']];
+  // Catégories de la boutique, dans l'ordre des onglets. Refonte (Sacha, 2026-11-09 : « trop de skins, on ne sait pas où
+  // regarder ») : 6 onglets sur une ligne au lieu de 9 ; Limited passe dans Featured, Buttons / Emotes / Sounds forment un
+  // onglet, Upgrades et Prestige aussi. Les anciens noms (retenus sur les appareils, liens internes) sont redirigés.
+  const SHOP_TABS = [['featured', '✨', 'Featured'], ['skins', '🎨', 'Skins'], ['walls', '🖼️', 'Wallpapers'], ['extras', '🔘', 'Buttons · Emotes · Sounds'], ['cases', '📦', 'Cases'], ['upgrades', '⚡', 'Upgrades & Prestige']];
+  const SHOP_PANES = { featured: ['limited', 'featured'], skins: ['skins'], walls: ['walls'], extras: ['xnav', 'buttons', 'emotes', 'sounds'], cases: ['cases'], upgrades: ['speed', 'prestige'] };
+  const SHOP_ALIAS = { limited: 'featured', buttons: 'extras', emotes: 'extras', sounds: 'extras', speed: 'upgrades', prestige: 'upgrades' };
+  // Skins : filtre (tout, animés, une rareté, idées de joueurs) et tri, retenus sur l'appareil ; groupes ouverts en entier.
+  const SHP_CHIPS = [['all', 'All'], ['anim', '✨ Animated'], ['Legendary', 'Legendary'], ['Epic', 'Epic'], ['Rare', 'Rare'], ['Uncommon', 'Uncommon'], ['Common', 'Common'], ['idea', '💡 Player ideas']];
+  const SHP_SORTS = [['rarity', 'Rarity'], ['new', 'Newest'], ['popular', 'Most owned'], ['cheap', 'Price: low to high'], ['dear', 'Price: high to low'], ['name', 'Name']];
+  const SHP_GROUPS = [['anim', '✨ Animated', 'a full animated signature around your number · also in duels'], ['Legendary', 'Legendary', '2,500 coins and more'], ['Epic', 'Epic', '1,200 to 2,500 coins'], ['Rare', 'Rare', '700 to 1,200 coins'], ['Uncommon', 'Uncommon', '300 to 700 coins'], ['Common', 'Common', 'up to 300 coins']];
+  // Fonds d'écran rangés comme les skins (Sacha, 2026-11-09 : « fais ça aussi pour les wallpapers ») : les légendaires
+  // (ils réagissent aux tirages) d'abord, puis par rareté (paliers de prix des fonds, Shop.WALL_RARITIES).
+  const WALL_GROUPS = [['anim', '✨ Legendary', 'they react to every roll you make'], ['Legendary', 'Legendary', '1,500 coins and more'], ['Epic', 'Epic', '1,000 to 1,500 coins'], ['Rare', 'Rare', '800 to 1,000 coins'], ['Uncommon', 'Uncommon', '600 to 800 coins'], ['Common', 'Common', 'up to 600 coins']];
+  const SHP_KINDS = { skins: { grid: '#d-skins', key: 'skins', groups: () => SHP_GROUPS }, walls: { grid: '#d-walls', key: 'walls', groups: () => WALL_GROUPS } };
+  const shpOpen = new Set();
+  let shopState = null; // dernier état de la boutique (la fiche d'un skin s'en sert)
   function renderShop() {
     currentView = 'shop';
     app.innerHTML = `
       <div class="page page-wide">
-        <div class="g-head"><h1 class="page-title">Shop</h1><span class="g-wallet"><span class="eyebrow">Your coins</span><b class="mono" id="d-coins">${Store.settings.coins != null ? `🪙 ${fmt(Store.settings.coins)}` : '🪙 …'}</b></span></div>
-        <p class="panel-note profile-sub">Earn coins by rolling, with the daily quests and by winning duels. <span class="case-odds" data-tip="${esc(`<b>Coins per roll</b><br>${Object.entries(Shop.COINS).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} · ${fmt(v)}`).join('<br>')}<br><b>Duel won</b> · +${Shop.DUEL_WIN_COINS}<br><b>Coin rate per day</b><br>Rolls 1–500 · 100%<br>Rolls 501–2,000 · 50%<br>After 2,000 rolls · 20%`)}">How much? ⓘ</span></p>
+        <div class="shp-head"><h1 class="page-title">Shop</h1><input class="input shop-search" id="shop-q" type="search" placeholder="Search skins, wallpapers, sounds…" aria-label="Search the shop" autocomplete="off" value="${esc(shopQuery)}"><span class="shp-wallet"><b class="mono" id="d-coins">${Store.settings.coins != null ? `🪙 ${fmt(Store.settings.coins)}` : '🪙 …'}</b><span class="case-odds" data-tip="${esc(`<b>Earn coins by rolling, with the daily quests and by winning duels.</b><br><b>Coins per roll</b><br>${Object.entries(Shop.COINS).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} · ${fmt(v)}`).join('<br>')}<br><b>Duel won</b> · +${Shop.DUEL_WIN_COINS}<br><b>Coin rate per day</b><br>Rolls 1–500 · 100%<br>Rolls 501–2,000 · 50%<br>After 2,000 rolls · 20%`)}" aria-label="How to earn coins">ⓘ</span></span></div>
         <div data-fund-slot></div>
-        <div class="shop-tabs" id="shop-tabs" role="tablist">${SHOP_TABS.map(([id, emoji, label]) => `<button role="tab" data-shop-tab="${id}"><i aria-hidden="true">${emoji}</i><span>${label}</span></button>`).join('')}</div>
+        <div class="shp-nav" id="shop-tabs" role="tablist">${SHOP_TABS.map(([id, emoji, label]) => `<button role="tab" data-shop-tab="${id}"><i aria-hidden="true">${emoji}</i><span>${label}</span>${id === 'skins' ? `<small class="mono">${Shop.SKINS.filter(k => !k.until && !k.hidden).length}</small>` : id === 'walls' ? `<small class="mono">${Shop.WALLPAPERS.filter(w => !w.until && !w.hidden).length}</small>` : ''}</button>`).join('')}</div>
+        <div class="shp-guest" id="shp-guest" hidden><span>👋 Every roll earns coins. Roll once to start collecting skins!</span><a class="btn-roll small" href="#/">🎲 Roll</a></div>
         <details class="panel shop-mine" id="shop-mine" hidden></details>
-        <div class="shop-own" id="shop-own"><input class="input shop-search" id="shop-q" type="search" placeholder="Search the shop…" aria-label="Search the shop" autocomplete="off" value="${esc(shopQuery)}"><span class="panel-note">Show</span><div class="seg" role="group" aria-label="Show">${SHOP_OWN.map(([v, label]) => `<button type="button" data-own="${v}">${label}</button>`).join('')}</div></div>
+        <div class="shop-own" id="shop-own"><span class="panel-note">Show</span><div class="seg" role="group" aria-label="Show">${SHOP_OWN.map(([v, label]) => `<button type="button" data-own="${v}">${label}</button>`).join('')}</div></div>
+        <div class="shp-tools" id="shp-tools" hidden>
+          <div class="shp-chips" role="group" aria-label="Filter skins">${SHP_CHIPS.map(([v, label]) => `<button type="button" class="shp-chip" data-chip="${v}">${v === 'all' || v === 'anim' || v === 'idea' ? '' : '<i aria-hidden="true"></i>'}${label}</button>`).join('')}</div>
+          <label class="shp-sort"><span>Sort</span><select class="input" id="shp-sort" aria-label="Sort skins">${SHP_SORTS.map(([v, label]) => `<option value="${v}">${label}</option>`).join('')}</select></label>
+          <div class="shp-prog" id="shp-prog"></div>
+        </div>
         <section class="shop-pane" data-shop-pane="limited" hidden>
         <div class="panel limited-panel">
           <div class="panel-head"><h3 class="panel-title">Limited</h3><span class="panel-note">for a short time only · once bought, yours forever</span></div>
           ${limitedEventsHTML()}
         </div>
         </section>
+        <section class="shop-pane" data-shop-pane="featured" hidden><div id="shp-featured"></div></section>
         <section class="shop-pane" data-shop-pane="cases" hidden>
         <div class="panel">
           <div class="panel-head"><h3 class="panel-title">Cases</h3><span class="panel-note">a random skin · the pricier the skin, the rarer</span></div>
@@ -5147,14 +5195,7 @@
         </div>
         </section>
         <section class="shop-pane" data-shop-pane="skins" hidden>
-        <div class="panel premium-panel" id="d-premium-panel" hidden>
-          <div class="panel-head"><h3 class="panel-title">Legendary skins</h3><span class="panel-note">a full animated signature around your number · also plays in duels</span></div>
-          <div class="skin-grid premium-grid" id="d-premium"></div>
-        </div>
-        <div class="panel stats-sep">
-          <div class="panel-head"><h3 class="panel-title">Skins</h3><span class="panel-note">how your number looks, on your rolls and in duels</span></div>
-          <div class="skin-grid" id="d-skins"></div>
-        </div>
+        <div class="skin-grid shp-grid" id="d-skins"></div>
         </section>
         <section class="shop-pane" data-shop-pane="speed" hidden>
         <div class="panel" id="d-speed-panel" hidden>
@@ -5166,14 +5207,13 @@
           <div id="d-skip"></div>
         </div>
         </section>
-        <section class="shop-pane" data-shop-pane="walls" hidden>
-        <div class="panel premium-panel">
-          <div class="panel-head"><h3 class="panel-title">Legendary wallpapers</h3><span class="panel-note">they react to every roll you make</span></div>
-          <div class="skin-grid wall-grid premium-grid" id="d-premium-walls"></div>
-        </div>
-        <div class="panel stats-sep">
-          <div class="panel-head"><h3 class="panel-title">Wallpapers</h3><span class="panel-note">animated backgrounds for the whole site · only you see yours</span></div>
-          <div class="skin-grid wall-grid" id="d-walls"></div>
+        <section class="shop-pane" data-shop-pane="walls" hidden><div class="skin-grid shp-grid wall-grid" id="d-walls"></div></section>
+        <nav class="shop-pane shp-jump" data-shop-pane="xnav" hidden aria-label="Jump to"><button type="button" data-jump="d-buttons-panel">🔘 Buttons</button><button type="button" data-jump="d-emotes-panel">😎 Emotes</button><button type="button" data-jump="d-sounds-panel">🔊 Sounds</button></nav>
+        <section class="shop-pane" data-shop-pane="buttons" hidden>
+        <div class="panel" id="d-buttons-panel" hidden>
+          <div class="panel-head"><h3 class="panel-title">Generate button</h3><span class="panel-note">only you see it · press one to try it</span></div>
+          <p class="panel-note" style="margin-top:-.3rem">Your Generate button follows your skin. You can also wear the button of any skin you own, or one of the buttons sold only here.</p>
+          <div class="skin-grid gen-grid" id="d-buttons"></div>
         </div>
         </section>
         <section class="shop-pane" data-shop-pane="emotes" hidden>
@@ -5197,26 +5237,31 @@
           <div class="skin-grid pr-grid" id="d-prestige"><div class="empty">Loading…</div></div>
         </div>
         </section>
-        <section class="shop-pane" data-shop-pane="buttons" hidden>
-        <div class="panel" id="d-buttons-panel" hidden>
-          <div class="panel-head"><h3 class="panel-title">Generate button</h3><span class="panel-note">only you see it · press one to try it</span></div>
-          <p class="panel-note" style="margin-top:-.3rem">Your Generate button follows your skin. You can also wear the button of any skin you own, or one of the buttons sold only here.</p>
-          <div class="skin-grid gen-grid" id="d-buttons"></div>
-        </div>
-        </section>
       </div>`;
     // Onglets : une catégorie à la fois, la dernière ouverte est retenue sur cet appareil.
     const openTab = id => {
-      const tab = SHOP_TABS.some(x => x[0] === id) ? id : 'skins';
-      app.querySelectorAll('[data-shop-pane]').forEach(el => { el.hidden = el.dataset.shopPane !== tab; });
+      const tab = SHOP_PANES[SHOP_ALIAS[id] || id] ? SHOP_ALIAS[id] || id : 'featured';
+      app.querySelectorAll('[data-shop-pane]').forEach(el => { el.hidden = !SHOP_PANES[tab].includes(el.dataset.shopPane); });
       app.querySelectorAll('[data-shop-tab]').forEach(el => { el.classList.toggle('on', el.dataset.shopTab === tab); el.setAttribute('aria-selected', el.dataset.shopTab === tab); });
+      const on = app.querySelector(`[data-shop-tab="${tab}"]`); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (Store.settings.shopTab !== tab) Store.setSetting('shopTab', tab);
       $('#shop-own').hidden = !SHOP_OWN_TABS.includes(tab);
+      $('#shp-tools').hidden = !SHP_KINDS[tab];
+      { const a = app.querySelector('[data-chip="anim"]'); if (a) a.textContent = tab === 'walls' ? '✨ Legendary' : '✨ Animated'; }
+      if (SHP_KINDS[tab]) layoutSkins();
     };
+    // Raccourcis de l'onglet Buttons · Emotes · Sounds : descendre au bon panneau.
+    app.querySelector('.shp-jump').onclick = e => { const b = e.target.closest('[data-jump]'); const t = b && $('#' + b.dataset.jump); if (t) t.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }); };
+    $('#shp-tools').onclick = e => { const c = e.target.closest('[data-chip]'); if (!c) return; Store.setSetting('shopChip', c.dataset.chip); layoutSkins(); };
+    $('#shp-sort').value = SHP_SORTS.some(([v]) => v === Store.settings.shopSort) ? Store.settings.shopSort : 'rarity';
+    $('#shp-sort').onchange = e => { Store.setSetting('shopSort', e.target.value); layoutSkins(); };
+    // « See all » d'une rangée de Featured : l'onglet Skins avec le bon tri ou le bon filtre.
+    $('#shp-featured').addEventListener('click', e => { const go = e.target.closest('[data-shp-go]'); if (!go) return; const [sort, chip, own] = go.dataset.shpGo.split(':'); Store.setSetting('shopSort', sort); Store.setSetting('shopChip', chip || 'all'); if (own) Store.setSetting('shopOwn', own); $('#shp-sort').value = sort; applyOwnFilter(); openTab('skins'); window.scrollTo({ top: 0 }); });
     // Filtre Possédés / Pas encore (idée d'Applepi, 2026-10-28) : retenu sur cet appareil, comme l'onglet.
     $('#shop-own').onclick = e => { const b = e.target.closest('[data-own]'); if (!b) return; Store.setSetting('shopOwn', b.dataset.own); applyOwnFilter(); };
     $('#shop-tabs').onclick = e => { const b = e.target.closest('[data-shop-tab]'); if (b) openTab(b.dataset.shopTab); };
-    $('#shop-q').addEventListener('input', e => { shopQuery = e.target.value; applyOwnFilter(); });
+    // Une recherche depuis un onglet sans liste (Featured, caisses, améliorations) ouvre les skins.
+    $('#shop-q').addEventListener('input', e => { shopQuery = e.target.value; if (shopQuery.trim() && !SHOP_OWN_TABS.includes(Store.settings.shopTab)) openTab('skins'); applyOwnFilter(); });
     openTab(Store.settings.shopTab);
     drawSkip();
     Fund.load();
@@ -5259,11 +5304,10 @@
     const grid = $('#d-skins');
     if (!grid) return;
     if (!state) {
-      if (!Store.player.name) {
-        grid.innerHTML = '<div class="empty">Roll once to start earning coins.</div>';
-        return;
-      }
-      try {
+      // Visiteur sans compte (2026-11-09) : tout le catalogue, avec un état « invité » (aucune pièce, le skin Classic) ;
+      // un achat lui demande de tirer d'abord (Online.shopAction). Avant, la page ne montrait que des filtres vides.
+      if (!Store.player.name) state = { guest: true, coins: 0, earned: 0, royalty: 0, owned: ['classic'], skin: 'classic', supporter: false, walls: [], wall: null, keys: {}, buttons: [], button: Shop.MATCH, emotes: [], speed: 0, sounds: [], sound: 'classic', prestige: Shop.PRESTIGE.map(x => ({ id: x.id, owned: false, left: x.stock })), fins: {}, ideaNames: [] };
+      else try {
         state = await Online.shop();
       } catch (err) {
         grid.innerHTML = '<div class="empty">Shop unavailable right now.</div>';
@@ -5271,8 +5315,9 @@
       }
       if (currentView !== 'shop' || !$('#d-skins')) return;
     }
-    applyShop(state);
+    if (!state.guest) applyShop(state); // un visiteur ne réécrit pas ses réglages
     $('#d-coins').textContent = `🪙 ${fmt(state.coins)}`;
+    { const g = $('#shp-guest'); if (g) g.hidden = !state.guest; }
     drawButtons(state);
     drawEmotes(state);
     drawPrestige(state);
@@ -5299,48 +5344,12 @@
       const btn = e.target.closest('[data-case]');
       if (btn && !btn.disabled) openCase(Shop.caseById.get(btn.dataset.case), state, btn);
     };
-    const tile = k => {
-      const owned = state.owned.includes(k.id), equipped = state.skin === k.id;
-      const button = equipped ? '<span class="skin-state">Equipped</span>'
-        : owned ? `<button class="btn" data-skin-equip="${k.id}">Equip</button>`
-        // Réservé à une caisse (Infinity) : pas de prix, le bouton mène à l'onglet des caisses.
-        : k.caseOnly ? `<button class="btn ghost case-only" data-case-go>${Shop.caseById.get(k.caseOnly).emoji} ${esc(Shop.caseById.get(k.caseOnly).name)} only · ${+(k.chance * 100).toFixed(2)}%</button>`
-        : k.until && Date.now() + Room.offset >= Date.parse(k.until) ? '<span class="skin-state">No longer for sale</span>'
-        : `<button class="btn${state.coins >= k.price ? '' : ' disabled'}" data-skin-buy="${k.id}">🪙 ${fmt(k.price)}</button>`;
-      return `
-        <div class="skin-tile${equipped ? ' equipped' : ''}${k.premium ? ' premium' : ''}" data-have="${owned ? 1 : 0}">
-          ${withLever(`<div class="num-card md${skinClass(k.id)}" data-tier="rare">${slotsHTML('235711')}</div>`, k.id)}
-          <div class="skin-name"><b>${k.emoji} ${esc(k.name)}</b><span>${esc(k.desc)}</span>${ideaCredit(k)}${k.price ? ownTag('skins', k.id) : ''}</div>
-          <div class="skin-actions">${k.id !== 'classic' ? `<button class="btn ghost" data-skin-preview="${k.id}" title="Preview">▶ Preview</button>` : ''}${button}</div>
-        </div>`;
-    };
-    // Skin Supporter : montré à tout le monde. Qui l'a peut l'équiper ; les autres voient comment l'obtenir.
-    const supporterTile = () => {
-      const k = Shop.SUPPORTER, owned = state.owned.includes(k.id), equipped = state.skin === k.id;
-      return `
-        <div class="skin-tile supporter-tile${equipped ? ' equipped' : ''}" data-have="${owned ? 1 : 0}">
-          <div class="num-card md skin-supporter" data-tier="rare">${slotsHTML('235711')}</div>
-          <div class="skin-name"><b>${k.emoji} ${esc(k.name)}</b><span>${esc(k.desc)}</span></div>
-          <div class="skin-actions"><button class="btn ghost" data-skin-preview="${k.id}" title="Preview">▶ Preview</button>${equipped ? '<span class="skin-state">Equipped</span>' : owned ? `<button class="btn" data-skin-equip="${k.id}">Equip</button>` : '<button class="btn" data-fund>💗 Contribute to get it</button>'}</div>
-        </div>`;
-    };
-    // Skin Fisherman (collab Canne & Dauphins) : montré à tout le monde. Il ne s'achète pas : on l'obtient en se connectant
-    // avec le même compte Google sur les deux jeux (api/site.js, action « collab », et api/auth.js).
-    const fisherTile = () => {
-      const k = Shop.FISHER, owned = state.owned.includes(k.id), equipped = state.skin === k.id;
-      return `
-        <div class="skin-tile fisher-tile${equipped ? ' equipped' : ''}" data-have="${owned ? 1 : 0}">
-          <div class="num-card md skin-fisher" data-tier="rare">${slotsHTML('235711')}</div>
-          <div class="skin-name"><b>${k.emoji} ${esc(k.name)}</b><span>${esc(k.desc)}</span>${ownTag('skins', k.id)}${owned ? '' : `<ol class="fisher-steps">
-            <li>${Store.player.google ? '<span class="fisher-done">✓ Signed in with Google on RNG∞</span>' : '<button class="btn ghost small" data-fish-google>Sign in with Google here</button>'}</li>
-            <li>Open Canne &amp; Dauphins and sign in with the <b>same Google account</b></li>
-            <li>Come back here: the skin unlocks by itself</li>
-          </ol>`}</div>
-          <div class="skin-actions"><button class="btn ghost" data-skin-preview="${k.id}" title="Preview">▶ Preview</button>${equipped ? '<span class="skin-state">Equipped</span>' : owned ? `<button class="btn" data-skin-equip="${k.id}">Equip</button>` : '<a class="btn" href="https://pechadophin.vercel.app/" target="_blank" rel="noopener" data-fish-out>🎣 Play Canne &amp; Dauphins</a>'}</div>
-        </div>`;
-    };
-    // Le skin du créateur n'apparaît que chez celui qui le possède, en tête de boutique.
-    grid.innerHTML = (state.owned.includes('owner') ? [Shop.OWNER] : []).concat(Shop.SKINS.filter(k => !k.premium && !k.until)).map(tile).join('') + supporterTile() + (Shop.COLLAB_LIVE || state.owned.includes('fisher') ? fisherTile() : '');
+    shopState = state;
+    // Refonte (Sacha, 2026-11-09) : des tuiles compactes (aperçu, nom, prix ou « Owned ») ; la description, l'auteur de
+    // l'idée, les propriétaires, les boutons et les finitions sont dans la fiche du skin (openSkinSheet), au clic.
+    const tile = (k, extra = '') => shpTile(k, state, extra);
+    // Le skin du créateur n'apparaît que chez celui qui le possède ; Supporter et Fisherman sont montrés à tout le monde.
+    grid.innerHTML = (state.owned.includes('owner') ? [Shop.OWNER] : []).concat(Shop.SKINS.filter(k => !k.until && !k.hidden), [Shop.SUPPORTER], Shop.COLLAB_LIVE || state.owned.includes('fisher') ? [Shop.FISHER] : []).map(k => tile(k)).join('');
     // Retour sur l'onglet après s'être connecté sur Canne & Dauphins : la boutique se relit d'elle-même (une fois), pour
     // que le skin Fisherman apparaisse sans recharger la page.
     if (!state.owned.includes('fisher') && !drawShop.watching) {
@@ -5352,47 +5361,170 @@
       };
       document.addEventListener('visibilitychange', back);
     }
-    grid.querySelectorAll('[data-fish-google]').forEach(b => b.addEventListener('click', () => openSettings()));
-    // Ce lien vers son jeu compte aussi dans l'encadré Collab de la page Owner.
-    grid.querySelectorAll('[data-fish-out]').forEach(a => a.addEventListener('click', () => { Online.request('/api/site', { local: true, method: 'POST', keepalive: true, body: JSON.stringify({ action: 'out', to: 'pechadophin' }) }).catch(() => {}); }));
-    const premium = $('#d-premium');
-    premium.innerHTML = Shop.SKINS.filter(k => k.premium).map(tile).join('');
-    $('#d-premium-panel').hidden = false;
-    // Skins limités : leur propre onglet, avec le temps qu'il reste ; un skin terminé n'y reste que chez ceux qui l'ont.
+    // Skins limités : leur propre bloc dans Featured, avec le temps qu'il reste ; un skin terminé n'y reste que chez ceux qui l'ont.
     const left = k => { const ms = Date.parse(k.until) - Date.now(); if (ms <= 0) return 'Ended'; const d = Math.floor(ms / 864e5), hh = Math.floor(ms / 36e5) % 24; return d ? `Ends in ${d} day${d > 1 ? 's' : ''} ${hh} h` : `Ends in ${hh} h`; };
     // Un bloc par événement en cours : ses skins, puis le temps qu'il reste sur sa bannière.
     const limGrids = [...app.querySelectorAll('[data-lim-skins]')];
     for (const g of limGrids) {
       const ev = Shop.eventById.get(g.dataset.limSkins), items = Shop.SKINS.filter(k => k.event === ev.id);
-      g.innerHTML = items.length ? items.map(k => tile(k).replace('<div class="skin-name">', `<div class="limited-clock">⏳ ${left(k)}</div><div class="skin-name">`)).join('') : '<div class="empty">No skin in this event.</div>';
+      g.innerHTML = items.length ? items.map(k => tile(k, `<span class="limited-clock">⏳ ${left(k)}</span>`)).join('') : '<div class="empty">No skin in this event.</div>';
       const ms = Date.parse(ev.ends) - Date.now(), lab = app.querySelector(`[data-ev-left="${ev.id}"]`);
       if (lab) lab.textContent = window.RNGI18n.t(`Ends after ${ev.last} · ${Math.floor(ms / 864e5)} days ${Math.floor(ms / 36e5) % 24} h left`);
     }
     // Objets d'événements finis que le joueur possède : un mot pour dire où les retrouver.
     { const past = [...Shop.SKINS, ...Shop.WALLPAPERS].some(x => x.event && Date.now() >= Date.parse(x.until) && ((state.owned || []).includes(x.id) || (state.walls || []).includes(x.id))); const note = $('#lim-past'); if (note) note.hidden = !past; }
+    drawFeatured(state);
     applyOwnFilter();
     paintOwners();
-    Owners.load().then(() => { if (currentView === 'shop') paintOwners(); }).catch(() => {});
-    grid.onclick = premium.onclick = async e => {
-      const preview = e.target.closest('[data-skin-preview]');
-      if (preview) { previewSkin(preview.dataset.skinPreview); return; }
-      if (e.target.closest('[data-case-go]')) { $('#shop-tabs [data-shop-tab="cases"]').click(); window.scrollTo(0, 0); return; }
-      const buy = e.target.closest('[data-skin-buy]'), equip = e.target.closest('[data-skin-equip]');
-      const btn = buy || equip;
-      if (!btn || btn.disabled) return;
-      const skin = Shop.byId.get(btn.dataset.skinBuy || btn.dataset.skinEquip);
-      if (buy && state.coins < skin.price) { toast(`${fmt(skin.price - state.coins)} more coins needed for ${skin.name}`); return; }
-      btn.disabled = true;
-      try {
-        const next = await Online.shopAction(buy ? 'buy' : 'equip', skin.id);
-        toast(buy ? `${skin.emoji} ${skin.name} ${autoEquip() ? 'unlocked and equipped' : 'unlocked, not equipped'}` : `${skin.emoji} ${skin.name} equipped`);
-        drawShop(next);
-      } catch (err) {
-        btn.disabled = false;
-        toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again');
+    Owners.load().then(() => { if (currentView !== 'shop') return; paintOwners(); drawFeatured(shopState); if (Store.settings.shopSort === 'popular') layoutSkins(); }).catch(() => {});
+    // Une tuile ouvre la fiche du skin (souris, doigt, Entrée ou Espace) ; dans la grille, Featured et chaque événement.
+    const openTile = e => { const t = e.target.closest('.shp-tile'); if (t && (e.type === 'click' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openSkinSheet(t.dataset.sk); } };
+    for (const g of [grid, $('#shp-featured'), ...limGrids]) { if (g) { g.onclick = openTile; g.onkeydown = openTile; } }
+  }
+
+  // Tuile compacte d'un skin (refonte du 2026-11-09) : aperçu avec sa finition, nom, et prix, « Owned » ou « Equipped ».
+  // data-* pour les filtres et tris (rareté, animé, idée — data-pidea : data-idea ouvre la boîte à idées partout —, prix,
+  // ordre d'ajout au catalogue) ; le texte caché sert à la
+  // recherche (description, auteur de l'idée).
+  const SK_ORDER = new Map(Shop.SKINS.map((k, i) => [k.id, i]));
+  function shpTile(k, state, extra = '') {
+    const owned = state.owned.includes(k.id), equipped = state.skin === k.id, r = Shop.rarityOf(k.id), lv = owned ? finLv(k.id, state.fins) : 0;
+    const foot = equipped ? '<span class="shp-eq">✓ Equipped</span>' : owned ? '<span class="shp-have">Owned</span>'
+      : k.caseOnly ? `<span class="shp-note">${Shop.caseById.get(k.caseOnly).emoji} Case only</span>`
+      : k.until && Date.now() + Room.offset >= Date.parse(k.until) ? '<span class="shp-note">No longer for sale</span>'
+      : k.id === 'supporter' ? '<span class="shp-note">💗 Supporters</span>' : k.id === 'fisher' ? '<span class="shp-note">🎣 Collab</span>'
+      : `<span class="shp-price mono${state.coins >= k.price ? '' : ' short'}">🪙 ${fmt(k.price)}</span>`;
+    return `<div class="shp-tile${equipped ? ' equipped' : ''}" role="button" tabindex="0" data-sk="${k.id}" data-have="${owned ? 1 : 0}" data-rar="${r.name}"${k.premium ? ' data-anim' : ''}${k.idea ? ' data-pidea' : ''} data-price="${k.price || 0}" data-new="${SK_ORDER.get(k.id) || 0}" style="--rar:${r.color}">${extra}
+      <span class="shp-pv">${withLever(`<div class="num-card md${skinClass(k.id)}${finClass(lv)}" data-tier="rare">${slotsHTML('235711')}${finLayers(lv)}</div>`, k.id)}</span>
+      <span class="skin-name"><b>${k.emoji} ${esc(k.name)}</b><span class="shp-desc">${esc(k.desc)} ${esc(k.idea || '')}</span></span>
+      <span class="shp-foot">${foot}<span class="shp-marks">${lv ? `<i title="${Shop.FINISHES[lv - 1].name} finish">${FIN_EMOJI[lv]}</i>` : ''}${k.premium ? '<i title="Animated">✨</i>' : ''}${k.idea ? '<i title="Player idea">💡</i>' : ''}</span></span>
+    </div>`;
+  }
+  const FIN_EMOJI = ['', '🪩', '🥇', '🌈'];
+
+  // Rangées de l'onglet Featured : nouveautés, les plus possédés, les idées de joueurs, et ce qui manque le moins cher.
+  // « See all » ouvre l'onglet Skins avec le tri ou le filtre correspondant (data-shp-go = tri:puce:possession).
+  function drawFeatured(state) {
+    const box = $('#shp-featured'); if (!box || !state) return;
+    const buyable = Shop.SKINS.filter(k => !k.until && !k.hidden && k.price > 0), counts = Owners.data; // pas Classic (gratuit)
+    const row = (title, sub, list, go) => list.length ? `<section class="shp-sec"><div class="shp-sec-head"><h3>${title}</h3><span class="panel-note">${sub}</span><button type="button" class="shp-more" data-shp-go="${go}">See all →</button></div><div class="shp-row">${list.map(k => shpTile(k, state)).join('')}</div></section>` : '';
+    const missing = buyable.filter(k => !state.owned.includes(k.id) && !k.caseOnly).sort((a, b) => a.price - b.price).slice(0, 8);
+    box.innerHTML = row('✨ New', 'the latest skins', buyable.slice(-8).reverse(), 'new')
+      + (counts ? row('🔥 Popular', 'the skins most players own', [...buyable].sort((a, b) => (counts[`skins:${b.id}`] || 0) - (counts[`skins:${a.id}`] || 0)).slice(0, 8), 'popular') : '')
+      + row('💡 From player ideas', 'the player who had the idea gets 5% of every sale', buyable.filter(k => k.idea).slice(-8).reverse(), 'new:idea')
+      + row('🎯 Complete your collection', `you own ${fmt(state.owned.filter(id => buyable.some(k => k.id === id)).length)} of ${fmt(buyable.length)} skins · the cheapest ones you are missing`, missing, 'cheap:all:not');
+  }
+
+  // Skins de la boutique : filtre (puce), tri, et, triés par rareté, des groupes repliés à deux rangées avec « See all ».
+  // Possédés / recherche (applyOwnFilter) ont déjà caché (hidden) ce qui ne correspond pas ; la puce ajoute .shp-off,
+  // le repli .shp-fold.
+  function layoutSkins() { layoutGrid('skins'); layoutGrid('walls'); }
+  function layoutGrid(kind) {
+    const K = SHP_KINDS[kind], grid = $(K.grid); if (!grid || currentView !== 'shop') return;
+    const groups = K.groups();
+    const chip = SHP_CHIPS.some(([v]) => v === Store.settings.shopChip) ? Store.settings.shopChip : 'all';
+    const sort = SHP_SORTS.some(([v]) => v === Store.settings.shopSort) ? Store.settings.shopSort : 'rarity';
+    app.querySelectorAll('[data-chip]').forEach(b => { b.classList.toggle('on', b.dataset.chip === chip); b.setAttribute('aria-pressed', b.dataset.chip === chip); });
+    grid.querySelectorAll(':scope > .shp-group, :scope > .own-empty').forEach(g => g.remove());
+    // Dans l'onglet ouvert, une puce qui ne donnerait rien est cachée (pour les fonds, « Legendary » sans « ✨ » est vide).
+    if (kind === (Store.settings.shopTab === 'walls' ? 'walls' : 'skins')) {
+      const all = [...grid.querySelectorAll(':scope > .shp-tile:not([data-fixed])')];
+      app.querySelectorAll('[data-chip]').forEach(b => { const v = b.dataset.chip; b.hidden = v !== 'all' && v !== chip && !all.some(t => (v === 'anim' ? 'anim' in t.dataset : v === 'idea' ? 'pidea' in t.dataset : !('anim' in t.dataset) && t.dataset.rar === v)); });
+    }
+    const fixed = [...grid.querySelectorAll(':scope > .shp-tile[data-fixed]')]; // « Original » (fonds) : toujours en tête
+    const tiles = [...grid.querySelectorAll(':scope > .shp-tile:not([data-fixed])')], counts = Owners.data || {};
+    const groupOf = t => ('anim' in t.dataset ? 'anim' : t.dataset.rar), gi = id => groups.findIndex(g => g[0] === id);
+    const keep = t => chip === 'all' || (chip === 'anim' ? 'anim' in t.dataset : chip === 'idea' ? 'pidea' in t.dataset : !('anim' in t.dataset) && t.dataset.rar === chip);
+    const nameOf = t => t.querySelector('.skin-name b').textContent.replace(/^\S+\s/, '');
+    // Prix croissant : les gratuits (Classic, Supporter, Fisherman) à la fin.
+    const by = { new: (a, b) => b.dataset.new - a.dataset.new, popular: (a, b) => (counts[`${K.key}:${b.dataset.sk}`] || 0) - (counts[`${K.key}:${a.dataset.sk}`] || 0), cheap: (a, b) => (+a.dataset.price || Infinity) - (+b.dataset.price || Infinity), dear: (a, b) => b.dataset.price - a.dataset.price, name: (a, b) => nameOf(a).localeCompare(nameOf(b)) };
+    tiles.sort(sort === 'rarity' ? (a, b) => gi(groupOf(a)) - gi(groupOf(b)) || b.dataset.price - a.dataset.price : by[sort]);
+    fixed.forEach(t => grid.append(t));
+    for (const t of tiles) { t.classList.toggle('shp-off', !keep(t)); t.classList.remove('shp-fold'); grid.append(t); }
+    const shown = tiles.filter(t => !t.hidden && keep(t));
+    if (sort === 'rarity') {
+      const cols = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length), cap = cols * 2, searching = !!shopQuery.trim();
+      for (const [id, label, sub] of groups) {
+        const list = shown.filter(t => groupOf(t) === id), key = `${kind}:${id}`;
+        if (!list.length) continue;
+        const fold = !searching && !shpOpen.has(key) && list.length > cap + 1;
+        if (fold) list.slice(cap).forEach(t => t.classList.add('shp-fold'));
+        const head = document.createElement('div');
+        head.className = 'shp-group';
+        head.innerHTML = `<h3>${label}</h3><span class="panel-note"><span class="mono">${fmt(list.length)}</span> · <span>${sub}</span></span>${list.length > cap + 1 && !searching ? `<button type="button" class="shp-more" data-g="${key}">${shpOpen.has(key) ? 'Show less' : `See all ${fmt(list.length)} →`}</button>` : ''}`;
+        grid.insertBefore(head, list[0]);
       }
-    };
-    limGrids.forEach(g => { g.onclick = grid.onclick; }); // mêmes boutons (aperçu, acheter, équiper) dans chaque événement
+    }
+    if (!shown.length) { const n = document.createElement('div'); n.className = 'empty own-empty'; n.textContent = shopQuery.trim() ? 'Nothing matches your search' : 'Nothing here with these filters'; grid.append(n); }
+    grid.querySelectorAll('[data-g]').forEach(b => { b.onclick = e => { e.stopPropagation(); const id = b.dataset.g; if (shpOpen.has(id)) shpOpen.delete(id); else shpOpen.add(id); layoutGrid(kind); }; });
+    // Collection de l'onglet ouvert : objets possédés parmi ceux qu'on peut obtenir (hors skin du créateur).
+    if (kind === (Store.settings.shopTab === 'walls' ? 'walls' : 'skins')) {
+      const all = tiles.filter(t => t.dataset.sk !== 'owner'), have = all.filter(t => t.dataset.have === '1').length, prog = $('#shp-prog');
+      if (prog) prog.innerHTML = `<span>Your collection</span><span class="shp-bar"><i style="width:${all.length ? Math.max(2, (have / all.length) * 100) : 0}%"></i></span><b class="mono">${fmt(have)} / ${fmt(all.length)}</b>`;
+    }
+  }
+
+  // Fiche d'un skin (refonte du 2026-11-09) : grand aperçu avec sa finition, rareté, auteur de l'idée, propriétaires,
+  // description, Preview, acheter ou équiper, et les finitions (Foil, Gold, Prismatic) une fois le skin à soi.
+  function openSkinSheet(id) {
+    const state = shopState, k = Shop.byId.get(id);
+    if (!state || !k) return;
+    const owned = state.owned.includes(k.id), equipped = state.skin === k.id, r = Shop.rarityOf(k.id), lv = owned ? finLv(k.id, state.fins) : 0;
+    const ended = k.until && Date.now() + Room.offset >= Date.parse(k.until);
+    const main = equipped ? '<span class="skin-state">✓ Equipped</span>'
+      : owned ? `<button class="btn shp-cta" data-skin-equip="${k.id}">Equip</button>`
+      : k.id === 'supporter' ? '<button class="btn shp-cta" data-fund>💗 Contribute to get it</button>'
+      : k.id === 'fisher' ? '<a class="btn shp-cta" href="https://pechadophin.vercel.app/" target="_blank" rel="noopener" data-fish-out>🎣 Play Canne &amp; Dauphins</a>'
+      : k.caseOnly ? `<button class="btn" data-case-go>${Shop.caseById.get(k.caseOnly).emoji} ${esc(Shop.caseById.get(k.caseOnly).name)} only · ${+(k.chance * 100).toFixed(2)}%</button>`
+      : ended ? '<span class="skin-state">No longer for sale</span>'
+      : state.guest ? `<a class="btn shp-cta" href="#/" data-sheet-roll>🎲 Roll to earn 🪙 ${fmt(k.price)}</a>` // visiteur sans compte
+      : `<button class="btn shp-cta${state.coins >= k.price ? '' : ' disabled'}" data-skin-buy="${k.id}">Buy · 🪙 ${fmt(k.price)}</button>`;
+    const fisherSteps = k.id === 'fisher' && !owned ? `<ol class="fisher-steps">
+        <li>${Store.player.google ? '<span class="fisher-done">✓ Signed in with Google on RNG∞</span>' : '<button class="btn ghost small" data-fish-google>Sign in with Google here</button>'}</li>
+        <li>Open Canne &amp; Dauphins and sign in with the <b>same Google account</b></li>
+        <li>Come back here: the skin unlocks by itself</li></ol>` : '';
+    const fins = Shop.FINISHES.map(f => {
+      const have = lv >= f.lv, next = owned && lv + 1 === f.lv;
+      return `<div class="shp-fin${have ? ' have' : ''}${next ? ' next' : ''}"><div class="num-card sm${skinClass(k.id)} fin-${f.lv}" data-tier="rare">${slotsHTML('7777')}${finLayers(f.lv)}</div><b>${f.name}</b>${have ? '<span class="shp-have">✓ Yours</span>' : next ? `<button class="btn small${state.coins >= f.price ? '' : ' disabled'}" data-fin-buy="${k.id}">🪙 ${fmt(f.price)}</button>` : `<span class="panel-note mono">🪙 ${fmt(f.price)}</span>`}</div>`;
+    }).join('');
+    openModal(`
+      <div class="shp-sheet" style="--rar:${r.color}">
+        <div class="shp-sheet-pv">${withLever(`<div class="num-card lg${skinClass(k.id)}${finClass(lv)}" data-tier="${k.premium ? 'mythic' : 'rare'}">${slotsHTML('235711')}${finLayers(lv)}</div>`, k.id)}</div>
+        <h2>${k.emoji} ${esc(k.name)}</h2>
+        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${k.premium ? '<span>✨ Animated</span>' : ''}${k.until ? `<span>⏳ Limited</span>` : ''}${ideaCredit(k)}${k.price ? ownTag('skins', k.id) : ''}</div>
+        <p class="shp-text">${esc(k.desc)}</p>
+        ${fisherSteps}
+        <div class="shp-actions">${k.id !== 'classic' ? `<button class="btn ghost" data-skin-preview="${k.id}">▶ Preview</button>` : ''}${main}</div>
+        <div class="shp-fins"><h4>Finishes <span class="panel-note">${owned ? 'a material on top of this skin, one after the other · looks only' : 'unlock them once this skin is yours · looks only'}</span></h4><div class="shp-fin-row">${fins}</div></div>
+      </div>`, m => {
+      m.classList.add('shp-modal');
+      paintOwners(); Owners.load().then(() => paintOwners()).catch(() => {});
+      m.addEventListener('click', async e => {
+        const preview = e.target.closest('[data-skin-preview]');
+        if (preview) { previewSkin(preview.dataset.skinPreview); return; }
+        if (e.target.closest('[data-case-go]')) { closeModal(); const t = $('#shop-tabs [data-shop-tab="cases"]'); if (t) t.click(); window.scrollTo(0, 0); return; }
+        if (e.target.closest('[data-fish-google]')) { openSettings(); return; }
+        if (e.target.closest('[data-sheet-roll]')) { closeModal(); return; } // le lien mène à l'écran de tirage
+        if (e.target.closest('[data-fish-out]')) { Online.request('/api/site', { local: true, method: 'POST', keepalive: true, body: JSON.stringify({ action: 'out', to: 'pechadophin' }) }).catch(() => {}); return; }
+        const buy = e.target.closest('[data-skin-buy]'), equip = e.target.closest('[data-skin-equip]'), fin = e.target.closest('[data-fin-buy]');
+        const btn = buy || equip || fin;
+        if (!btn || btn.disabled) return;
+        const next = fin ? Shop.FINISHES[lv] : null;
+        if (buy && state.coins < k.price) { toast(`${fmt(k.price - state.coins)} more coins needed for ${k.name}`); return; }
+        if (fin && state.coins < next.price) { toast(`${fmt(next.price - state.coins)} more coins needed for the ${next.name} finish`); return; }
+        if (fin && !confirm(window.RNGI18n.t(`Add the ${next.name} finish to ${k.name} for ${fmt(next.price)} coins?`))) return;
+        btn.disabled = true;
+        try {
+          const st = await Online.shopAction(buy ? 'buy' : equip ? 'equip' : 'finish', k.id);
+          toast(fin ? `${FIN_EMOJI[next.lv]} ${k.name} now has the ${next.name} finish` : buy ? `${k.emoji} ${k.name} ${autoEquip() ? 'unlocked and equipped' : 'unlocked, not equipped'}` : `${k.emoji} ${k.name} equipped`, 3500, fin ? 'achv' : '');
+          await drawShop(st);
+          openSkinSheet(k.id);
+        } catch (err) {
+          btn.disabled = false;
+          toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again');
+        }
+      });
+    });
   }
 
   // ---------------------------------------------------------------- Gamble : roulette et blackjack, avec les pièces du jeu
@@ -5597,7 +5729,7 @@
             <div class="panel-head"><h3 class="panel-title">Crash</h3><span class="panel-note">cash out before it crashes</span></div>
             <div class="seg cr-mode" id="cr-mode" role="tablist"><button data-mode="fish">🎣 Fishing</button><button data-mode="rocket">🚀 Rocket</button></div>
             <div class="crash-screen" id="cr-screen" data-state="idle" data-mode="fish"><canvas id="cr-canvas" width="640" height="260"></canvas><canvas id="fish-canvas" width="256" height="144" aria-label="A fisherman on a pier"></canvas><b class="mono" id="cr-mult">1.00×</b></div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="cr-go">Start</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="cr-go">Start</button></div>
             <p class="panel-note g-result" id="cr-result"></p>
             <p class="panel-note fish-collab" id="fish-collab">🎣 Collab with <a href="https://pechadophin.vercel.app/" target="_blank" rel="noopener" data-no-i18n>Canne &amp; Dauphins</a> by L'taleshy &amp; cocobat · the deeper the line, the bigger the dolphin, but watch out for the shark</p>
           </div>
@@ -5605,7 +5737,7 @@
             <div class="panel-head"><h3 class="panel-title">Coin flip</h3><span class="panel-note">double or nothing · ×1.9 per win · up to 7 wins in a row</span></div>
             <div class="cf-stage"><div class="cf-coin" id="cf-coin" data-side="heads"><div class="cf-face cf-heads"><span>∞</span></div><div class="cf-face cf-tails"><span>🎲</span></div></div></div>
             <div class="cf-ladder" id="cf-ladder"></div>
-            <div class="actions cf-actions"><button class="btn-roll small" data-cf="heads">∞ Heads</button><button class="btn-roll small" data-cf="tails">🎲 Tails</button></div>
+            <div class="actions cf-actions"><button class="btn shp-cta small" data-cf="heads">∞ Heads</button><button class="btn shp-cta small" data-cf="tails">🎲 Tails</button></div>
             <div class="actions" style="justify-content:center"><button class="btn" id="cf-cash" hidden></button></div>
             <p class="panel-note g-result" id="cf-result"></p>
           </div>
@@ -5613,14 +5745,14 @@
             <div class="panel-head"><h3 class="panel-title">Mines</h3><span class="panel-note">every safe tile raises the payout · one mine ends it · max win 250×</span></div>
             <div class="mn-setup"><span class="eyebrow">Mines</span><div class="seg" id="mn-count">${[1, 3, 5, 10, 24].map(m => `<button data-v="${m}" class="${m === Gamble.mines ? 'on' : ''}">${m}</button>`).join('')}</div><b class="mono" id="mn-mult"></b></div>
             <div class="mn-grid" id="mn-grid">${Array.from({ length: 25 }, (_, i) => `<button class="mn-cell" data-cell="${i}" disabled></button>`).join('')}</div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="mn-go">Start</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="mn-go">Start</button></div>
             <p class="panel-note g-result" id="mn-result"></p>
           </div>
           <div class="panel g-game" data-game="tower">
             <div class="panel-head"><h3 class="panel-title">Tower</h3><span class="panel-note">climb 8 floors · one bomb per floor · cash out any time</span></div>
             <div class="mn-setup tw-setup"><span class="eyebrow">Difficulty</span><div class="seg" id="tw-level">${[['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']].map(([v, l]) => `<button data-v="${v}" class="${v === Gamble.twLevel ? 'on' : ''}">${l}</button>`).join('')}</div><b class="mono" id="tw-mult"></b></div>
             <div class="tw-tower" id="tw-tower"></div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="tw-go">Start</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="tw-go">Start</button></div>
             <p class="panel-note g-result" id="tw-result"></p>
           </div>
           <div class="panel g-game" data-game="keno">
@@ -5630,7 +5762,7 @@
               <div class="kn-board" id="kn-board">${Array.from({ length: 40 }, (_, i) => `<button class="kn-cell mono" data-n="${i + 1}" aria-pressed="false" data-no-i18n>${i + 1}</button>`).join('')}</div>
               <div class="kn-pays" id="kn-pays"></div>
             </div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="kn-go">Play</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="kn-go">Play</button></div>
             <p class="panel-note g-result" id="kn-result"></p>
           </div>
           <div class="panel g-game" data-game="dice">
@@ -5650,14 +5782,14 @@
               </div>
               <div class="dc-stats"><span><i>Win chance</i><b class="mono" id="dc-chance"></b></span><span><i>Multiplier</i><b class="mono" id="dc-mult"></b></span><span><i>Payout</i><b class="mono" id="dc-pay"></b></span></div>
             </div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="dc-go">Roll</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="dc-go">Roll</button></div>
             <p class="panel-note g-result" id="dc-result"></p>
           </div>
           <div class="panel g-game" data-game="teddy">
             <div class="panel-head"><h3 class="panel-title">Teddy Roulette</h3><span class="panel-note">a confetti popper with 6 chambers · one goes BOOM · every click raises the payout · cash out any time</span></div>
             <div class="td-scene" id="td-scene" data-state="idle">${teddySVG()}<div class="td-pop" id="td-pop" aria-live="polite"></div><div class="td-burst" id="td-burst" aria-hidden="true"></div></div>
             <div class="td-ladder" id="td-ladder"></div>
-            <div class="actions cf-actions"><button class="btn-roll small" id="td-go">Start</button><button class="btn" id="td-cash" hidden></button></div>
+            <div class="actions cf-actions"><button class="btn shp-cta small" id="td-go">Start</button><button class="btn" id="td-cash" hidden></button></div>
             <p class="panel-note g-result" id="td-result"></p>
           </div>
           <div class="panel g-game" data-game="duck">
@@ -5668,14 +5800,14 @@
             </div>
             <div class="dk-picks" id="dk-picks" role="radiogroup" aria-label="Pick a duck">${DUCKS.map(([name, c], k) => `<button type="button" class="dk-pick" role="radio" aria-checked="false" data-duck="${k}" style="--dk:${c}"><span class="dk-icon">${duckSVG()}</span><b data-no-i18n>${name}</b><span class="mono dk-x" data-no-i18n>${(dkCents(DUCK_W[k]) / 100).toFixed(2)}×</span><i class="mono" data-no-i18n>${DUCK_W[k]}%</i></button>`).join('')}</div>
             <div class="dk-stats"><span><i>Win chance</i><b class="mono" id="dk-chance"></b></span><span><i>Multiplier</i><b class="mono" id="dk-mult"></b></span><span><i>Payout</i><b class="mono" id="dk-pay"></b></span></div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="dk-go">Race</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="dk-go">Race</button></div>
             <p class="panel-note g-result" id="dk-result"></p>
           </div>
           <div class="panel g-game" data-game="wheel">
             <div class="panel-head"><h3 class="panel-title">Wheel</h3><span class="panel-note">the worst is 0.7× · the ★ spins the bonus wheel · up to 250×</span></div>
             <div class="gw-stage" id="gw-stage" data-state="idle"><canvas id="gw-canvas" width="520" height="520" role="img" aria-label="Wheel of multipliers"></canvas><b class="gw-hub mono" id="gw-hub" data-no-i18n>★</b></div>
             <div class="gw-odds" id="gw-odds"></div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="gw-go">Spin</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="gw-go">Spin</button></div>
             <p class="panel-note g-result" id="gw-result"></p>
           </div>
           <div class="panel g-game" data-game="slots">
@@ -5692,7 +5824,7 @@
               </div>
               <div class="sm-tray"><span class="sm-win mono" id="sm-win" data-no-i18n></span></div>
             </div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="sm-go">Spin</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="sm-go">Spin</button></div>
             <p class="panel-note g-result" id="sm-result"></p>
             <div class="sm-pays" id="sm-pays"></div>
           </div>
@@ -5701,7 +5833,7 @@
             <div class="pk-risk" id="pk-risk" role="group" aria-label="Risk"><button class="pk-risk-btn on" data-risk="normal">Normal</button><button class="pk-risk-btn" data-risk="high" title="15 rows: up to 1000×, but the middle pays very little. Max 100 coins per ball">🔥 High risk · up to 1000×</button></div>
             <div class="pk-board" id="pk-board"><canvas id="pk-canvas" width="520" height="360"></canvas></div>
             <div class="pk-slots" id="pk-slots"></div>
-            <div class="actions" style="justify-content:center"><button class="btn-roll small" id="pk-go">Drop</button></div>
+            <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="pk-go">Drop</button></div>
             <p class="panel-note pk-hint">click as fast as you like, or hold the button</p>
             <p class="panel-note g-result" id="pk-result"></p>
           </div>
@@ -5713,7 +5845,7 @@
               ${bet('d1', '1–12')}${bet('d2', '13–24')}${bet('d3', '25–36')}
               <span class="rbet number"><input class="input mono" id="r-pick" type="number" min="0" max="36" placeholder="0–36" aria-label="Number"><button class="btn" data-bet="n">+ Number</button><b class="mono" id="r-nbets"></b></span>
             </div>
-            <div class="actions"><button class="btn ghost" id="r-clear">Clear</button><button class="btn-roll small" id="r-spin">Spin</button></div>
+            <div class="actions"><button class="btn ghost" id="r-clear">Clear</button><button class="btn shp-cta small" id="r-spin">Spin</button></div>
             <p class="panel-note g-result" id="r-result"></p>
           </div>
           <div class="panel g-game" data-game="bj">
@@ -5862,8 +5994,8 @@
       const half = h && Math.max(10, Math.floor(h.bet / 2));
       const insure = playing && h.canInsure ? `<span class="bj-ins" title="The dealer shows an ace. Insurance pays 2 to 1 if the dealer has blackjack"><b>🛡️ Insurance?</b><button class="chip" data-bj="insure" data-amt="${half}">Half · ${fmt(half)}</button>${h.bet > half ? `<button class="chip" data-bj="insure" data-amt="${h.bet}">All · ${fmt(h.bet)}</button>` : ''}<button class="chip" data-bj="noinsure">No thanks</button></span>` : '';
       $('#bj-actions').innerHTML = playing
-        ? insure + `<button class="btn-roll small" data-bj="hit">Hit</button><button class="btn" data-bj="stand">Stand</button>${h.canDouble ? '<button class="btn" data-bj="double">Double</button>' : ''}`
-        : `<span class="bj-side" title="Your card is the same card rank as the dealer's face-up card (his first card, not the hidden one): 8×. A 10 and a king do not match. Same suit too: 24×. Both your cards match: ×1.5">${['1st', '2nd'].map((n, i) => `<button class="chip${Gamble.side[i] ? ' on' : ''}" data-side="${i}">🎯 Match ${n} card</button>`).join('')}</span><button class="btn-roll small" data-bj="deal">Deal · ${fmt(Gamble.chip * (1 + Gamble.side.filter(Boolean).length))}</button>`;
+        ? insure + `<button class="btn shp-cta small" data-bj="hit">Hit</button><button class="btn" data-bj="stand">Stand</button>${h.canDouble ? '<button class="btn" data-bj="double">Double</button>' : ''}`
+        : `<span class="bj-side" title="Your card is the same card rank as the dealer's face-up card (his first card, not the hidden one): 8×. A 10 and a king do not match. Same suit too: 24×. Both your cards match: ×1.5">${['1st', '2nd'].map((n, i) => `<button class="chip${Gamble.side[i] ? ' on' : ''}" data-side="${i}">🎯 Match ${n} card</button>`).join('')}</span><button class="btn shp-cta small" data-bj="deal">Deal · ${fmt(Gamble.chip * (1 + Gamble.side.filter(Boolean).length))}</button>`;
       // Résultat des mises annexes, morceau par morceau à travers la traduction (la phrase entière ne figure pas au dictionnaire).
       const tr = x => (window.RNGI18n && window.RNGI18n.t ? window.RNGI18n.t(x) : x);
       const sideText = h && !h.idle && h.sides ? ' · ' + h.sides.map((x, i) => (x.bet ? `${tr(i ? 'Match 2nd' : 'Match 1st')}: ${x.win ? `+${fmt(x.win)}${x.kind === 'suited' ? ` (${tr('same suit!')})` : ''}` : tr('no match')}` : '')).filter(Boolean).join(' · ') : '';
@@ -5926,7 +6058,7 @@
           <div class="pkr-seats-pick"><span class="eyebrow">Blinds</span><div class="seg" role="group" aria-label="Blinds">${st.open.stakes.map((x, j) => `<button data-pkr="ostake" data-v="${j}" class="${j === k ? 'on' : ''}" data-no-i18n>${fmt(x.sb)} / ${fmt(x.bb)}</button>`).join('')}</div></div>
           <label class="pko-amount"><span class="eyebrow">You bring</span><input type="range" id="pko-range" min="${s.min}" max="${s.max}" step="${s.bb}" value="${amount}" aria-label="Coins you bring"><b class="mono" id="pko-val">🪙 ${fmt(amount)}</b></label>
           <ul class="pko-list" aria-label="Open tables">${tables.length ? tables.map(row).join('') : '<li class="panel-note">No table yet at these blinds: sit down and others can join you.</li>'}</ul>
-          <button class="btn-roll small" data-pkr="open" id="pko-sit">${pkoSit(st, amount)}</button>
+          <button class="btn shp-cta small" data-pkr="open" id="pko-sit">${pkoSit(st, amount)}</button>
           ${st.friend ? `<p class="panel-note">Needs ${fmt(st.friend.rolls)} rolls and an account 3 days old · up to 🪙 ${fmt(st.friend.day)} a day at tables with other players (🪙 ${fmt(st.friend.left)} left today)</p>` : ''}
         </div>`;
     };
@@ -5936,12 +6068,12 @@
       const last = st.last ? `<p class="pkr-last panel-note">Last match${st.last.vs ? ` vs <b data-no-i18n>${esc(st.last.vs)}</b>` : ''}: <b class="mono ${st.last.net >= 0 ? 'pkr-up' : 'pkr-down'}">${st.last.net >= 0 ? '+' : '−'}${fmt(Math.abs(st.last.net))}</b></p>` : '';
       const [lo, hi] = st.seats || [2, 6];
       return `<div class="pkr-lobby">
-        ${(st.invites || []).map(x => `<div class="pkr-invite"><span>📨 <b data-no-i18n>${esc(x.name)}</b> invites you to a poker table</span><span class="mono">🪙 ${fmt(x.buyin)}</span><span class="pkr-row"><button class="btn-roll small" data-pkr="join" data-code="${esc(x.code)}">Join</button><button class="btn ghost" data-pkr="decline" data-code="${esc(x.code)}">Decline</button></span></div>`).join('')}
+        ${(st.invites || []).map(x => `<div class="pkr-invite"><span>📨 <b data-no-i18n>${esc(x.name)}</b> invites you to a poker table</span><span class="mono">🪙 ${fmt(x.buyin)}</span><span class="pkr-row"><button class="btn shp-cta small" data-pkr="join" data-code="${esc(x.code)}">Join</button><button class="btn ghost" data-pkr="decline" data-code="${esc(x.code)}">Decline</button></span></div>`).join('')}
         ${last}
         ${pkoHTML(st)}
         <div class="pkr-buyin"><span class="eyebrow">Buy-in</span><div class="seg" role="group" aria-label="Buy-in">${(st.buyins || [100, 250, 500, 1000, 2500, 5000]).map(v => `<button data-pkr="buyin" data-v="${v}" class="${v === PKR.buyin ? 'on' : ''}" data-no-i18n>${pkrK(v)}</button>`).join('')}</div><span class="panel-note">Blinds ${fmt(bb / 2)} / ${fmt(bb)}</span></div>
         <div class="pkr-modes">
-          <div class="pkr-mode"><h4>🤖 Play the bot</h4><p class="panel-note">Starts right away. The bot plays fair: it never sees your cards.</p><button class="btn-roll small" data-pkr="bot">Sit down · 🪙 ${fmt(PKR.buyin)}</button></div>
+          <div class="pkr-mode"><h4>🤖 Play the bot</h4><p class="panel-note">Starts right away. The bot plays fair: it never sees your cards.</p><button class="btn shp-cta small" data-pkr="bot">Sit down · 🪙 ${fmt(PKR.buyin)}</button></div>
           <div class="pkr-mode"><h4>👥 Play with friends</h4>
             ${st.friend ? `<p class="panel-note">Needs ${fmt(st.friend.rolls)} rolls · up to 🪙 ${fmt(st.friend.day)} of buy-ins a day (🪙 ${fmt(st.friend.left)} left today), like gifts</p>` : ''}
             <div class="pkr-seats-pick"><span class="eyebrow">Seats</span><div class="seg" role="group" aria-label="Seats">${Array.from({ length: hi - lo + 1 }, (_, k) => lo + k).map(v => `<button data-pkr="seats" data-v="${v}" class="${v === PKR.seats ? 'on' : ''}" data-no-i18n>${v}</button>`).join('')}</div></div>
@@ -5962,7 +6094,7 @@
         <ul class="pkr-who" aria-label="Players">${st.seats.map(s => (s ? `<li class="pkr-who-in">${pkrAv(s)}<b data-no-i18n>${esc(s.name)}</b></li>` : '<li class="pkr-who-free"><span class="pkr-chair" aria-hidden="true">+</span><span>Free seat</span></li>')).join('')}</ul>
         ${st.invited && st.invited.length ? `<p class="panel-note">Invited: <b data-no-i18n>${esc(st.invited.join(', '))}</b></p>` : ''}
         <p class="panel-note">Buy-in 🪙 ${fmt(st.buyin)} · blinds ${fmt(st.sb)} / ${fmt(st.bb)}</p>
-        ${host ? (sat.length >= 2 ? `<button class="btn-roll small" data-pkr="start">Start · ${sat.length} players</button>` : '<p>Waiting for a friend to join…</p>') : '<p>Waiting for the host to start…</p>'}
+        ${host ? (sat.length >= 2 ? `<button class="btn shp-cta small" data-pkr="start">Start · ${sat.length} players</button>` : '<p>Waiting for a friend to join…</p>') : '<p>Waiting for the host to start…</p>'}
         ${pkrInvitable(st).length && st.seats.some(s => !s) ? `<div class="pkr-row">${pkrFriendSelect(st)}<button class="btn" data-pkr="invite">📨 Invite</button></div>` : ''}
         <button class="btn ghost" data-pkr="leave">${host ? 'Cancel · everyone gets their coins back' : `Leave · get 🪙 ${fmt(st.buyin)} back`}</button>
       </div>`;
@@ -6025,7 +6157,7 @@
         actions = `<div class="pkr-over"><b>${esc(txt.split('{opp}')[0])}${txt.includes('{opp}') ? `<span data-no-i18n>${esc(o.by || opp.name)}</span>${esc(txt.split('{opp}')[1])}` : ''}</b>
           ${o.table ? '<span class="panel-note">The table goes on without you.</span>' : ''}
           <span>Match over · you cash out <b class="mono">🪙 ${fmt(o.cash)}</b> <b class="mono ${o.net >= 0 ? 'pkr-up' : 'pkr-down'}">(${o.net >= 0 ? '+' : '−'}${fmt(Math.abs(o.net))})</b></span>
-          <span class="pkr-row">${st.bot ? `<button class="btn-roll small" data-pkr="again">Play the bot again · 🪙 ${fmt(st.buyin)}</button>` : ''}<button class="btn" data-pkr="lobby">Back to the lobby</button></span></div>`;
+          <span class="pkr-row">${st.bot ? `<button class="btn shp-cta small" data-pkr="again">Play the bot again · 🪙 ${fmt(st.buyin)}</button>` : ''}<button class="btn" data-pkr="lobby">Back to the lobby</button></span></div>`;
       } else if (op && me) {
         const cur = me.bet + op.toCall, potCall = h.pot + op.toCall;
         const want = Math.min(op.maxTo, Math.max(op.minTo, PKR.raise || op.minTo));
@@ -6033,14 +6165,14 @@
         actions = `<div class="pkr-actions">
             ${op.canCheck ? '' : '<button class="btn ghost" data-pkr="fold">Fold</button>'}
             <button class="btn" data-pkr="${op.canCheck ? 'check' : 'call'}"${op.canCheck ? ' data-no-i18n' : ''}>${op.canCheck ? 'Check' : op.toCall >= me.stack ? `All-in ${fmt(op.toCall)}` : `Call ${fmt(op.toCall)}`}</button>
-            ${op.canRaise ? `<button class="btn-roll small" data-pkr="raise" id="pkr-raise-btn">${pkrRaiseLabel(want, cur, op)}</button>` : ''}
+            ${op.canRaise ? `<button class="btn shp-cta small" data-pkr="raise" id="pkr-raise-btn">${pkrRaiseLabel(want, cur, op)}</button>` : ''}
           </div>
           ${op.canRaise && op.maxTo > op.minTo ? `<div class="pkr-raise"><input type="range" id="pkr-slider" min="${op.minTo}" max="${op.maxTo}" step="1" value="${want}" aria-label="Raise amount" data-cur="${cur}">
             <span class="pkr-quick">${[['half', '½ pot', Math.round(cur + potCall / 2)], ['pot', 'Pot', Math.round(cur + potCall)], ['max', 'All-in', op.maxTo]].map(([id, label, v]) => `<button class="chip" data-pkr="size" data-v="${Math.min(op.maxTo, Math.max(op.minTo, v))}">${label}</button>`).join('')}</span></div>` : ''}`;
       } else if (!h && st.open) {
         actions = '<div class="pkr-actions"><span class="panel-note">Waiting for another player to sit down…</span></div>';
       } else if (h && h.done) {
-        actions = `<div class="pkr-actions">${st.bot ? '<button class="btn-roll small" data-pkr="next">Next hand</button>' : ''}<span class="panel-note pkr-secs" data-secs="next">Next hand in a moment…</span></div>`;
+        actions = `<div class="pkr-actions">${st.bot ? '<button class="btn shp-cta small" data-pkr="next">Next hand</button>' : ''}<span class="panel-note pkr-secs" data-secs="next">Next hand in a moment…</span></div>`;
       } else if (h) {
         const who = (st.seats || []).find(s => s && s.turn);
         actions = `<div class="pkr-actions">${me && me.out ? '<span class="panel-note">You play from the next hand.</span>' : ''}<span class="panel-note">Waiting for <b data-no-i18n>${esc(who ? who.name : opp.name)}</b>…</span><span class="panel-note mono pkr-secs" data-secs="turn"></span></div>`;
@@ -6257,10 +6389,10 @@
     }
     function chGameHTML(g) {
       const opp = g.me === 'w' ? 'b' : 'w', st = g.st;
-      const offer = st && st.status === 'play' && st.offer === 'opp' ? `<div class="pkr-invite ch-offer"><span>🤝 <b data-no-i18n>${esc(g.names[opp])}</b> offers a draw</span><span class="pkr-row"><button class="btn-roll small" data-ch="draw">Accept draw</button><button class="btn ghost" data-ch="nodraw">Decline</button></span></div>` : '';
+      const offer = st && st.status === 'play' && st.offer === 'opp' ? `<div class="pkr-invite ch-offer"><span>🤝 <b data-no-i18n>${esc(g.names[opp])}</b> offers a draw</span><span class="pkr-row"><button class="btn shp-cta small" data-ch="draw">Accept draw</button><button class="btn ghost" data-ch="nodraw">Decline</button></span></div>` : '';
       let actions;
-      if (g.kind === 'bot') actions = g.over ? '<button class="btn-roll small" data-ch="again">Play again</button><button class="btn ghost" data-ch="lobby">Back</button>' : `<button class="btn" data-ch="undo"${CH.bot.ucis.length < 1 || CH.bot.thinking ? ' disabled' : ''}>↶ Take back</button><button class="btn ghost" data-ch="resign">Resign</button>`;
-      else if (g.over) actions = '<button class="btn-roll small" data-ch="ack">Back to the lobby</button>';
+      if (g.kind === 'bot') actions = g.over ? '<button class="btn shp-cta small" data-ch="again">Play again</button><button class="btn ghost" data-ch="lobby">Back</button>' : `<button class="btn" data-ch="undo"${CH.bot.ucis.length < 1 || CH.bot.thinking ? ' disabled' : ''}>↶ Take back</button><button class="btn ghost" data-ch="resign">Resign</button>`;
+      else if (g.over) actions = '<button class="btn shp-cta small" data-ch="ack">Back to the lobby</button>';
       else actions = `${st.moves.length >= 2 ? `<button class="btn" data-ch="draw"${st.offer === 'me' ? ' disabled' : ''}>${st.offer === 'me' ? 'Draw offered' : '🤝 Offer a draw'}</button>` : ''}<button class="btn ghost" data-ch="resign">${st.moves.length >= 2 ? '🏳️ Resign' : 'Cancel the game'}</button>`;
       const stake = st ? `<p class="panel-note ch-stakes">${st.stake ? `<span>Bet 🪙 ${fmt(st.stake)} each</span> · <span>winner gets 🪙 ${fmt(st.win)}</span>` : '<span>Friendly game</span> · <span>no coins</span>'} · <span data-no-i18n>${esc(st.tc)}</span></p>` : '<p class="panel-note ch-stakes">Practice · no coins</p>';
       return `<div class="ch-game">
@@ -6281,12 +6413,12 @@
       const cost = CH.stake ? ` · 🪙 ${fmt(CH.stake)}` : '';
       const open = (st.open || []).map(x => `<li class="pko-table"><span class="pko-names"><b data-no-i18n>${esc(x.name)}</b></span><span class="mono pko-count" data-no-i18n>${x.stake ? `🪙 ${fmt(x.stake)}` : '🤝'} · ${esc(x.tc)}</span>${x.mine ? '<span class="panel-note">Yours</span>' : `<button class="btn small" data-ch="join" data-code="${esc(x.code)}">Accept</button>`}</li>`).join('');
       return `<div class="pkr-lobby ch-lobby">
-        ${(st.invites || []).map(x => `<div class="pkr-invite"><span>♟️ <b data-no-i18n>${esc(x.name)}</b> challenges you to chess</span><span class="mono" data-no-i18n>${x.stake ? `🪙 ${fmt(x.stake)}` : '🤝'} · ${esc(x.tc)}</span><span class="pkr-row"><button class="btn-roll small" data-ch="join" data-code="${esc(x.code)}">Accept</button><button class="btn ghost" data-ch="decline" data-code="${esc(x.code)}">Decline</button></span></div>`).join('')}
+        ${(st.invites || []).map(x => `<div class="pkr-invite"><span>♟️ <b data-no-i18n>${esc(x.name)}</b> challenges you to chess</span><span class="mono" data-no-i18n>${x.stake ? `🪙 ${fmt(x.stake)}` : '🤝'} · ${esc(x.tc)}</span><span class="pkr-row"><button class="btn shp-cta small" data-ch="join" data-code="${esc(x.code)}">Accept</button><button class="btn ghost" data-ch="decline" data-code="${esc(x.code)}">Decline</button></span></div>`).join('')}
         <div class="pkr-modes">
           <div class="pkr-mode"><h4>🤖 Practice with the bot</h4><p class="panel-note">Free: no coins to win or lose.</p>
             ${seg('level', [1, 2, 3], CH.level, 'Level', v => ['Easy', 'Medium', 'Hard'][v - 1])}
             ${seg('side', ['w', 'b', 'r'], CH.side, 'Play as', v => ({ w: 'White', b: 'Black', r: 'Random' }[v]))}
-            <button class="btn-roll small" data-ch="bot">Play the bot</button>
+            <button class="btn shp-cta small" data-ch="bot">Play the bot</button>
           </div>
           <div class="pkr-mode"><h4>👥 Play a player</h4>
             ${seg('stake', st.stakes || [0, 50, 100, 250, 500, 1000], CH.stake, 'Bet', v => (v ? chK(v) : 'Friendly'))}
@@ -6303,7 +6435,7 @@
       </div>`;
     }
     // Défi qui n'a jamais commencé (retiré, expiré, auteur parti) : la raison, puis retour au salon.
-    const chGoneHTML = st => `<div class="pkr-wait"><p>${CH_WHY[(st.result && st.result.reason) || 'cancel'] || ''}</p><button class="btn-roll small" data-ch="ack">Back to the lobby</button></div>`;
+    const chGoneHTML = st => `<div class="pkr-wait"><p>${CH_WHY[(st.result && st.result.reason) || 'cancel'] || ''}</p><button class="btn shp-cta small" data-ch="ack">Back to the lobby</button></div>`;
     function chWaitHTML(st) {
       return `<div class="pkr-wait">
         <span class="eyebrow">Game code</span><b class="pkr-code" data-no-i18n>${esc(st.code)}</b>
@@ -6567,7 +6699,7 @@
             <label class="lev-field"><span>Margin</span><input class="input mono" name="margin" type="number" inputmode="numeric" min="${L.min}" max="${L.max}" value="100" required></label>
             <label class="lev-field"><span>Stop loss</span><input class="input mono" name="sl" type="number" inputmode="decimal" step="any" placeholder="optional"></label>
             <label class="lev-field"><span>Take profit</span><input class="input mono" name="tp" type="number" inputmode="decimal" step="any" placeholder="optional"></label>
-            <button class="btn-roll small lev-go ${Gamble.levSide}">${Gamble.levSide === 'long' ? '▲ Open long' : '▼ Open short'} ${Gamble.levX}× ${d.sym}</button>
+            <button class="btn shp-cta small lev-go ${Gamble.levSide}">${Gamble.levSide === 'long' ? '▲ Open long' : '▼ Open short'} ${Gamble.levX}× ${d.sym}</button>
           </form>
           ${mine.length ? `<div class="lev-list">${mine.map(p => { const pnl = p.value - p.m, pct = (pnl / p.m) * 100; return `
             <div class="lev-pos" data-pos="${p.id}">
@@ -6645,7 +6777,7 @@
           <div><span class="eyebrow">Profit</span><b class="mono ${profit >= 0 ? 'up' : 'down'}">${d.sats ? `${profit >= 0 ? '+' : '−'}${fmt(Math.abs(profit))}` : '–'}</b></div>
         </div>
         <div class="btc-trade">
-          <form id="btc-buy-form"><input class="input mono" id="btc-buy" type="number" inputmode="numeric" min="${d.min}" max="${d.max}" step="1" value="${esc(keep)}" aria-label="Coins to spend"><button class="btn-roll small">Buy</button></form>
+          <form id="btc-buy-form"><input class="input mono" id="btc-buy" type="number" inputmode="numeric" min="${d.min}" max="${d.max}" step="1" value="${esc(keep)}" aria-label="Coins to spend"><button class="btn shp-cta small">Buy</button></form>
           <div class="btc-presets">${[100, 1000, 10000].map(v => `<button class="chip" data-btc-amt="${v}">🪙 ${v >= 1000 ? `${v / 1000}K` : v}</button>`).join('')}<button class="chip" data-btc-amt="max">Max</button></div>
           <div class="btc-sell">${[[25, '25%'], [50, '50%'], [100, 'Sell all']].map(([k, l]) => `<button class="btn${k === 100 ? '' : ' ghost'}" data-btc-sell="${k}"${d.sats ? '' : ' disabled'}>${l}</button>`).join('')}</div>
         </div>
@@ -7513,6 +7645,8 @@
   function drawSkip() {
     const box = $('#d-skip');
     if (!box) return;
+    // Total du compte pas encore lu sur cette page : on le lit, puis on redessine (2026-11-09).
+    if (ServerLife.rolls == null && Store.player.name && !drawSkip.asked) { drawSkip.asked = true; ServerLife.load().then(() => { if (currentView === 'shop') drawSkip(); }).catch(() => {}); }
     const rolls = skipRolls(), open = rolls >= SKIP_BADGES_AT, on = Store.settings.skipBadges === 'on';
     box.innerHTML = `
       <div class="speed-row">
@@ -7538,7 +7672,7 @@
       <div class="speed-row">
         <div class="speed-pips" aria-label="Level ${lv} of ${max}">${Shop.SPEED.prices.map((p, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
         <div class="speed-text"><b>Level ${lv} / ${max}</b><span class="panel-note">${lv ? `reveal ${pct(lv)}% faster · ${wait(lv)} s between rolls` : `8 s between rolls`}</span></div>
-        ${price === undefined ? '<span class="skin-state">Max level</span>' : `<button class="btn-roll small${state.coins >= price ? '' : ' disabled'}" id="d-speed-buy">Upgrade · 🪙 ${fmt(price)}</button>`}
+        ${price === undefined ? '<span class="skin-state">Max level</span>' : `<button class="btn shp-cta small${state.coins >= price ? '' : ' disabled'}" id="d-speed-buy">Upgrade · 🪙 ${fmt(price)}</button>`}
       </div>
       <p class="panel-note speed-note">${price === undefined ? 'Your rolls are as fast as they get. Duels with other players keep their shared pace.' : `Next level: reveal ${pct(lv + 1)}% faster, ${wait(lv + 1)} s between rolls. Solo rolls and duels against bots: duels with other players keep their shared pace.`}</p>`;
     const btn = $('#d-speed-buy');
@@ -7565,42 +7699,75 @@
     const grid = $('#d-walls'), limitedGrids = [...app.querySelectorAll('[data-lim-walls]')];
     if (!grid) return;
     const owned = state.walls || [], on = state.wall || null;
-    // Fonds limités (Halloween, puis Noël) : dans l'onglet Limités tant qu'ils sont en vente ; ensuite seulement chez ceux qui
-    // les ont.
+    // Fonds limités : dans leur événement (Featured) tant qu'ils sont en vente ; ensuite seulement chez ceux qui les ont.
     const onSale = w => !w.until || Date.now() < Date.parse(w.until);
-    const wallTile = w => `
-      <div class="skin-tile wall-tile${on === w.id ? ' equipped' : ''}${w.premium ? ' premium' : ''}" data-have="${owned.includes(w.id) ? 1 : 0}">
-        <div class="wall-preview wp wp-${w.id}" aria-hidden="true"></div>
-        <div class="skin-name"><b>${w.emoji} ${esc(w.name)}</b><span>${esc(w.desc)}</span>${ideaCredit(w)}${ownTag('walls', w.id)}</div>
-        <div class="skin-actions"><button class="btn ghost" data-wall-try="${w.id}" title="Preview">▶ Preview</button>${on === w.id ? '<span class="skin-state">Equipped</span>' : owned.includes(w.id) ? `<button class="btn" data-wall="${w.id}">Use</button>` : w.supporter ? '<button class="btn" data-fund>💗 Contribute to get it</button>' : `<button class="btn${state.coins >= w.price ? '' : ' disabled'}" data-wall-buy="${w.id}">🪙 ${fmt(w.price)}</button>`}</div>
-      </div>`;
-    // Fonds de chaque événement en cours, dans son bloc de l'onglet Limited (demandé par Sacha, 2026-11-05).
-    for (const g of limitedGrids) g.innerHTML = Shop.WALLPAPERS.filter(w => w.event === g.dataset.limWalls && onSale(w)).map(wallTile).join('');
-    grid.innerHTML = `
-      <div class="skin-tile wall-tile${on ? '' : ' equipped'}" data-have="1">
-        <div class="wall-preview wp-none" aria-hidden="true"></div>
-        <div class="skin-name"><b>⬛ Original</b><span>The plain background</span></div>
-        <div class="skin-actions">${on ? '<button class="btn" data-wall="none">Use</button>' : '<span class="skin-state">Equipped</span>'}</div>
-      </div>` + Shop.WALLPAPERS.filter(w => !w.premium && (!w.until || owned.includes(w.id))).map(wallTile).join('');
-    // Fonds légendaires (2026-10-21) : ceux qui réagissent aux tirages, dans leur propre panneau, comme les skins légendaires.
-    const premiumWalls = $('#d-premium-walls');
-    if (premiumWalls) { premiumWalls.innerHTML = Shop.WALLPAPERS.filter(w => w.premium).map(wallTile).join(''); premiumWalls.onclick = e => grid.onclick(e); }
-    grid.onclick = async e => {
-      const tryBtn = e.target.closest('[data-wall-try]');
-      if (tryBtn) { tryWallpaper(tryBtn.dataset.wallTry, state); return; }
-      const buy = e.target.closest('[data-wall-buy]'), use = e.target.closest('[data-wall]');
-      const btn = buy || use;
-      if (!btn || btn.disabled) return;
-      const id = btn.dataset.wallBuy || btn.dataset.wall, item = Shop.wallById.get(id);
-      if (buy && state.coins < item.price) { toast(`${fmt(item.price - state.coins)} more coins needed for ${item.name}`); return; }
-      btn.disabled = true;
-      try {
-        const next = await Online.shopAction(buy ? 'buywall' : 'wall', undefined, { wall: id });
-        toast(id === 'none' ? 'Back to the original background' : buy ? `${item.emoji} ${item.name} ${autoEquip() ? 'unlocked and on' : 'unlocked, not equipped'}` : `${item.emoji} ${item.name} on`);
-        drawShop(next);
-      } catch (err) { btn.disabled = false; toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
+    for (const g of limitedGrids) g.innerHTML = Shop.WALLPAPERS.filter(w => w.event === g.dataset.limWalls && onSale(w)).map(w => shpWallTile(w, state)).join('');
+    // Rangés comme les skins (2026-11-09) : « Original » en tête, puis les tuiles compactes, triées et groupées par
+    // layoutGrid ; la fiche (openWallSheet) a l'aperçu plein écran, l'achat et « Use ».
+    grid.innerHTML = `<div class="shp-tile wall-none${on ? '' : ' equipped'}" role="button" tabindex="0" data-fixed data-sk="none" data-have="1">
+        <span class="shp-pv"><span class="wall-preview wp-none" aria-hidden="true"></span></span>
+        <span class="skin-name"><b>⬛ Original</b><span class="shp-desc">The plain background</span></span>
+        <span class="shp-foot">${on ? '<span class="shp-have">Tap to use</span>' : '<span class="shp-eq">✓ Equipped</span>'}</span>
+      </div>` + Shop.WALLPAPERS.filter(w => !w.until || owned.includes(w.id)).map(w => shpWallTile(w, state)).join('');
+    const open = async e => {
+      const t = e.target.closest('.shp-tile'); if (!t || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      if (t.dataset.sk !== 'none') { openWallSheet(t.dataset.sk); return; }
+      if (!on) return;
+      try { drawShop(await Online.shopAction('wall', undefined, { wall: 'none' })); toast('Back to the original background'); } catch (err) { toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
     };
-    limitedGrids.forEach(g => { g.onclick = grid.onclick; });
+    for (const g of [grid, ...limitedGrids]) { g.onclick = open; g.onkeydown = open; }
+  }
+  // Tuile compacte d'un fond d'écran : miniature, nom, prix ou « Owned » / « Equipped », mêmes data-* que les skins.
+  const WALL_ORDER = new Map(Shop.WALLPAPERS.map((w, i) => [w.id, i]));
+  function shpWallTile(w, state) {
+    const owned = (state.walls || []).includes(w.id), on = state.wall === w.id, r = Shop.rarityOf(w.id, true);
+    const foot = on ? '<span class="shp-eq">✓ Equipped</span>' : owned ? '<span class="shp-have">Owned</span>'
+      : w.supporter ? '<span class="shp-note">💗 Supporters</span>' : w.until && Date.now() >= Date.parse(w.until) ? '<span class="shp-note">No longer for sale</span>'
+      : `<span class="shp-price mono${state.coins >= w.price ? '' : ' short'}">🪙 ${fmt(w.price)}</span>`;
+    return `<div class="shp-tile wall${on ? ' equipped' : ''}" role="button" tabindex="0" data-sk="${w.id}" data-have="${owned ? 1 : 0}" data-rar="${r.name}"${w.premium ? ' data-anim' : ''}${w.idea ? ' data-pidea' : ''} data-price="${w.price || 0}" data-new="${WALL_ORDER.get(w.id) || 0}" style="--rar:${r.color}">
+      <span class="shp-pv"><span class="wall-preview wp wp-${w.id}" aria-hidden="true"></span></span>
+      <span class="skin-name"><b>${w.emoji} ${esc(w.name)}</b><span class="shp-desc">${esc(w.desc)} ${esc(w.idea || '')}</span></span>
+      <span class="shp-foot">${foot}<span class="shp-marks">${w.premium ? '<i title="Reacts to your rolls">✨</i>' : ''}${w.idea ? '<i title="Player idea">💡</i>' : ''}</span></span>
+    </div>`;
+  }
+  // Fiche d'un fond (2026-11-09) : grande miniature, rareté, auteur de l'idée, propriétaires, description, aperçu plein
+  // écran (tryWallpaper), acheter ou mettre.
+  function openWallSheet(id) {
+    const state = shopState, w = Shop.wallById.get(id);
+    if (!state || !w) return;
+    const owned = (state.walls || []).includes(w.id), on = state.wall === w.id, r = Shop.rarityOf(w.id, true);
+    const main = on ? '<span class="skin-state">✓ Equipped</span>'
+      : owned ? `<button class="btn shp-cta" data-wall-use="${w.id}">Use</button>`
+      : w.supporter ? '<button class="btn shp-cta" data-fund>💗 Contribute to get it</button>'
+      : w.until && Date.now() >= Date.parse(w.until) ? '<span class="skin-state">No longer for sale</span>'
+      : state.guest ? `<a class="btn shp-cta" href="#/" data-sheet-roll>🎲 Roll to earn 🪙 ${fmt(w.price)}</a>`
+      : `<button class="btn shp-cta${state.coins >= w.price ? '' : ' disabled'}" data-wall-buy="${w.id}">Buy · 🪙 ${fmt(w.price)}</button>`;
+    openModal(`
+      <div class="shp-sheet" style="--rar:${r.color}">
+        <div class="shp-sheet-pv"><span class="wall-preview wp wp-${w.id} shp-wall-big" aria-hidden="true"></span></div>
+        <h2>${w.emoji} ${esc(w.name)}</h2>
+        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${w.premium ? '<span>✨ Reacts to your rolls</span>' : ''}${w.until ? '<span>⏳ Limited</span>' : ''}${ideaCredit(w)}${ownTag('walls', w.id)}</div>
+        <p class="shp-text">${esc(w.desc)}</p>
+        <div class="shp-actions"><button class="btn ghost" data-wall-try="${w.id}">▶ Full-screen preview</button>${main}</div>
+      </div>`, m => {
+      m.classList.add('shp-modal');
+      paintOwners(); Owners.load().then(() => paintOwners()).catch(() => {});
+      m.addEventListener('click', async e => {
+        if (e.target.closest('[data-wall-try]')) { closeModal(); tryWallpaper(w.id, state); return; }
+        if (e.target.closest('[data-sheet-roll]')) { closeModal(); return; }
+        const buy = e.target.closest('[data-wall-buy]'), use = e.target.closest('[data-wall-use]'), btn = buy || use;
+        if (!btn || btn.disabled) return;
+        if (buy && state.coins < w.price) { toast(`${fmt(w.price - state.coins)} more coins needed for ${w.name}`); return; }
+        btn.disabled = true;
+        try {
+          const next = await Online.shopAction(buy ? 'buywall' : 'wall', undefined, { wall: w.id });
+          toast(buy ? `${w.emoji} ${w.name} ${autoEquip() ? 'unlocked and on' : 'unlocked, not equipped'}` : `${w.emoji} ${w.name} on`);
+          await drawShop(next);
+          openWallSheet(w.id);
+        } catch (err) { btn.disabled = false; toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
+      });
+    });
   }
   // Aperçu d'un fond : il passe derrière tout le site, le contenu s'efface pour le montrer en plein écran, et une barre
   // en bas permet de l'acheter (ou de le mettre) ou de fermer. Rien n'est enregistré ; Échap ou Fermer remet le vrai fond.
@@ -7624,7 +7791,16 @@
     bar.onclick = e => {
       if (e.target.closest('[data-wall-close]')) { end(); return; }
       const act = e.target.closest('[data-wall-buy],[data-wall]');
-      if (act) { end(); document.querySelector(`#d-walls [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"], #d-premium-walls [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"], [data-lim-walls] [${act.hasAttribute('data-wall-buy') ? 'data-wall-buy' : 'data-wall'}="${id}"]`)?.click(); }
+      // Acheter ou mettre depuis l'aperçu (refonte du 2026-11-09 : plus de boutons dans la grille, la boutique est
+      // appelée directement, puis la fiche du fond se rouvre).
+      if (act) {
+        end();
+        const buy = act.hasAttribute('data-wall-buy');
+        if (buy && state.coins < item.price) { toast(`${fmt(item.price - state.coins)} more coins needed for ${item.name}`); return; }
+        Online.shopAction(buy ? 'buywall' : 'wall', undefined, { wall: id })
+          .then(async next => { toast(buy ? `${item.emoji} ${item.name} ${autoEquip() ? 'unlocked and on' : 'unlocked, not equipped'}` : `${item.emoji} ${item.name} on`); if (currentView === 'shop') { await drawShop(next); openWallSheet(id); } })
+          .catch(err => toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'));
+      }
     };
   }
   // Calques en plus des ::before / ::after, seulement sur le vrai fond (pas dans les aperçus de la boutique).
@@ -8198,7 +8374,7 @@
   // ---------------------------------------------------------------- page du créateur : tableau de bord en onglets
   // Le serveur ne répond qu'au compte Owner : pour tout autre joueur, cette page reste vide.
   // Page Owner refaite le 2026-10-18 : 7 onglets (Joueurs = rétention + stats, Économie = pièces + boutique + casino + crypto).
-  const OWNER_TABS = [['overview', '📊', 'Overview'], ['players', '👥', 'Players'], ['traffic', '🌍', 'Traffic'], ['economy', '🪙', 'Economy'], ['server', '🖥️', 'Server'], ['bots', '🤖', 'Bot watch'], ['inbox', '💡', 'Inbox'], ['ideas', '🧑‍⚖️', 'Idea Managers'], ['mods', '🛡️', 'Moderators'], ['reports', '🚩', 'Reports'], ['avatars', '🖼️', 'Avatars'], ['chat', '💬', 'Chat'], ['announce', '📣', 'Announce'], ['giveaway', '🎁', 'Giveaways'], ['fund', '💶', 'Fund']];
+  const OWNER_TABS = [['overview', '📊', 'Overview'], ['players', '👥', 'Players'], ['traffic', '🌍', 'Traffic'], ['economy', '🪙', 'Economy'], ['server', '🖥️', 'Server'], ['bots', '🤖', 'Bot watch'], ['inbox', '💡', 'Inbox'], ['ideas', '🧑‍⚖️', 'Idea Managers'], ['mods', '🛡️', 'Moderators'], ['staff', '🎖️', 'Staff'], ['reports', '🚩', 'Reports'], ['avatars', '🖼️', 'Avatars'], ['chat', '💬', 'Chat'], ['announce', '📣', 'Announce'], ['giveaway', '🎁', 'Giveaways'], ['fund', '💶', 'Fund']];
   // ---------------------------------------------------------------- Idea Managers (demandé par Sacha, 2026-10-23)
   // Des joueurs choisis trient les idées : un avis (Yes / No / Discuss / Already exists) et une justification obligatoire.
   // Le créateur voit leurs avis dans sa boîte et décide seul ; eux ne voient que les idées à trier, rien d'autre.
@@ -8907,6 +9083,35 @@
     let chatData = null;
     const chatRun = (action, extra) => Online.global(action, extra).then(d => { chatData = d; drawChat(d); guest(d.readOnly); });
     chatRun('gcAdmin').catch(err => { if (pane('chat')) pane('chat').innerHTML = denied(err); if (pane('mods')) pane('mods').innerHTML = denied(err); });
+    // Équipe (Sacha, 2026-11-09 : « que je voie qui est actif, combien de temps par jour ») : modérateurs et Idea
+    // Managers, chacun avec sa dernière visite, ses minutes en ligne, ses jours actifs, ses tirages et ce qu'il a fait.
+    const stAgo = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 3 ? 'online now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+    const stHm = m => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`), hm = stHm;
+    const drawStaff = d => {
+      const box = pane('staff'); if (currentView !== 'owner' || !box) return;
+      const card = st => {
+        const avg = Math.round(st.minutes.reduce((a, b) => a + b, 0) / st.minutes.length), idle = st.last ? (Date.now() - st.last) / 864e5 : 99;
+        const bars = st.minutes.map((m, i) => ({ m, r: st.rolls[i], d: d.days[i] })).reverse().map(x => `<i style="height:${Math.max(4, Math.min(100, x.m / 1.8))}%" class="${x.m ? '' : 'zero'}" data-tip="${esc(`<b>${x.d}</b><br>${hm(x.m)} online · ${fmt(x.r)} rolls`)}"></i>`).join('');
+        return `<div class="o-report st-card ${idle < 1 ? 'st-on' : idle < 3 ? 'st-mid' : 'st-off'}">
+          <div class="o-report-head"><span class="st-dot" aria-hidden="true"></span>${who(st.name)}<span class="st-roles">${[st.mod ? '🛡️ Moderator' : '', st.im ? '💡 Idea Manager' : ''].filter(Boolean).join(' · ')}</span><span class="panel-note">last seen ${stAgo(st.last)}</span></div>
+          <div class="st-grid">
+            <div><b class="mono">${hm(st.minutes[0])}</b><span>online today</span></div>
+            <div><b class="mono">${hm(avg)}</b><span>a day, last 7 days</span></div>
+            <div><b class="mono">${st.activeDays} / 7</b><span>days active</span></div>
+            <div><b class="mono">${fmt(st.rolls[0])}</b><span>rolls today</span></div>
+            ${st.im ? `<div><b class="mono">${fmt(st.reviewsWeek)}</b><span>reviews this week (${fmt(st.reviews)} in all)</span></div>` : ''}
+            ${st.mod ? `<div><b class="mono">${fmt(st.modActionsWeek)}</b><span>chat actions this week</span></div>` : ''}
+          </div>
+          <div class="st-bars" role="img" aria-label="Minutes online, last 7 days, oldest first">${bars}</div>
+          <div class="st-days" aria-hidden="true">${d.days.slice().reverse().map((x, i, a) => `<span>${i === a.length - 1 ? 'today' : new Date(`${x}T12:00:00Z`).toLocaleDateString(window.RNGI18n.lang === 'fr' ? 'fr-FR' : 'en-US', { weekday: 'short', timeZone: 'UTC' })}</span>`).join('')}</div>
+        </div>`;
+      };
+      const mods = d.staff.filter(x => x.mod), ims = d.staff.filter(x => x.im);
+      box.innerHTML = '<p class="panel-note st-note">Online time = minutes with the game open and in use, counted since November 9, 2026. Days active = online or rolled that day. 🟢 seen today · 🟠 in the last 3 days · ⚪ longer ago.</p>'
+        + panel('🛡️ Moderators', `${fmt(mods.length)} · most recently seen first`, mods.length ? mods.map(card).join('') : '<div class="empty">No moderator yet.</div>')
+        + panel('💡 Idea Managers', `${fmt(ims.length)} · most recently seen first`, ims.length ? ims.map(card).join('') : '<div class="empty">No Idea Manager yet.</div>');
+    };
+    Online.site('staff').then(drawStaff).catch(err => { if (pane('staff')) pane('staff').innerHTML = denied(err); });
     // Écouteurs posés sur l'onglet lui-même (recréé à chaque visite de la page) : jamais en double.
     const chatClick = e => {
       if (currentView !== 'owner') return;
@@ -10210,8 +10415,8 @@
       const a = r && !spinning && r.n[j] != null ? analysis(r.n[j]) : null; // arrivé en cours de partie : pas de nombre pour les manches d'avant
       const won = a && r.winner === j;
       const card = withLever(a
-        ? `<div class="num-card md${skinClass(p.skin)}" data-tier="${a.tier}" data-number="${r.n[j]}" data-owner="${esc(p.name)}" data-caption="${esc(p.name)}" style="cursor:pointer">${slotsHTML(a.str)}</div>`
-        : `<div class="num-card md neutral${spinning ? ' charging' : ''}${skinClass(p.skin)}" id="rc-${j}">${'?'.repeat(d.hard ? 10 : 6).split('').map(c => `<span class="slot${spinning ? ' spinning' : ''}">${spinning ? '0' : c}</span>`).join('')}</div>`, p.skin);
+        ? `<div class="num-card md${skinClass(p.skin)}${finClass(p.fin)}" data-tier="${a.tier}" data-number="${r.n[j]}" data-owner="${esc(p.name)}" data-caption="${esc(p.name)}" style="cursor:pointer">${slotsHTML(a.str)}${finLayers(p.fin)}</div>`
+        : `<div class="num-card md neutral${spinning ? ' charging' : ''}${skinClass(p.skin)}${finClass(p.fin)}" id="rc-${j}">${'?'.repeat(d.hard ? 10 : 6).split('').map(c => `<span class="slot${spinning ? ' spinning' : ''}">${spinning ? '0' : c}</span>`).join('')}${finLayers(p.fin)}</div>`, p.skin);
       return `
         <div class="room-side${won ? ' won' : ''}${p.me ? ' me' : ''}${skinClass(p.skin).replace('skin-', 'side-')}" id="rs-${j}">${Shop.resolve(p.skin) === 'fire' ? '<span class="side-embers" aria-hidden="true"></span>' : ''}
           <div class="room-name">${won ? '🏆 ' : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.clan ? ` [${esc(p.clan.tag)}]` : ''}${supHTML(p)}${titleEmoji(p.title)}${topEmoji(p.top)}</div>
@@ -11540,10 +11745,11 @@
       // étaient trop espacés) ; l'heure et les boutons flottent à droite, le texte coule dessous sur toute la largeur.
       // Tag du clan de l'auteur (idée de R77, 2026-11-01), envoyé par le serveur (api/_global.js clanTags).
       box.innerHTML = this.msgs.length ? this.msgs.map(m => m.sys ? this.sysHTML(m, me, time, rxCan) : `<div class="gc-msg${m.mine ? ' gc-mine' : ''}${m.toMe ? ' gc-tome' : ''}" data-id="${esc(m.id)}" ${Rx.attrs('gc', m.id)}>
-          ${m.re ? this.quoteHTML(m.re) : ''}<p class="gc-line"><span class="gc-side"><time class="gc-time" datetime="${new Date(m.t).toISOString()}" title="${esc(fullDate(m.t))}">${time(m.t)}</time><span class="gc-tools">${rxCan ? Rx.addBtn('gc', m.id, 'gc-more') : ''}${me.can ? '<button class="gc-more" data-gc="reply" aria-label="Reply" title="Reply">↩</button>' : ''}${signed || me.mod ? `<button class="gc-more" data-gc-menu aria-label="Message options" title="Options">⋯</button>` : ''}</span></span><span class="gc-who">${Avatars.html(m.name, 'av-xs')}<a class="player-link gc-name" href="${profileHref(m.name)}">${esc(m.name)}</a>${rbHTML(m.rb)}${supHTML(m)}${m.mod ? '<span class="gc-modtag" title="Chat moderator" aria-label="Chat moderator">🛡️</span>' : ''}${m.best ? `<span class="gc-best mono" data-tier="${esc(m.best.tier)}" title="Best roll">(${fmt(m.best.n)})</span>` : ''}${clanTagHTML(m.clan)}${titleHTML(m.title)}<span class="gc-colon" aria-hidden="true">:</span></span> <span class="gc-text" data-no-i18n>${this.textHTML(m)}</span>${m.edited ? ' <span class="gc-edited">edited</span>' : ''}</p>
+          ${m.re ? this.quoteHTML(m.re) : ''}<p class="gc-line"><span class="gc-side"><time class="gc-time" datetime="${new Date(m.t).toISOString()}" title="${esc(fullDate(m.t))}">${time(m.t)}</time><span class="gc-tools">${rxCan ? Rx.addBtn('gc', m.id, 'gc-more') : ''}${me.can ? '<button class="gc-more" data-gc="reply" aria-label="Reply" title="Reply">↩</button>' : ''}${signed || me.mod ? `<button class="gc-more" data-gc-menu aria-label="Message options" title="Options">⋯</button>` : ''}</span></span><span class="gc-who">${Avatars.html(m.name, 'av-xs')}<a class="player-link gc-name" href="${profileHref(m.name)}">${esc(m.name)}</a>${rbHTML(m.rb)}${supHTML(m)}${m.mod ? '<span class="gc-modtag" title="Chat moderator" aria-label="Chat moderator">🛡️</span>' : ''}${m.best ? `<span class="gc-best mono" data-tier="${esc(m.best.tier)}" title="Best roll">(${fmt(m.best.n)})</span>` : ''}${clanTagHTML(m.clan)}${titleHTML(m.title)}<span class="gc-colon" aria-hidden="true">:</span></span> <span class="gc-text" data-no-i18n>${this.textHTML(m)}</span>${m.edited ? ' <span class="gc-edited">edited</span>' : ''}</p>${m.img ? `<img class="gc-img" data-gc-img="${esc(m.id)}" alt="Image" title="Click to enlarge">` : ''}
           ${Rx.row('gc', m.id, rx[m.id], rxCan)}
           ${this.menu === m.id ? `<div class="gc-actions">${!m.mine && signed ? '<button data-gc="report">🚩 Report</button>' : ''}${m.mine && Date.now() - m.t < (this.editMs || 300000) ? '<button data-gc="edit">✏️ Edit</button>' : ''}${me.mod || m.mine ? (m.mine ? '<button data-gc="delete">🗑️ Delete</button>' : '<button data-gc="delform">🗑️ Delete…</button><button data-gc="muteform">🔇 Mute…</button>') : ''}${this.pinBtn(m, me)}</div>${this.muting === m.id ? this.muteHTML(me, this.muteKind) : ''}` : ''}
         </div>`).join('') : '<div class="empty">No message yet. Say hi! 👋</div>';
+      this.loadPics();
       const again = held && box.querySelector(`.gc-msg[data-id="${this.menu}"]`);
       if (again) box.scrollTop = again.offsetTop - heldY; else if (stick) box.scrollTop = box.scrollHeight;
     },
@@ -11654,9 +11860,15 @@
       if (me && me.can) {
         foot.innerHTML = `<div class="gc-replying" hidden></div>
           <div class="gc-emojis" hidden role="group" aria-label="Emoji">${this.EMOJIS.map(e => `<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('')}</div>
-          <form class="gc-form"><button type="button" class="gc-emo-btn" data-gc-emoji aria-label="Emoji" title="Emoji" aria-expanded="false">😊</button><textarea class="input gc-input" rows="1" maxlength="${this.max || 200}" placeholder="Write a message… (@name to mention)" aria-label="Write a message" autocomplete="off" enterkeyhint="send"></textarea><button class="btn-roll small gc-send${genClass()}">Send</button></form>`;
+          <form class="gc-form"><button type="button" class="gc-emo-btn" data-gc-emoji aria-label="Emoji" title="Emoji" aria-expanded="false">😊</button>${me.owner ? '<button type="button" class="gc-emo-btn" data-gc-pic aria-label="Send an image" title="Send an image (only you can, for now)">📷</button><input type="file" accept="image/*" class="gc-pic-file" hidden>' : ''}<textarea class="input gc-input" rows="1" maxlength="${this.max || 200}" placeholder="Write a message… (@name to mention)" aria-label="Write a message" autocomplete="off" enterkeyhint="send"></textarea><button class="btn-roll small gc-send${genClass()}">Send</button></form>`;
         const i = foot.querySelector('.gc-input'); i.value = draft; this.fit(i); if (had) i.focus();
         this.setReply(this.reply); this.toggleEmoji(this.emojiOpen);
+        const pic = foot.querySelector('.gc-pic-file'); if (pic) pic.onchange = () => { const f = pic.files && pic.files[0]; pic.value = ''; this.sendPic(f); };
+        // Ctrl+V d'une image dans la zone de texte (Sacha, 2026-11-10) : même envoi que le bouton 📷, créateur seulement.
+        if (me.owner) i.addEventListener('paste', e => {
+          const it = [...(e.clipboardData ? e.clipboardData.items : [])].find(x => x.kind === 'file' && /^image\//.test(x.type));
+          if (it) { e.preventDefault(); this.sendPic(it.getAsFile()); }
+        });
         return;
       }
       this.reply = null; this.emojiOpen = false;
@@ -11666,6 +11878,31 @@
         : `To write here, make ${me.need} rolls (you have ${fmt(me.rolls)}).`;
       const wl = me && me.reason === 'muted' && this.MUTE_WHY.find(w => w[0] === me.muteWhy); // raison du silence (Sacha, 2026-11-01)
       foot.innerHTML = `<p class="gc-why">${esc(why)}</p>${wl ? `<p class="gc-why"><span>Reason:</span> <b>${wl[1]}</b></p>` : ''}${me && me.reason === 'google' ? '<button class="btn ghost small" data-gc="google">⚙️ Link Google</button>' : ''}`;
+    },
+    // Image dans le chat global (Sacha, 2026-11-09) : seulement le créateur pour l'instant (bouton 📷, refus côté serveur
+    // pour les autres). Réduite comme dans les messages privés (shrinkImage), avec le texte écrit s'il y en a.
+    async sendPic(f) {
+      if (!f || this.busy) return;
+      let img;
+      try { img = await shrinkImage(f); } catch (err) { toast('This image could not be read: try another one'); return; }
+      const input = this.el.querySelector('.gc-input'), text = input ? input.value.trim() : '';
+      this.busy = true;
+      try {
+        const d = await Online.global('gcSend', { text, img, since: this.last(), del: this.del, ...(this.reply ? { replyTo: this.reply.id } : {}) });
+        if (input) { input.value = ''; this.fit(input); }
+        this.apply(d); this.list().scrollTop = this.list().scrollHeight; this.setReply(null);
+      } catch (err) { toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again', 4500); }
+      finally { this.busy = false; }
+    },
+    // Images du chat lues une fois puis gardées en mémoire (7 jours sur le serveur).
+    loadPics() {
+      this.pics = this.pics || new Map();
+      this.list().querySelectorAll('img[data-gc-img]:not([src])').forEach(im => {
+        const id = im.dataset.gcImg;
+        if (this.pics.has(id)) { im.src = this.pics.get(id); return; }
+        Online.global('gcImg', { id }).then(r => { this.pics.set(id, r.image); this.list().querySelectorAll(`img[data-gc-img="${id}"]`).forEach(x => { x.src = r.image; }); })
+          .catch(() => { im.replaceWith(Object.assign(document.createElement('i'), { className: 'gc-gone', textContent: '🖼️ image expired' })); });
+      });
     },
     async send() {
       const input = this.el.querySelector('.gc-input'); if (!input || this.busy) return;
@@ -11699,6 +11936,8 @@
       if (e.target.closest('[data-gc-unreply]')) { this.setReply(null); return; }
       const emo = e.target.closest('[data-emoji]'); if (emo) { this.insertEmoji(emo.dataset.emoji); return; }
       if (e.target.closest('[data-gc-emoji]')) { this.toggleEmoji(); return; }
+      if (e.target.closest('[data-gc-pic]')) { const f = this.el.querySelector('.gc-pic-file'); if (f) f.click(); return; }
+      { const pic = e.target.closest('.gc-img'); if (pic) { pic.classList.toggle('big'); return; } }
       if (this.emojiOpen && !e.target.closest('.gc-emojis, .gc-input')) this.toggleEmoji(false);
       const menu = e.target.closest('[data-gc-menu]');
       if (menu) { const id = menu.closest('.gc-msg').dataset.id; this.menu = this.menu === id ? null : id; this.muting = null; this.drawList(); return; }

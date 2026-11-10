@@ -14614,14 +14614,224 @@ html[data-last-tier="infinite"], .num-card[data-tier="infinite"], [data-tier="in
 .ch-lobby .pkr-row .btn { max-width: 100%; }
 @media (max-width: 420px) { .ch-lobby .seg button { padding: .45rem .5rem; } }
 
+/* ---------------------------------------------------------------- finitions de skins (Sacha, 2026-11-09)
+   Une matière posée par-dessus n'importe quel skin possédé, pour ceux qui ont tout : Foil (film holographique),
+   Gold (cadre doré à la feuille), Prismatic (opale irisée). Un élément enfant <i class="sk-fin"> (le ::before de la
+   carte sert déjà à des dizaines de skins) ; ses ::before / ::after sont à nous. Les chiffres restent lisibles : la
+   couche est fine, en mélange doux, et ne bouge vraiment qu'au tirage et à la révélation (.fin-hit). */
+@property --fin-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.num-card > .sk-fin { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3; overflow: hidden; }
+.sk-fin::before, .sk-fin::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+/* Foil : grain diagonal du film + bande arc-en-ciel qui glisse ; au tirage, la lumière accroche (plus vite). */
+/* Couleurs semi-transparentes sans mode de mélange : « overlay » ne montrait rien sur les skins presque noirs (Matrix,
+   Nixie), « screen » rien sur les cartes claires (thème clair). Le grain alterne un trait clair et un trait sombre. */
+.fin-1 > .sk-fin {
+  background: repeating-linear-gradient(125deg, rgba(255, 255, 255, .06) 0 1.5px, rgba(60, 70, 110, .05) 1.5px 3px, transparent 3px 6px);
+  box-shadow: inset 0 0 0 1px rgba(170, 210, 255, .45);
+}
+.fin-1 > .sk-fin::before {
+  background: linear-gradient(115deg, transparent 28%, rgba(110, 180, 255, .2) 40%, rgba(255, 130, 220, .24) 50%, rgba(120, 240, 170, .2) 60%, transparent 72%);
+  background-size: 320% 100%;
+  animation: fin-sweep 5s linear infinite;
+}
+/* Gold : biseau doré (clair dessus, sombre dessous), quatre rivets, un reflet lent qui passe sur le métal. */
+.fin-2 > .sk-fin {
+  box-shadow: inset 0 0 0 2px #f4d58a, inset 0 0 0 3.5px #9a6a14, inset 0 2px 0 3px rgba(255, 240, 190, .55), inset 0 0 14px rgba(240, 180, 60, .45);
+  background:
+    radial-gradient(circle at 7px 7px, #fff2c4 0 1.5px, #c8902a 2.2px 3px, transparent 3.6px),
+    radial-gradient(circle at calc(100% - 7px) 7px, #fff2c4 0 1.5px, #c8902a 2.2px 3px, transparent 3.6px),
+    radial-gradient(circle at 7px calc(100% - 7px), #fff2c4 0 1.5px, #c8902a 2.2px 3px, transparent 3.6px),
+    radial-gradient(circle at calc(100% - 7px) calc(100% - 7px), #fff2c4 0 1.5px, #c8902a 2.2px 3px, transparent 3.6px);
+}
+.fin-2 > .sk-fin::before {
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 236, 170, .75) 48%, rgba(255, 255, 255, .9) 50%, rgba(255, 236, 170, .75) 52%, transparent 62%);
+  background-size: 360% 100%;
+  mix-blend-mode: overlay;
+  animation: fin-sweep 7s cubic-bezier(.6, 0, .4, 1) infinite;
+}
+/* Prismatic : bord arc-en-ciel qui tourne (anneau découpé au masque), voile irisé, éclats qui scintillent. */
+.fin-3 > .sk-fin { padding: 2.5px; background: conic-gradient(from var(--fin-a), #ff5f6d, #ffc371, #f9f871, #5ef2a0, #48c6ef, #6f86d6, #c471ed, #ff5f6d);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: fin-turn 6s linear infinite; overflow: visible; }
+.fin-3 > .sk-fin::before { inset: 2.5px; background: linear-gradient(120deg, rgba(255, 95, 109, .35), rgba(249, 248, 113, .3), rgba(94, 242, 160, .3), rgba(72, 198, 239, .35), rgba(196, 113, 237, .35), rgba(255, 95, 109, .35));
+  background-size: 300% 300%; mix-blend-mode: soft-light; animation: fin-drift 9s ease-in-out infinite alternate; }
+.num-card.fin-3 { --fin-sparkle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 0C5.4 3.6 6.4 4.6 10 5 6.4 5.4 5.4 6.4 5 10 4.6 6.4 3.6 5.4 0 5 3.6 4.6 4.6 3.6 5 0z' fill='%23fff'/%3E%3C/svg%3E"); }
+/* Les éclats vivent sur un 2e calque de la carte : l'anneau masqué ne peut pas les porter. */
+.fin-3 > .sk-fin + .sk-fin2 { position: absolute; inset: 0; pointer-events: none; z-index: 3; border-radius: inherit;
+  /* Étoiles à 4 branches sur les bords seulement : au milieu, des points se lisaient comme des virgules (« 3.7 »). */
+  background: var(--fin-sparkle) 4% 14% / 10px 10px no-repeat, var(--fin-sparkle) 97% 18% / 8px 8px no-repeat, var(--fin-sparkle) 93% 88% / 9px 9px no-repeat, var(--fin-sparkle) 6% 90% / 7px 7px no-repeat;
+  filter: drop-shadow(0 0 1.2px rgba(70, 30, 130, .75)); /* lisibles aussi sur une carte claire */
+  animation: fin-twinkle 2.4s ease-in-out infinite; }
+@keyframes fin-sweep { 0% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
+@keyframes fin-turn { to { --fin-a: 360deg; } }
+@keyframes fin-drift { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+@keyframes fin-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+/* Pendant le tirage : la lumière accroche, tout va plus vite. */
+.num-card.charging.fin-1 > .sk-fin::before { animation-duration: 1.1s; }
+.num-card.charging.fin-2 > .sk-fin::before { animation-duration: 1.4s; }
+.num-card.charging.fin-3 > .sk-fin { animation-duration: 1.2s; }
+/* Révélation (.fin-hit, posée quand le tirage est noté) : Foil = un éclat net balaie la carte ; Gold = le cadre « sonne »
+   (flash doré du biseau) ; Prismatic = gerbe d'éclats et anneau qui s'embrase. Anticipation, impact, retour. */
+.fin-hit > .sk-fin::after { animation: fin-glint .7s cubic-bezier(.2, .7, .3, 1) both; }
+.fin-1.fin-hit > .sk-fin::after { background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .55) 50%, transparent 58%); background-size: 300% 100%; mix-blend-mode: screen; animation-name: fin-glint-sweep; }
+.fin-2.fin-hit > .sk-fin::after { box-shadow: inset 0 0 0 3px #fff6d8, inset 0 0 22px rgba(255, 210, 90, .9); animation-name: fin-ring; }
+.fin-3.fin-hit > .sk-fin2 { animation: fin-burst .75s cubic-bezier(.3, 1.6, .5, 1) both, fin-twinkle 2.4s ease-in-out .75s infinite; }
+@keyframes fin-glint-sweep { 0% { background-position: 120% 0; opacity: 0; } 15% { opacity: 1; } 100% { background-position: -40% 0; opacity: 0; } }
+@keyframes fin-ring { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fin-burst { 0% { transform: scale(.6); opacity: 0; } 35% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); opacity: .8; } }
+.room-stage.many .sk-fin::before, .room-stage.many .sk-fin, .room-stage.many .sk-fin2 { animation: none; }
+/* Petites cartes (classements, chat) : un biseau plus fin et pas de rivets ni d'étoiles, qui mangeraient les chiffres. */
+.num-card.sm.fin-2 > .sk-fin { background: none; box-shadow: inset 0 0 0 1.5px #f4d58a, inset 0 0 6px rgba(240, 180, 60, .45); }
+.num-card.sm > .sk-fin2 { display: none; }
+.num-card.sm.fin-3 > .sk-fin { padding: 1.5px; }
+
+/* ---------------------------------------------------------------- boutique refaite (Sacha, 2026-11-09 : « trop de
+   skins, on ne sait pas où regarder ») : en-tête sur une ligne, 6 onglets, filtres et tri des skins, tuiles compactes,
+   fiche d'un skin. Préfixe shp-. */
+.shp-head { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .7rem; }
+.shp-head .page-title { margin: 0; }
+.shp-head .shop-search { flex: 0 1 22rem; margin-left: 1rem; }
+.shp-wallet { margin-left: auto; display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .5rem .4rem .9rem; border-radius: 999px; border: 1px solid #eab308; background: linear-gradient(180deg, rgba(234, 179, 8, .16), rgba(234, 179, 8, .04)); }
+.shp-wallet b { font-size: 1.05rem; color: var(--prose); }
+.shp-wallet .case-odds { font-size: .85rem; padding: 0 .35rem; }
+/* Barre en verre dépoli (Sacha, 2026-11-09 : « reste noire, ne s'adapte pas au fond ») : le fond d'écran se voit à
+   travers, flouté, au lieu d'une bande de la couleur du site. */
+.shp-nav { position: sticky; top: calc(var(--topbar-h, 0px) + .4rem); z-index: 6; display: flex; gap: .4rem; overflow-x: auto; scrollbar-width: none; margin: .4rem 0 .9rem; padding: .35rem; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface); background: color-mix(in srgb, var(--surface) 76%, transparent); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); box-shadow: 0 6px 20px rgba(0, 0, 0, .12); }
+.shp-nav::-webkit-scrollbar { display: none; }
+html.perf .shp-nav { background: color-mix(in srgb, var(--surface) 90%, transparent); } /* mode performance : pas de flou, donc moins transparent */
+.shp-nav button { flex: none; display: inline-flex; align-items: center; gap: .4rem; padding: .5rem .9rem; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--prose-2); font: 700 .86rem var(--font-sans); cursor: pointer; white-space: nowrap; transition: border-color .15s, color .15s, background .15s; }
+.shp-nav button i { font-style: normal; }
+.shp-nav button small { font: 600 .72rem var(--font-mono); color: var(--muted); }
+.shp-nav button:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); color: var(--prose); }
+.shp-nav button.on { background: var(--prose); color: var(--surface); border-color: var(--prose); }
+.shp-nav button.on small { color: inherit; opacity: .6; }
+.shp-tools[hidden] { display: none; }
+.shp-tools { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .5rem .8rem; margin: 0 0 .6rem; }
+.shp-chips { display: flex; gap: .4rem; flex-wrap: wrap; }
+.shp-chip { display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .7rem; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface); color: var(--prose-2); font: 600 .8rem var(--font-sans); cursor: pointer; }
+.shp-chip i { width: .55rem; height: .55rem; border-radius: 50%; }
+.shp-chip[data-chip="Legendary"] i { background: #ffd700; } .shp-chip[data-chip="Epic"] i { background: #eb4b4b; } .shp-chip[data-chip="Rare"] i { background: #d32ce6; } .shp-chip[data-chip="Uncommon"] i { background: #8847ff; } .shp-chip[data-chip="Common"] i { background: #4b69ff; }
+.shp-chip.on { border-color: #8b7bff; color: var(--prose); background: rgba(139, 123, 255, .14); }
+.shp-sort { display: inline-flex; align-items: center; gap: .4rem; font: 600 .8rem var(--font-sans); color: var(--muted); }
+.shp-sort select { padding: .35rem .6rem; width: auto; font-size: .82rem; }
+.shp-prog { grid-column: 1 / -1; display: flex; align-items: center; gap: .6rem; font-size: .8rem; color: var(--muted); }
+.shp-bar { flex: 0 0 min(14rem, 40%); height: .38rem; border-radius: 99px; background: var(--outline); overflow: hidden; }
+.shp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #8b7bff, #c084fc); border-radius: inherit; }
+.shp-prog b { color: var(--prose-2); font-size: .8rem; }
+.shop-own { margin: 0 0 .5rem; }
+/* Grille et tuiles compactes */
+.skin-grid.shp-grid { grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: .7rem; }
+.shp-tile { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: .35rem; padding: .85rem .7rem .65rem; border: 1px solid var(--outline); border-radius: .9rem; background: var(--surface); cursor: pointer; text-align: left; overflow: hidden; transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.shp-tile::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; background: var(--rar, var(--outline)); }
+.shp-tile:hover, .shp-tile:focus-visible { transform: translateY(-2px); border-color: var(--outline-strong); box-shadow: 0 8px 22px rgba(0, 0, 0, .18); outline: none; }
+.shp-tile.equipped { border-color: #8b7bff; box-shadow: 0 0 0 1.5px #8b7bff inset; }
+.shp-tile[hidden], .shp-tile.shp-off, .shp-tile.shp-fold { display: none; }
+.shp-pv { display: flex; justify-content: center; min-height: 3.6rem; align-items: center; }
+.shp-pv .num-card.md { font-size: 1.55rem; min-width: 0; padding: .3rem .75rem; }
+.shp-tile .skin-name { display: block; }
+.shp-tile .skin-name b { display: block; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shp-desc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* pour la recherche seulement */
+.shp-foot { display: flex; align-items: center; gap: .35rem; min-height: 1.2rem; }
+.shp-price { font-weight: 800; font-size: .86rem; color: #b45309; }
+.shp-price.short { opacity: .55; }
+:root[data-theme="dark"] .shp-price { color: #fcd34d; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shp-price { color: #fcd34d; } }
+.shp-have { font-size: .78rem; font-weight: 700; color: var(--success, #16a34a); }
+.shp-eq { font-size: .78rem; font-weight: 800; color: #8b7bff; }
+.shp-note { font-size: .74rem; font-weight: 700; color: var(--muted); }
+.shp-marks { margin-left: auto; display: inline-flex; gap: .15rem; font-size: .8rem; }
+.shp-marks i { font-style: normal; }
+.shp-tile .limited-clock { display: block; text-align: center; font-size: .62rem; }
+.shp-group { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin: .9rem 0 .1rem; }
+.shp-group:first-child { margin-top: 0; }
+.shp-group h3, .shp-sec-head h3 { margin: 0; font: 800 .82rem var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--prose); }
+.shp-more { margin-left: auto; padding: .25rem .55rem; border: 0; background: none; color: #7c6cf0; font: 700 .8rem var(--font-sans); cursor: pointer; border-radius: .5rem; }
+.shp-more:hover { background: rgba(139, 123, 255, .12); }
+/* Featured */
+.shp-sec { margin: 1.1rem 0 0; }
+.shp-sec-head { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.shp-row { display: flex; gap: .7rem; overflow-x: auto; scroll-snap-type: x proximity; padding: .1rem .1rem .6rem; scrollbar-width: thin; }
+.shp-row .shp-tile { flex: 0 0 11.5rem; scroll-snap-align: start; }
+/* Fiche d'un skin */
+.modal.shp-modal { max-width: 34rem; }
+.shp-sheet { display: grid; gap: .65rem; }
+.shp-sheet-pv { display: flex; justify-content: center; padding: .6rem 0 .3rem; }
+.shp-sheet h2 { margin: 0; }
+.shp-meta { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; }
+.shp-meta > span { padding: .2rem .55rem; border-radius: 999px; background: var(--surface-dim); color: var(--prose-2); }
+.shp-meta .shp-rar { color: var(--rar); border: 1px solid var(--rar); background: transparent; font-weight: 800; }
+.shp-meta .own-count:empty { display: none; }
+.shp-text { margin: 0; color: var(--prose-2); }
+.shp-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.shp-actions .btn-roll { flex: 1; min-width: 10rem; text-align: center; text-decoration: none; }
+.shp-fins { border-top: 1px solid var(--outline); padding-top: .7rem; }
+.shp-fins h4 { margin: 0 0 .55rem; font: 800 .78rem var(--font-sans); letter-spacing: .08em; text-transform: uppercase; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.shp-fins h4 .panel-note { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.shp-fin-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.shp-fin { display: grid; justify-items: center; gap: .35rem; padding: .6rem .3rem; border: 1px solid var(--outline); border-radius: .7rem; font-size: .82rem; }
+.shp-fin.next { border-color: #8b7bff; }
+.shp-fin.have { background: var(--surface-dim); }
+.shp-fin .num-card.sm { font-size: 1rem; }
+@media (max-width: 640px) {
+  .shp-head .shop-search { order: 3; flex: 1 1 100%; margin-left: 0; }
+  .shp-tools { grid-template-columns: 1fr; }
+  .shp-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: .1rem; }
+  .shp-chip { flex: none; }
+  .skin-grid.shp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .shp-tile { padding: .7rem .5rem .55rem; }
+  .shp-pv { min-height: 3rem; }
+  .shp-pv .num-card.md { font-size: 1.12rem; padding: .25rem .5rem; }
+  .shp-row .shp-tile { flex-basis: 44%; }
+  .shp-fin-row { gap: .35rem; }
+}
+.shp-jump { display: flex; gap: .45rem; flex-wrap: wrap; margin: 0 0 .7rem; }
+.shp-jump[hidden] { display: none; }
+.shp-jump button { padding: .4rem .8rem; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface); color: var(--prose-2); font: 700 .82rem var(--font-sans); cursor: pointer; }
+.shp-jump button:hover { border-color: var(--outline-strong); color: var(--prose); }
+#d-buttons-panel, #d-emotes-panel, #d-sounds-panel { scroll-margin-top: 4.5rem; }
+.shp-guest { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin: 0 0 .6rem; padding: .6rem .8rem; border-radius: .8rem; border: 1px solid rgba(139, 123, 255, .45); background: rgba(139, 123, 255, .1); font-weight: 600; }
+.shp-guest[hidden] { display: none; }
+.shp-guest .btn-roll { margin-left: auto; text-decoration: none; }
+/* Images du chat global (créateur seulement, 2026-11-09) */
+.gc-img { display: block; max-width: min(100%, 22rem); max-height: 15rem; margin: .3rem 0 .15rem; border-radius: .6rem; border: 1px solid var(--outline); cursor: zoom-in; object-fit: contain; background: var(--surface-dim); }
+.gc-img:not([src]) { width: 12rem; height: 7rem; }
+.gc-img.big { max-width: 100%; max-height: none; cursor: zoom-out; }
+.gc-big .gc-img { max-width: min(100%, 30rem); max-height: 22rem; }
+.gc-gone { display: block; font-size: .78rem; color: var(--muted); }
+/* Onglet Staff de la page Owner (2026-11-09) */
+.st-note { margin: 0 0 .8rem; }
+.st-card { display: grid; gap: .6rem; }
+.st-card .o-report-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.st-dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--outline-strong); flex: none; }
+.st-on .st-dot { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .2); }
+.st-mid .st-dot { background: #f59e0b; }
+.st-off { opacity: .78; }
+.st-roles { font-size: .78rem; font-weight: 700; color: var(--prose-2); }
+.st-card .o-report-head .panel-note { margin-left: auto; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .5rem; }
+.st-grid > div { display: grid; gap: .1rem; padding: .45rem .6rem; border-radius: .6rem; background: var(--surface-dim); }
+.st-grid b { font-size: 1.05rem; color: var(--prose); }
+.st-grid span { font-size: .72rem; color: var(--muted); }
+.st-bars { display: flex; align-items: flex-end; gap: .3rem; height: 2.6rem; }
+.st-bars i { flex: 1; min-height: 3px; border-radius: .25rem .25rem 0 0; background: linear-gradient(180deg, #8b7bff, #6d5ce8); }
+.st-bars i.zero { background: var(--outline); }
+.st-days { display: flex; gap: .3rem; margin-top: -.35rem; }
+.st-days span { flex: 1; text-align: center; font-size: .66rem; color: var(--muted); }
+/* Fonds d'écran rangés comme les skins (2026-11-09) */
+.shp-tile.wall .shp-pv, .shp-tile.wall-none .shp-pv { min-height: 0; }
+.shp-tile .wall-preview { height: 4.6rem; margin: 0; }
+.shp-sheet-pv .shp-wall-big { height: 11rem; margin: 0; border-radius: .8rem; box-shadow: 0 0 0 2px var(--rar); }
+@media (max-width: 640px) { .shp-tile .wall-preview { height: 3.6rem; } .shp-sheet-pv .shp-wall-big { height: 8rem; } }
+.shp-actions .shp-cta { flex: 1; min-width: 10rem; text-align: center; justify-content: center; text-decoration: none; font-weight: 800; border-color: #8b7bff; background: rgba(139, 123, 255, .14); color: var(--prose); }
+.shp-actions .shp-cta:hover { background: rgba(139, 123, 255, .24); }
+.shp-chip[hidden] { display: none; }
 
 /* Agenda iPad fix: keep Moi, sound, coins, language and settings as separate controls. */
 @media (max-width: 1079px) {
   .topbar-left { flex: 1 1 auto; min-width: 0; }
-  /* La navigation et les contrôles ne partagent plus une largeur variable :
-     une ligne complète empêche l'avatar et le solde de se recouvrir. */
   .topbar-right { flex: 1 0 100%; width: 100%; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; gap: .4rem; }
   .topbar-right > * { flex: 0 0 auto; }
   .hdr-coins { flex: 0 0 auto; }
   .player-btn { flex: 0 1 auto; min-width: 0; max-width: 11rem; }
 }
+
