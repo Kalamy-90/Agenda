@@ -12,7 +12,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RNG∞</title>
-  <meta name="description" content="Infinite version of rngdle.com (https://www.rngdle.com): roll a number from 0 to 1,000,000, earn badges and XP, track your history and climb the leaderboard with friends.">
+  <meta name="description" content="Roll a number from 0 to 1,000,000 and see how rare it is: hundreds of badges, live duels, skins, daily quests. Free, in your browser, no download.">
+  <!-- Partage et moteurs (revue du 2026-11-10) : aperçu du lien sur Discord, WhatsApp, X… L'image est rendue depuis la
+       carte de l'accueil (123321) ; pas de nombre de badges en dur, il change. Le crédit à rngdle.com reste en bas de page. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RNG∞">
+  <meta property="og:title" content="RNG∞ — Roll a number, collect badges">
+  <meta property="og:description" content="Roll a number from 0 to 1,000,000 and see how rare it is: hundreds of badges, live duels, skins, daily quests. Free, in your browser, no download.">
+  <meta property="og:url" content="https://rng-infinite.com/">
+  <meta property="og:image" content="https://rng-infinite.com/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The number 123321 on a card with its badges: Palindrome, Turtle, Three Pair">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RNG∞ — Roll a number, collect badges">
+  <meta name="twitter:description" content="Roll a number from 0 to 1,000,000 and see how rare it is: hundreds of badges, live duels, skins, daily quests. Free, in your browser, no download.">
+  <meta name="twitter:image" content="https://rng-infinite.com/img/og.png">
+  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111017" media="(prefers-color-scheme: dark)">
   <!-- Icône du site (Sacha, 2026-11-08 : « notre dé » à côté du lien dans Google, qui ne lit pas une icône en data: ni
        un emoji). Le dé fait avec ChatGPT par Sacha (chatgpt-refs/dice.webp), décliné en .ico 16/32/48 et en PNG ; Google
        veut un multiple de 48 px. -->
@@ -23,8 +40,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&family=Press+Start+2P&family=Graduate&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=agenda-20261110">
-  <link rel="stylesheet" href="css/premium.css?v=be60aee878">
+  <link rel="stylesheet" href="css/style.css?v=agenda-20261111">
+  <link rel="stylesheet" href="css/premium.css?v=agenda-premium-20261111">
   <link rel="stylesheet" href="css/buttons.css?v=5fec2c8645">
   <script>
     // Thème appliqué avant le rendu pour éviter le flash.
@@ -129,7 +146,9 @@
   <button class="gh-corner coffee-corner idea-corner" data-idea title="Suggest an idea" aria-label="Suggest an idea">💡</button>
   <button class="gh-corner coffee-corner" data-coffee title="Buy me a coffee" aria-label="Buy me a coffee">☕</button>
   </div>
-  <div id="toast" class="toast" hidden></div>
+  <!-- Lecteurs d'écran (revue du 2026-11-10) : les toasts sont annoncés, et #sr-live dit le résultat d'un tirage. -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="sr-live" class="sr-only" aria-live="polite"></div>
   <canvas id="fx" class="fx-canvas"></canvas>
 
   <noscript><p class="noscript">RNG∞ needs JavaScript to roll.</p></noscript>
@@ -139,12 +158,12 @@
   <script src="js/config.js?v=d439b8fdc7"></script>
   <script src="js/engine.js?v=1453135065"></script>
   <script src="js/chess.js?v=7064dda0f0"></script>
-  <script src="js/shop.js?v=9c334b4f62"></script>
+  <script src="js/shop.js?v=539f2ef9c3"></script>
   <script src="js/sharecard.js?v=2075d748b2"></script>
-  <script src="js/emotes.js?v=25dc71faa5"></script>
-  <script src="js/quests.js?v=847f81080c"></script>
-  <script src="js/i18n.js?v=276091f42e"></script>
-  <script src="js/achievements.js?v=2ffa86885a"></script>
+  <script src="js/emotes.js?v=9ddb08f477"></script>
+  <script src="js/quests.js?v=4111d0ca35"></script>
+  <script src="js/i18n.js?v=b21bd27eb4"></script>
+  <script src="js/achievements.js?v=7e218566d7"></script>
   <script src="js/store.js?v=6cfb91fb3c"></script>
   <script src="js/synth.js?v=9c48da3eb3"></script>
   <script src="js/sound.js?v=b4284e8de0"></script>
@@ -153,6 +172,6 @@
   <script src="js/wallfx.js?v=b348ceaf07"></script>
   <!-- Données du mode difficile : jamais lues ici (type text/plain), chargées par js/app.js au premier passage en Hard. -->
   <script type="text/plain" id="hard-data" src="js/hard-data.js?v=e2e66b6046"></script>
-  <script src="js/app.js?v=6cb207714f"></script>
+  <script src="js/app.js?v=cb97665772"></script>
 </body>
 </html>

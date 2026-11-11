@@ -69,6 +69,9 @@
   // Série de quêtes (idée d'un joueur, 2026-10-16) : un jour compte quand ses 5 quêtes sont réclamées. Bonus « tout fini » :
   // 50 pièces le 1er jour, +25 par jour de série, plafonné à 300 (11 jours et plus) ; en plus, 500 au 7e jour et 2 000 au 30e.
   const QUEST_STREAK_CAP = 11;
+  // Série de quêtes validée à ALL_DONE_NEED quêtes sur 5 (revue du 2026-11-10) : une des 5 est toujours une quête du
+  // casino, et un enfant ne doit pas être obligé de parier chaque jour pour garder sa série. La 5e reste réclamable.
+  const ALL_DONE_NEED = 4;
   const allDoneReward = streak => 50 + 25 * (Math.min(QUEST_STREAK_CAP, Math.max(1, streak)) - 1) + (streak === 7 ? 500 : 0) + (streak === 30 ? 2000 : 0);
 
   // Niveaux (idée de PRISMA123, 2026-10-16) : le niveau monte avec l'XP à vie (stats.xpLife). Niveau L dès L² × 200 000 XP :
@@ -130,7 +133,7 @@
   // Coffres prêts à ouvrir : ceux d'après les déjà ouverts dont le palier est atteint.
   const chestsReady = (days, opened) => CHESTS.slice(Math.max(0, num(opened))).filter(c => num(days) >= c.at);
 
-  const api = { REBIRTHS, rebirthOf, REROLLS_PER_WEEK, rerollsLeft, swapsFor, WEEK_POOL, ofWeek, CHESTS, chestsReady, POOL, byId, ofDay, progress, dailyReward, nextStreak, dayBefore, STREAK_CAP, allDoneReward, QUEST_STREAK_CAP, levelOf, xpForLevel, levelReward, LEVEL_XP, catchUp, CATCHUP };
+  const api = { ALL_DONE_NEED, REBIRTHS, rebirthOf, REROLLS_PER_WEEK, rerollsLeft, swapsFor, WEEK_POOL, ofWeek, CHESTS, chestsReady, POOL, byId, ofDay, progress, dailyReward, nextStreak, dayBefore, STREAK_CAP, allDoneReward, QUEST_STREAK_CAP, levelOf, xpForLevel, levelReward, LEVEL_XP, catchUp, CATCHUP };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGQuests = api;
 })(typeof window !== 'undefined' ? window : globalThis);

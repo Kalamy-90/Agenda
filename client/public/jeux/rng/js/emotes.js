@@ -127,6 +127,14 @@
         <rect x="81" y="54" width="6" height="28" rx="3" fill="#92400e" ${S} stroke-width="2.6"/>
         <path d="M81 55 V26 Q81 20 87 18 Q91 28 89 40 Q88 50 87 55 Z" fill="#e2e8f0" ${S} stroke-width="2.6"/>
         <path d="M84 24 V50" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></g>`),
+    // Disappointed (idée d'Arlo, 2026-11-11) : écusson gris-bleu, paupières tombantes et regard vers le bas, sourcils
+    // relevés au milieu, petite moue ; il s'affaisse en soupirant et un petit nuage de soupir s'échappe.
+    disappointed: () => wrap(`${badge('#64748b', '#cbd5e1')}
+      <g class="em em-sigh">${cube()}
+        ${[40, 60].map(x => `<circle cx="${x}" cy="46" r="6.2" fill="#fff" ${S} stroke-width="3"/><circle cx="${x}" cy="49" r="2.4" fill="${INK}"/><path d="M${x + 6.6} 46 A6.6 6.6 0 0 0 ${x - 6.6} 46 Z" fill="#fff6e6" ${S} stroke-width="3"/>`).join('')}
+        <path d="M33 37 L45 33" fill="none" ${S} stroke-width="3.2"/><path d="M67 37 L55 33" fill="none" ${S} stroke-width="3.2"/>
+        <path d="M42 64 Q50 58 58 64" fill="none" ${S} stroke-width="3.4"/></g>
+      ${puff(68, 66, 'em-steam', 'animation-duration:2.4s !important;animation-delay:.9s')}`),
   };
 
   const cache = new Map();

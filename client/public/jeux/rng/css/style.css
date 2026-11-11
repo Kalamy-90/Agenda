@@ -16,7 +16,7 @@
   --outline-strong: #9ca3af;
   --prose: #111827;
   --prose-2: #4b5563;
-  --prose-3: #9ca3af;
+  --prose-3: #6b7280; /* revue du 2026-11-10 : #9ca3af faisait 2,5:1 sur blanc pour tout le texte secondaire ; thème sombre inchangé */
   --muted: #6b7280;
   --qmark: #c7c7c7;
 
@@ -522,6 +522,7 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
   text-transform: uppercase;
   color: var(--prose-2);
 }
+a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était souligné, pas un bouton .btn */
 .btn:hover { color: var(--prose); border-color: var(--outline-strong); }
 .btn.danger { color: var(--danger); }
 .btn.ghost { border-color: transparent; background: transparent; }
@@ -857,6 +858,7 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 }
 .modal-close { position: absolute; top: .6rem; right: .6rem; border: 0; background: transparent; font-size: 1.3rem; line-height: 1; color: var(--prose-3); padding: .3rem .5rem; }
 .modal-close:hover { color: var(--prose); }
+.modal:focus { outline: none; } /* revue du 2026-11-10 : la fenêtre reçoit le curseur quand son contenu se redessine, sans cadre autour */
 .modal h2 { margin: 0 0 .8rem; font-size: 1rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
 .field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: 1rem; }
 .field label { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--prose-2); }
@@ -2643,7 +2645,9 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 .g-tab { display: grid; justify-items: center; gap: .15rem; padding: .7rem .3rem .6rem; border-radius: .8rem; border: 1px solid var(--outline); background: linear-gradient(180deg, var(--surface-raised), var(--surface)); color: var(--prose-2); font: 800 .72rem var(--font-sans); letter-spacing: .05em; text-transform: uppercase; cursor: pointer; transition: transform .14s var(--ease-out), box-shadow .2s ease, border-color .2s ease; }
 .g-tab i { font-style: normal; font-size: 1.5rem; line-height: 1; filter: grayscale(.5); transition: transform .2s var(--ease-snap), filter .2s ease; }
 .g-tab:hover { transform: translateY(-2px); border-color: var(--outline-strong); }
-.g-tab.on { color: #fde68a; border-color: #eab308; background: linear-gradient(180deg, rgba(234, 179, 8, .18), rgba(234, 179, 8, .04)), var(--surface); box-shadow: 0 0 0 1px rgba(234, 179, 8, .35), 0 0 22px rgba(234, 179, 8, .18); }
+/* revue du 2026-11-10 : le jaune pastel était écrit pour le sombre ; en clair, brun lisible (#92400e), le pastel reste sous .dark */
+.g-tab.on { color: #92400e; border-color: #eab308; background: linear-gradient(180deg, rgba(234, 179, 8, .18), rgba(234, 179, 8, .04)), var(--surface); box-shadow: 0 0 0 1px rgba(234, 179, 8, .35), 0 0 22px rgba(234, 179, 8, .18); }
+.dark .g-tab.on { color: #fde68a; }
 .g-tab.on i { filter: none; transform: scale(1.15); }
 /* Ordre des onglets (idée de jia jun, 2026-10-24) : mode « Reorder », flèches dans chaque onglet, glisser-déposer. */
 .g-order-row { display: flex; justify-content: flex-end; gap: .5rem; margin: -.45rem 0 .7rem; }
@@ -2739,7 +2743,8 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
 .d-wallet { margin: .45rem 0 0; font-weight: 700; color: var(--prose); }
 .g-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .g-wallet { display: grid; justify-items: end; padding: .45rem .9rem; border-radius: .7rem; border: 1px solid #eab308; background: linear-gradient(180deg, rgba(234, 179, 8, .16), rgba(234, 179, 8, .04)); box-shadow: 0 0 18px rgba(234, 179, 8, .15); }
-.g-wallet b { font-size: 1.25rem; color: #fde68a; }
+.g-wallet b { font-size: 1.25rem; color: #92400e; }
+.dark .g-wallet b { color: #fde68a; } /* revue du 2026-11-10 : jaune pâle sur jaune pâle en thème clair */
 @media (max-width: 560px) { .lb-tabs button { font-size: .6rem; padding-inline: .1rem; } }
 
 /* Les quatre ronds (nouveautés, GitHub, idée, café) : fixes dans les coins sur grand écran, où les marges sont vides ;
@@ -3044,7 +3049,8 @@ body.locked #mode-switch button { pointer-events: none; opacity: .45; }
   background: radial-gradient(120% 100% at 0% 0%, rgba(251, 113, 133, .14), transparent 60%), var(--surface); }
 .shop-pane ~ .fund-card, .page-wide > [data-fund-slot] .fund-card { max-width: none; margin: 0 0 1rem; }
 .fund-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
-.fund-head b { color: #fda4af; }
+.fund-head b { color: #be123c; }
+.dark .fund-head b { color: #fda4af; } /* revue du 2026-11-10 : rose pastel illisible en thème clair */
 .fund-bar { display: block; height: .6rem; margin: .45rem 0 .55rem; border-radius: 999px; background: var(--surface-raised); overflow: hidden; }
 .fund-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #fb7185, #f9a8d4, #fde68a); transition: width .8s ease; }
 .fund-card.reached { box-shadow: 0 0 18px rgba(251, 113, 133, .3); }
@@ -3310,6 +3316,39 @@ html.perf .rays, html.perf .vignette, html.perf .skin-fx-in, html.perf .skin-fx-
 @media (max-width: 720px) {
   .room-reacts { position: sticky; bottom: calc(var(--room-bar-h, 6rem) + .9rem); z-index: 14; width: fit-content; max-width: 100%; margin-inline: auto; padding: .3rem .45rem; border-radius: .9rem; background: color-mix(in srgb, var(--site-bg) 88%, transparent); backdrop-filter: blur(8px); }
 }
+/* Téléphones (revue du 2026-11-10) : les deux panneaux flottants (émotes, puis barre « Roll ») prenaient jusqu'à la
+   moitié de l'écran et recouvraient la carte de l'adversaire (375 px), voire la première (320 px, émotes sur 2 lignes).
+   Sous 560 px ils n'en font plus qu'un, .room-dock : les émotes sont une simple ligne au-dessus du bouton (elle défile
+   de côté au lieu de passer sur 2 lignes), et restent donc touchables sans faire défiler la page. Au-dessus de 560 px,
+   .room-dock ne crée pas de boîte : rien ne change. */
+.room-dock { display: contents; }
+@media (max-width: 560px) and (min-height: 641px) {
+  .room-dock { display: block; position: sticky; bottom: .4rem; z-index: 15; width: fit-content; max-width: 100%; margin: 1rem auto .6rem; padding: .4rem .6rem;
+    border: 1px solid var(--outline); border-radius: 1rem; background: color-mix(in srgb, var(--site-bg) 90%, transparent); backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+  .room-dock > .room-reacts { position: static; width: auto; margin: 0 0 .35rem; padding: 0; border-radius: 0; background: none; backdrop-filter: none; justify-content: safe center; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .room-dock > .room-reacts .react-btn { flex: none; }
+  .room-dock > .room-reacts .react-btn .emote { width: 34px; height: 34px; }
+  .room-dock > .room-actions { position: static; width: auto; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; backdrop-filter: none; box-shadow: none; }
+}
+/* Écran court (téléphone de 568 à 640 px de haut) : même un seul panneau avec les émotes couvrait la première carte.
+   Les émotes redeviennent une ligne normale sous les cartes ; seule la barre « Roll » reste accrochée en bas. */
+@media (max-width: 560px) and (max-height: 640px) {
+  .room-reacts { position: static; padding: 0; background: none; backdrop-filter: none; }
+  .room-actions { padding: .35rem .5rem .3rem; }
+  .room-actions .btn-roll { padding-block: .5rem; }
+  .room-actions .room-quit { margin-top: .3rem; padding: .25rem .45rem; font-size: .66rem; }
+  .room-actions .room-auto { margin-top: .3rem; font-size: .7rem; }
+}
+/* 320–380 px : « 🎲 TIRER LA MANCHE 2 » passait sur deux lignes et épaississait la barre. */
+@media (max-width: 380px) {
+  .room-actions .btn-roll { font-size: .86rem; letter-spacing: .02em; white-space: nowrap; }
+  /* « Quitter la partie » et « Tirage auto » tiennent sur une ligne (sinon le panneau gagne une ligne de 40 px au doigt) */
+  .room-actions .room-quit { padding: .25rem .45rem; font-size: .66rem; }
+  .room-actions .room-auto { font-size: .7rem; }
+}
+/* Une carte amenée à l'écran (Tab, lien, défilement automatique) s'arrête au-dessus du panneau accroché en bas et sous
+   la barre du haut, pas dessous. */
+@media (max-width: 720px) { .room-side { scroll-margin: 7.5rem 0 calc(var(--room-bar-h, 9rem) + 1rem); } }
 
 /* Tirage auto en solo : l'interrupteur et, à côté, la rareté qui l'arrête. Avertissement dans la fenêtre des idées. */
 .solo-auto-box { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .3rem .7rem; }
@@ -3733,7 +3772,9 @@ a.has-msg[href="#/friends"]::after { content: ''; position: absolute; top: .2rem
 
 /* Boutique : onglet des skins limités (bordure d'événement et compte à rebours). */
 .limited-panel { border-color: rgba(249, 115, 22, .45); box-shadow: 0 0 22px rgba(124, 58, 237, .18); }
-.limited-clock { font: 800 .68rem var(--font-mono); color: #f97316; letter-spacing: .04em; text-transform: uppercase; }
+/* revue du 2026-11-10 : orange foncé en clair (#f97316 faisait 2,8:1 sur blanc) */
+.dark .limited-clock { color: #f97316; }
+.limited-clock { font: 800 .68rem var(--font-mono); color: #c2410c; letter-spacing: .04em; text-transform: uppercase; }
 /* Onglet Limited rangé par événement (demandé par Sacha, 2026-11-05) : un bloc par événement en cours. */
 .lim-event { display: grid; gap: .7rem; }
 .lim-event + .lim-event { margin-top: 1.4rem; padding-top: 1.1rem; border-top: 1px dashed var(--outline); }
@@ -3976,7 +4017,8 @@ a.has-msg[href="#/friends"]::after { content: ''; position: absolute; top: .2rem
 
 /* Route des récompenses de niveau. */
 .quest.level { cursor: pointer; }
-.level-road-link { display: block; margin-top: .15rem; font-size: .66rem; font-weight: 700; color: #f59e0b; }
+.level-road-link { display: block; margin-top: .15rem; font-size: .66rem; font-weight: 700; color: #b45309; }
+.dark .level-road-link { color: #f59e0b; } /* revue du 2026-11-10 : #f59e0b faisait 2,15:1 sur blanc */
 .road { display: grid; gap: .3rem; max-height: min(60vh, 28rem); overflow-y: auto; padding-right: .2rem; }
 .road-step { display: grid; grid-template-columns: 2.4rem 1fr auto 1.6rem; align-items: center; gap: .5rem; padding: .45rem .6rem; border: 1px solid var(--outline); border-radius: .55rem; background: var(--surface); font-size: .78rem; }
 .road-n { font: 800 .9rem var(--font-mono); text-align: center; }
@@ -6086,6 +6128,11 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
 .pf-stat b { display: block; margin-top: .2rem; font: 800 1.25rem var(--font-mono, monospace); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-stat b small { font-size: .7em; color: var(--prose-3); }
 .pf-more { grid-area: more; font-size: .82rem; color: var(--prose-2); border-top: 1px dashed var(--outline); padding-top: .7rem; }
+/* Temps de jeu du profil (Sacha, 2026-11-10) : actif et AFK, deux temps à part. */
+.pf-time { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; margin-top: .6rem; }
+.pf-time-l { font-weight: 700; color: var(--prose); }
+.pf-time-v { display: inline-flex; align-items: center; gap: .3rem; padding: .18rem .55rem; border: 1px solid var(--outline); border-radius: 999px; background: var(--surface); white-space: nowrap; }
+.pf-time-v b { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--prose); }
 .pf-tabs { margin: 0 0 1rem; }
 .pf-tabs button small { opacity: .6; font-size: .8em; margin-left: .15rem; }
 .pf-tabs button i { font-style: normal; }
@@ -7711,6 +7758,8 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
 
 /* Images entre amis (2026-10-23) */
 .dm-pic { display: inline-grid; place-items: center; padding: 0 .6rem; cursor: pointer; font-size: 1rem; }
+/* Images en privé coupées (revue du 2026-11-10) : le bouton reste caché tant que le serveur ne dit pas qu'on peut. */
+.dm-pic[hidden] { display: none; }
 .dm-img { display: block; max-width: 180px; max-height: 180px; margin-bottom: .25rem; border-radius: .5rem; border: 1px solid var(--outline); cursor: zoom-in; background: var(--surface-raised); min-width: 60px; min-height: 40px; object-fit: cover; }
 .dm-img.big { max-width: 100%; max-height: 70vh; cursor: zoom-out; }
 .dm-gone { display: block; font-size: .75rem; color: var(--prose-3); }
@@ -10043,12 +10092,30 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
 @keyframes qc-wiggle { 0%, 60%, 100% { transform: rotate(0); } 15% { transform: rotate(-14deg) scale(1.1); } 30% { transform: rotate(10deg) scale(1.1); } 45% { transform: rotate(-5deg); } }
 @media (prefers-reduced-motion: reduce) { .quest.qchest.ready .quest-emoji { animation: none; } }
 .qc-pips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .1rem; }
-.qc-pip { min-width: 1.7rem; padding: .05rem .35rem; border-radius: 999px; font-size: .66rem; font-weight: 700; text-align: center; color: var(--prose-3); border: 1px solid var(--outline); background: var(--surface-raised); }
+.qc-pip { min-width: 1.7rem; padding: .05rem .35rem; border-radius: 999px; font-size: .66rem; font-weight: 700; text-align: center; color: var(--prose-2); border: 1px solid var(--outline); background: var(--surface-raised); }
+.dark .qc-pip { color: var(--prose-3); } /* revue du 2026-11-10 : en clair --prose-3 ne fait que 4,39:1 sur #f3f4f6 */
 .qc-pip.ready { color: var(--prose); border-color: #f59e0b; background: color-mix(in srgb, #f59e0b 22%, var(--surface)); }
 .qc-pip.open { color: var(--success); border-color: color-mix(in srgb, var(--success) 55%, var(--outline)); }
 .cl-r-coleader { background: color-mix(in srgb, #a855f7 20%, var(--surface)); color: var(--prose); }
 .cl-mvp { white-space: nowrap; }
 @media (max-width: 420px) { .lb-row-rolls .lb-rolls { display: none; } }
+/* Petits téléphones (revue du 2026-11-10) : à 320–375 px le nombre de tirages (« 31 rolls ») prenait la place du pseudo,
+   coupé à une lettre. Il passe sur la 2e ligne : à côté de l'XP dans le classement des meilleurs tirages
+   (.lb-row-best), sous le pseudo dans ceux des pièces et de l'événement. Le pseudo garde au moins 6 caractères. */
+@media (max-width: 420px) {
+  .lb-row-best { grid-template-columns: 2.1rem minmax(0, 1fr) auto; }
+  .lb-row-best > .lb-rank { grid-area: 1 / 1; }
+  .lb-row-best > .lb-who { grid-area: 1 / 2; }
+  .lb-row-best > .num-card { grid-area: 1 / 3; }
+  .lb-row-best > .lb-ep { grid-area: 2 / 2; }
+  /* sur les colonnes 2 et 3, calé à droite : sa largeur (« 12 873 tirages ») n'élargit plus la colonne du nombre */
+  .lb-row-best > .lb-rolls { grid-area: 2 / 2 / 3 / 4; justify-self: end; margin-top: -.45rem; }
+  .lb-row:not(.lb-row-best):not(.lb-row-rolls) { grid-template-columns: 2.1rem minmax(0, 1fr) auto; }
+  .lb-row:not(.lb-row-best):not(.lb-row-rolls) > .lb-rolls { grid-column: 2 / 4; text-align: left; margin-top: -.45rem; }
+  .lb-row:not(.lb-row-best):not(.lb-row-rolls) > .lb-rolls:empty { display: none; }
+  .lb-who { min-width: 6ch; }
+}
+@media (max-width: 380px) { .lb-row { padding-inline: .65rem; column-gap: .5rem; } }
 
 /* ==== Skins du 2026-10-27, lot B ==== Baseball, Race Car, Domino, Lily Pads, Ripple, Bullet Train, Orbital Cannon.
    Leurs scènes (balles, monoplace, sac de dominos, grenouille, gouttes, train, rayons) : js/skinfx.js, même lot. */
@@ -12266,6 +12333,27 @@ a.player-btn { text-decoration: none; color: inherit; }
 .mode-switch [data-mode="hard"][aria-checked="true"] { background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; }
 .mode-switch[aria-busy="true"] { opacity: .6; pointer-events: none; }
 @media (pointer: coarse) { .mode-switch button { padding: .3rem .6rem; font-size: .62rem; } }
+/* Cibles tactiles (revue du 2026-11-10) : au doigt, les boutons font au moins 40 px, et les petits contrôles de la
+   barre du haut gardent leur taille (la barre ne grandit pas) mais reçoivent une zone de toucher invisible plus large.
+   Les marges de côté sont plus petites que 8 px là où deux contrôles se touchent presque : les zones ne se chevauchent pas. */
+@media (pointer: coarse) {
+  .btn, .gh-corner, .modal-close, .gc-close { min-height: 40px; min-width: 40px; }
+  .btn { justify-content: center; }
+  .lang-switch button, .icon-link, .mode-switch button, #gear-btn, #player-btn, #hdr-coins { position: relative; }
+  .lang-switch button::after, .icon-link::after, .mode-switch button::after, #gear-btn::after, #player-btn::after, #hdr-coins::after { content: ''; position: absolute; inset: -8px; }
+  /* mesuré à 320–768 px : FR et EN se touchent (0,8 px), 3,5 px entre pièces / FR, EN / roue et roue / profil ; le
+     sélecteur de mode est à 4 px du logo et 5 px des onglets, le « ? » à 7 px au-dessus de lui. */
+  .lang-switch button::after { inset: -8px 0; }
+  .lang-switch button:first-child::after { left: -1px; }
+  .lang-switch button:last-child::after { right: -1px; }
+  #hdr-coins::after { right: -2px; }
+  #gear-btn::after { left: -2px; right: -1px; }
+  #player-btn::after { left: -1px; }
+  .mode-switch button::after { inset: -4px 0 -5px; }
+  .mode-switch button:first-child::after { left: -8px; }
+  .mode-switch button:last-child::after { right: -8px; }
+  .icon-link::after { bottom: -2px; }
+}
 /* Mode difficile : une carte de 10 chiffres garde la largeur d'une carte de 6 (pas de défilement horizontal à 320 px). */
 .num-card.lg:has(> .slot:nth-child(10)) { font-size: clamp(1.75rem, 7.2vw, 3rem); padding-left: 1rem; padding-right: 1rem; }
 .num-card.md:has(> .slot:nth-child(10)) { font-size: 1.6rem; min-width: 0; padding-left: .7rem; padding-right: .7rem; }
@@ -14730,6 +14818,8 @@ html.perf .shp-nav { background: color-mix(in srgb, var(--surface) 90%, transpar
 .shp-pv .num-card.md { font-size: 1.55rem; min-width: 0; padding: .3rem .75rem; }
 .shp-tile .skin-name { display: block; }
 .shp-tile .skin-name b { display: block; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* revue du 2026-11-10 : texte pour les lecteurs d'écran seulement (#sr-live, résultat d'un tirage) */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .shp-desc { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* pour la recherche seulement */
 .shp-foot { display: flex; align-items: center; gap: .35rem; min-height: 1.2rem; }
 .shp-price { font-weight: 800; font-size: .86rem; color: #b45309; }
@@ -14745,7 +14835,8 @@ html.perf .shp-nav { background: color-mix(in srgb, var(--surface) 90%, transpar
 .shp-group { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; margin: .9rem 0 .1rem; }
 .shp-group:first-child { margin-top: 0; }
 .shp-group h3, .shp-sec-head h3 { margin: 0; font: 800 .82rem var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--prose); }
-.shp-more { margin-left: auto; padding: .25rem .55rem; border: 0; background: none; color: #7c6cf0; font: 700 .8rem var(--font-sans); cursor: pointer; border-radius: .5rem; }
+.shp-more { margin-left: auto; padding: .25rem .55rem; border: 0; background: none; color: #5b4bd6; font: 700 .8rem var(--font-sans); cursor: pointer; border-radius: .5rem; }
+.dark .shp-more { color: #7c6cf0; } /* revue du 2026-11-10 : 3,82:1 en clair ; le sombre garde sa teinte */
 .shp-more:hover { background: rgba(139, 123, 255, .12); }
 /* Featured */
 .shp-sec { margin: 1.1rem 0 0; }
@@ -14825,6 +14916,44 @@ html.perf .shp-nav { background: color-mix(in srgb, var(--surface) 90%, transpar
 .shp-actions .shp-cta { flex: 1; min-width: 10rem; text-align: center; justify-content: center; text-decoration: none; font-weight: 800; border-color: #8b7bff; background: rgba(139, 123, 255, .14); color: var(--prose); }
 .shp-actions .shp-cta:hover { background: rgba(139, 123, 255, .24); }
 .shp-chip[hidden] { display: none; }
+
+/* Agenda iPad fix: keep Moi, sound, coins, language and settings as separate controls. */
+@media (max-width: 1079px) {
+  .topbar-left { flex: 1 1 auto; min-width: 0; }
+  .topbar-right { flex: 1 0 100%; width: 100%; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; gap: .4rem; }
+  .topbar-right > * { flex: 0 0 auto; }
+  .hdr-coins { flex: 0 0 auto; }
+  .player-btn { flex: 0 1 auto; min-width: 0; max-width: 11rem; }
+}
+
+/* Idées du 2026-11-11 : classement du temps de jeu actif (Paul, Luckyblock), Normal / Hard sur un profil (123, Gieb,
+   Paulindustry), propriétaires sur chaque tuile de la boutique (Gray). */
+.lb-row.lb-row-time { grid-template-columns: 2.6rem minmax(0, 1fr) auto 7rem; }
+@media (max-width: 560px) { .lb-row.lb-row-time { grid-template-columns: 2.1rem minmax(0, 1fr) auto auto; } }
+.pf-mode { display: flex; justify-content: flex-end; margin: 0 0 .6rem; }
+.shp-foot { flex-wrap: wrap; row-gap: .1rem; }
+.shp-own { font-size: .7rem; font-weight: 700; color: var(--prose-3); white-space: nowrap; margin-right: .1rem; }
+.shp-own:empty { display: none; }
+
+/* Règles du chat global (idée de hazelfox, 2026-11-11) : bouton 📜 Rules dans l'en-tête, encadré au-dessus des messages. */
+.gc-rules-btn { flex: none; padding: .15rem .5rem; border: 1px solid var(--outline); border-radius: 999px; background: none; color: var(--prose-2); font: inherit; font-size: .72rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.gc-rules-btn:hover, .gc-rules-btn:focus-visible, .gc-rules-btn[aria-expanded="true"] { color: var(--prose); border-color: var(--outline-strong); }
+.gc-rules { flex: none; max-height: 45%; overflow-y: auto; padding: .55rem .8rem .65rem; border-bottom: 1px solid var(--outline); background: var(--surface-dim); font-size: .8rem; line-height: 1.4; }
+.gc-rules[hidden] { display: none; }
+.gc-rules-title { margin: 0 0 .3rem; font-weight: 800; }
+.gc-rules-list { margin: 0 0 .4rem; padding: 0; list-style: none; display: grid; gap: .2rem; }
+.gc-rules-note { margin: 0 0 .45rem; color: var(--prose-2); font-size: .74rem; }
+/* Message supprimé (idée de Jacksonw, 2026-11-11) : une petite ligne grise en italique à sa place, dans tous les chats. */
+.gc-msg.gc-del:hover { background: none; }
+.gc-del-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem; margin: 0; color: var(--prose-3); font-size: .76rem; font-style: italic; }
+.gc-del-line b { font-weight: 600; }
+.gc-del-line .gc-time { margin-left: auto; font-style: normal; }
+.dm-msg.dm-del { padding: .1rem .2rem; border: 0; background: none; }
+.dm-msg.dm-del .dm-del-line { margin: 0; color: var(--prose-3); font-size: .74rem; font-style: italic; opacity: 1; }
+.dm-del-line b { font-weight: 600; }
+.chat-msg.chat-del { margin: 0; color: var(--prose-3); font-size: .76rem; font-style: italic; }
+.chat-del b { font-weight: 600; }
+
 
 /* Agenda iPad fix: keep Moi, sound, coins, language and settings as separate controls. */
 @media (max-width: 1079px) {

@@ -86,6 +86,23 @@
     { id: 'hard50k', emoji: '⛏️', title: 'Hardcore', desc: 'Make 50,000 rolls in Hard mode', test: st => hardRolls(st) >= 50000 },
     { id: 'hard100k', emoji: '🗻', title: 'Unbreakable', desc: 'Make 100,000 rolls in Hard mode', test: st => hardRolls(st) >= 100000 },
     { id: 'cardshark', emoji: '🃏', title: 'Card Shark', desc: 'Get 100 blackjacks in the casino', test: st => num(st.gNaturals) >= 100 }, // idée de Dylanrulez123 (2026-10-20)
+    // Temps de jeu (Sacha, 2026-11-10 : « avec quelques succès ») : minutes actives (tAct) et AFK (tAfk) comptées par le
+    // serveur depuis le 2026-11-10 (api/_staff.js). Des titres seulement : la page dit elle-même si le joueur est actif.
+    { id: 'time1', emoji: '⏱️', title: 'Warmed Up', desc: 'Play 1 hour while active', test: st => num(st.tAct) >= 60 },
+    // « Hooked » et non « Regular », déjà pris par le titre des 100 tirages (même nom en double, trouvé le 2026-11-11).
+    { id: 'time10', emoji: '🕹️', title: 'Hooked', desc: 'Play 10 hours while active', test: st => num(st.tAct) >= 600 },
+    { id: 'time50', emoji: '🏃', title: 'Marathoner', desc: 'Play 50 hours while active', test: st => num(st.tAct) >= 3000 },
+    // Jusqu'à 1 000 heures (Sacha, 2026-11-10 : « you should go like to 1,000 hour »).
+    { id: 'time100', emoji: '🔥', title: 'Devoted', desc: 'Play 100 hours while active', test: st => num(st.tAct) >= 6000 },
+    // « Tireless » et non « Unstoppable », déjà pris par streak100 (signalé par HayesLovesGames, 2026-11-10).
+    { id: 'time250', emoji: '⚙️', title: 'Tireless', desc: 'Play 250 hours while active', test: st => num(st.tAct) >= 15000 },
+    { id: 'time500', emoji: '🏛️', title: 'Veteran', desc: 'Play 500 hours while active', test: st => num(st.tAct) >= 30000 },
+    { id: 'time1000', emoji: '👑', title: 'Thousand Hours', desc: 'Play 1,000 hours while active', test: st => num(st.tAct) >= 60000 },
+    { id: 'afk10', emoji: '💤', title: 'Daydreamer', desc: 'Spend 10 hours AFK with the game open', test: st => num(st.tAfk) >= 600 },
+    { id: 'afk100', emoji: '🛌', title: 'Sleepwalker', desc: 'Spend 100 hours AFK with the game open', test: st => num(st.tAfk) >= 6000 },
+    { id: 'afk250', emoji: '🌙', title: 'Night Shift', desc: 'Spend 250 hours AFK with the game open', test: st => num(st.tAfk) >= 15000 },
+    { id: 'afk500', emoji: '🗿', title: 'Statue', desc: 'Spend 500 hours AFK with the game open', test: st => num(st.tAfk) >= 30000 },
+    { id: 'afk1000', emoji: '♾️', title: 'Eternal Sleeper', desc: 'Spend 1,000 hours AFK with the game open', test: st => num(st.tAfk) >= 60000 },
     { id: 'cursed', emoji: '🪦', title: 'Cursed', desc: 'Roll a Trash number (bottom 1%)', test: st => tierOf(st, 'trash') >= 1 },
     { id: 'lucky', emoji: '🍀', title: 'Lucky', desc: 'Roll a Rare or better', test: st => atLeast(st, 'rare') >= 1 },
     { id: 'blessed', emoji: '✨', title: 'Blessed', desc: 'Roll an Epic or better', test: st => atLeast(st, 'epic') >= 1 },
@@ -125,6 +142,10 @@
     { id: 'flawless', emoji: '💎', title: 'Flawless', desc: 'Win a rounds duel (first to 2 or more) without anyone else winning a round', test: st => num(st.flawless) >= 1 },
     { id: 'warlord', emoji: '🏰', title: 'Warlord', desc: 'Win a duel with 5 players or more', test: st => num(st.bigWin) >= 1 },
     { id: 'champion', emoji: '🏆', title: 'Champion', desc: 'Win a daily tournament', test: st => num(st.tourneyWins) >= 1 }, // idée de PRISMA123 (2026-10-20)
+    // idée d'Alt (2026-11-11) : 5 et 10 tournois gagnés. stats.tourneyWins existe depuis le premier tournoi (2026-10-20,
+    // api/_tournament.js payout) : toutes les victoires passées comptent déjà, sans rattrapage.
+    { id: 'champion5', emoji: '🎖️', title: 'Bracket Master', desc: 'Win 5 daily tournaments', test: st => num(st.tourneyWins) >= 5 },
+    { id: 'champion10', emoji: '🏟️', title: 'Undisputed', desc: 'Win 10 daily tournaments', test: st => num(st.tourneyWins) >= 10 },
     { id: 'speedrunner', emoji: '⚡', title: 'Speedrunner', desc: 'Win an XP race duel', test: st => num(st.xpWin) >= 1 },
     // Remerciement : contribution à la cagnotte du serveur (aucun avantage en jeu).
     { id: 'supporter', emoji: '💗', title: 'Supporter', desc: 'Contribute to the server fund', test: st => num(st.supporter) >= 1 },

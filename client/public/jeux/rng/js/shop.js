@@ -750,6 +750,8 @@
     { id: 'confused', name: 'Super confused', price: 800 }, // idée de finnnnn (2026-10-22)
     { id: 'mindblown', name: 'Mind blown', price: 1200 },
     { id: 'hungry', name: 'Hungry', price: 500, idea: 'Monokromati' }, // idée de Monokromati (2026-11-01) : le dé bave, fourchette et couteau en main
+    // idée d'Arlo (2026-11-10, « A disappointing face emoji ») : le dé déçu soupire ; émote simple, au prix de GG et Zzz.
+    { id: 'disappointed', name: 'Disappointed', price: 300, idea: 'Arlo' },
     // Émotes en image (Sacha, 2026-11-03) : la mascotte des six de base, dessinée avec ChatGPT d'après elles
     // (img/emotes/<id>.png, 192 px). img: true → le site montre l'image, pas un dessin de js/emotes.js. Fixes, donc moins
     // chères que les animées. Pas de GG, Zzz ni Clown en image : leurs versions animées sont déjà vendues.

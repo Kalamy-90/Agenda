@@ -595,6 +595,9 @@
 @keyframes em-drip { 0%, 68% { transform: translateY(-6px) scale(.4); opacity: 0; } 74% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(14px) scale(.9); opacity: 0; } }
 @keyframes em-chop { 0%, 40%, 100% { transform: translateY(0) rotate(0); } 15% { transform: translateY(-6px) rotate(-6deg); } 25% { transform: translateY(1.5px) rotate(2deg); } }
 .em-toss { animation-name: em-toss; animation-duration: 1.6s !important; animation-timing-function: ease-out !important; }
+/* Émote Disappointed (idée d'Arlo, 2026-11-11) : le dé s'affaisse en soupirant, puis se redresse. */
+.em-sigh { animation-name: em-sigh; animation-duration: 2.4s !important; }
+@keyframes em-sigh { 0%, 100% { transform: translateY(0) scale(1); } 45%, 62% { transform: translateY(2.5px) scale(1.03, .94); } }
 @keyframes em-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes em-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04, .97) translateY(1px); } }
 @keyframes em-tremble { 0%, 100% { transform: translate(-.6px, 0); } 50% { transform: translate(.6px, .4px); } }
