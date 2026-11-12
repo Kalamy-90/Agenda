@@ -4299,6 +4299,747 @@
       },
     };
   };
+  // ♾️ Endless Road (Sacha, 2026-11-11, route XP phase 2 : la récompense finale, niveau 300) — la route de tout le voyage
+  // se referme en un grand ∞ autour de la carte (CSS : .skin-endlessroad). La carte en occupe le croisement : la route
+  // passe aussi sous son verre, plus pâle, derrière les chiffres. Asphalte, bords peints à la couleur de chaque zone
+  // (prairie, forêt, montagnes, nuages, étoiles), tirets jaunes qui défilent, et le long du bord extérieur les petites
+  // scènes de chaque zone. La route se dessine depuis la carte au début du tirage ; trois phares en font le tour, de plus
+  // en plus vite. Chaque chiffre posé : une comète finit son tour sur la route et saute sur lui (frappe calée sur er-land,
+  // vers 150 ms). Avant le dernier, tout accélère. Révélation : une comète fait un tour complet et laisse la route
+  // allumée ; Epic+, les couleurs des zones coulent le long du ∞ ; Mythic+, le ∞ s'embrase d'or depuis la carte et les
+  // zones s'illuminent l'une après l'autre ; Divine+, le ∞ s'agrandit au-delà de la carte et un anneau cosmique s'ouvre
+  // autour, avec une gerbe d'étoiles (arc-en-ciel dès Godlike). Trash et pire : panne sèche, les phares toussent, calent
+  // et clignotent, la route s'assombrit.
+  // Sous la carte s'affichent la rareté, l'XP et les pièces : le grand décor de Endless Road et de Seraph y est effacé
+  // (destination-out) par un masque aux bords fondus (dégradés horizontal × vertical, préparé une fois), plutôt que coupé
+  // net. Vu au vrai tirage le 2026-11-12 : les boucles du ∞ et les ailes du bas passaient sur « MYTHIC · Top 0.2% ».
+  const textMask = (() => { let m = null; return () => {
+    if (m) return m;
+    m = document.createElement('canvas'); m.width = 64; m.height = 64; const x = m.getContext('2d');
+    const gx = x.createLinearGradient(0, 0, 64, 0); gx.addColorStop(0, 'rgba(0,0,0,0)'); gx.addColorStop(.2, '#000'); gx.addColorStop(.8, '#000'); gx.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gx; x.fillRect(0, 0, 64, 64);
+    const gy = x.createLinearGradient(0, 0, 0, 64); gy.addColorStop(0, 'rgba(0,0,0,.35)'); gy.addColorStop(.12, '#000'); gy.addColorStop(1, '#000');
+    x.globalCompositeOperation = 'destination-in'; x.fillStyle = gy; x.fillRect(0, 0, 64, 64);
+    return m;
+  }; })();
+  // wide (0 à 1) : sur téléphone, la ligne de rareté (montrée à la révélation) est plus large que la carte ; on élargit
+  // alors l'effacement à toute la largeur, en douceur. Pendant le tirage, seule la pastille « ??? XP » est là.
+  function clearUnder(env, wide = 0) {
+    const { co, card, W, H: HC } = env, pad = lerp(card.h * .5, W, (root.innerWidth || W) < 560 ? clamp(wide) : 0), y = card.y + card.h + 2;
+    co.save(); co.globalAlpha = 1; co.globalCompositeOperation = 'destination-out';
+    co.drawImage(textMask(), card.x - pad, y, card.w + 2 * pad, HC - y); co.restore();
+  }
+  const ER_ZONES = [['#86efac', '#16a34a'], ['#22c55e', '#15803d'], ['#93c5fd', '#2563eb'], ['#e2e8f0', '#64748b'], ['#c4b5fd', '#7c3aed']];
+  const ER_RAINBOW = ['#fca5a5', '#fdba74', '#fde68a', '#86efac', '#67e8f9', '#a5b4fc', '#f0abfc'];
+  SCENES.endlessroad = env => {
+    const { co, W, card, q, dark } = env;
+    const H = card.h, cw0 = card.w, cx = card.x + card.w / 2, cy = card.y + H / 2, add = dark ? 'lighter' : 'source-over';
+    // demi-largeur du ∞ : ses boucles débordent de la carte, sans sortir de l'écran du téléphone
+    const half = Math.min(W / 2 - 30, (root.innerWidth || W) / 2 - 6);
+    const A0 = Math.max(cw0 / 2 + H * .45, Math.min(cw0 / 2 + Math.min(150, H * 1.6 + 30), half));
+    const KY = Math.min(1.1, (H * .5 + Math.max(16, H * .42)) / (A0 * .3536));
+    // le ∞ (lemniscate de Bernoulli) échantillonné une fois ; D : distance au croisement le plus proche (0 au centre, 1 aux pointes)
+    const N = Math.round(150 + 90 * q), Q1 = N / 4, Q3 = (3 * N) / 4;
+    const UX = new Float32Array(N), UY = new Float32Array(N), X = new Float32Array(N), Y = new Float32Array(N), D = new Float32Array(N);
+    for (let i = 0; i < N; i++) { const u = (i / N) * TAU, s = Math.sin(u), d = 1 + s * s; UX[i] = Math.cos(u) / d; UY[i] = (s * Math.cos(u)) / d; D[i] = Math.min(Math.abs(i - Q1), Math.abs(i - Q3)) / Q1; }
+    const rw = Math.max(5, H * .15), wrap = i => ((i % N) + N) % N;
+    const ptX = f => { const i = Math.floor(f), k = f - i; return lerp(X[wrap(i)], X[wrap(i + 1)], k); };
+    const ptY = f => { const i = Math.floor(f), k = f - i; return lerp(Y[wrap(i)], Y[wrap(i + 1)], k); };
+    // les petites scènes des zones, dessinées une fois dans un carré (prairie, forêt, montagne, nuage ; les étoiles scintillent en direct)
+    const SZ = H * .34, dpr = Math.min(2, root.devicePixelRatio || 1);
+    const sprite = fn => { const c = document.createElement('canvas'); c.width = c.height = Math.max(8, Math.ceil(SZ * dpr)); const x = c.getContext('2d'); x.scale(c.width, c.height); x.lineCap = 'round'; fn(x); return c; };
+    const SPR = [
+      sprite(x => { // prairie : brins d'herbe et deux fleurs
+        x.strokeStyle = dark ? '#4ade80' : '#16a34a'; x.lineWidth = .07;
+        [[.3, .2], [.45, .05], [.6, .18], [.72, .3]].forEach(([bx, tip]) => { x.beginPath(); x.moveTo(bx, .85); x.quadraticCurveTo(bx + .02, .5, bx + (bx - .5) * .4, tip + .2); x.stroke(); });
+        [[.24, .55, '#f9a8d4'], [.78, .62, '#fde047']].forEach(([fx, fy, c]) => { x.fillStyle = c; x.beginPath(); x.arc(fx, fy, .09, 0, TAU); x.fill(); x.fillStyle = '#fffbeb'; x.beginPath(); x.arc(fx, fy, .035, 0, TAU); x.fill(); });
+      }),
+      sprite(x => { // forêt : deux sapins
+        [[.36, .95, .62, dark ? '#22c55e' : '#15803d'], [.66, .95, .78, dark ? '#16a34a' : '#166534']].forEach(([px, py, s, c]) => {
+          x.fillStyle = c; x.beginPath(); x.moveTo(px, py - s); x.lineTo(px + s * .36, py - s * .36); x.lineTo(px + s * .18, py - s * .36); x.lineTo(px + s * .42, py - s * .02); x.lineTo(px - s * .42, py - s * .02); x.lineTo(px - s * .18, py - s * .36); x.lineTo(px - s * .36, py - s * .36); x.closePath(); x.fill();
+        });
+      }),
+      sprite(x => { // montagne enneigée
+        x.fillStyle = dark ? '#64748b' : '#475569'; x.beginPath(); x.moveTo(.05, .9); x.lineTo(.5, .12); x.lineTo(.95, .9); x.closePath(); x.fill();
+        x.fillStyle = '#f1f5f9'; x.beginPath(); x.moveTo(.33, .42); x.lineTo(.5, .12); x.lineTo(.67, .42); x.lineTo(.56, .36); x.lineTo(.48, .46); x.lineTo(.41, .37); x.closePath(); x.fill();
+      }),
+      sprite(x => { // nuage
+        x.fillStyle = dark ? 'rgba(241, 245, 249, .85)' : '#94a3b8';
+        x.beginPath(); x.arc(.3, .6, .17, 0, TAU); x.arc(.52, .48, .23, 0, TAU); x.arc(.74, .6, .16, 0, TAU); x.fill(); x.fillRect(.3, .6, .44, .17);
+      }),
+    ];
+    const VIG = [];
+    for (let z = 0; z < 5; z++) for (let m = 0; m < 4; m++) {
+      const i = wrap(Math.round(((((z + (m + .5) / 4) / 5 - .5) % 1) + 1) % 1 * N));
+      if (D[i] > .3) VIG.push({ i, z, ph: rnd(TAU) });
+    }
+    const cars = [0, 1, 2].map(k => ({ i: wrap(Q3 + (k * N) / 3), a: 1 }));
+    const comets = [], sparks = particles(), motes = particles();
+    let now = 0, grow = 0, v = 60, vTo = 70, travel = 0, shift = 0, flow = 0, heat = 0, lit = 0, litFloor = 0, hit = 0, dim = 1, dimTo = 1;
+    let shown = false, wideK = 0, exp = 0, expTo = 0, ign = -1, goldA = 0, zf = -1, sweep = null, stall = null, ring = null, burstK = 0, asc = 0;
+    const hz = [0, 0, 0, 0, 0];
+    const zoneOf = i => Math.floor(((((i / N + .5 + shift) % 1) + 1) % 1) * 5) % 5;
+    // Les tronçons de la route (un par zone, coupés là où la route n'est pas encore dessinée) et le tracé complet.
+    let runs = [], full = null, gold = null;
+    const build = () => {
+      runs = []; full = new Path2D();
+      let s0 = 0;
+      for (let i = 1; i < N; i++) if (zoneOf(i) !== zoneOf(i - 1)) { s0 = i; break; }
+      let cur = null;
+      for (let m = 0; m <= N; m++) {
+        const i = wrap(s0 + m), on = D[i] <= grow, z = zoneOf(i);
+        if (!on || (cur && cur.z !== z)) { if (cur) { cur.p.lineTo(X[i], Y[i]); full.lineTo(X[i], Y[i]); } cur = null; if (!on) continue; }
+        if (!cur) { cur = { z, p: new Path2D() }; runs.push(cur); cur.p.moveTo(X[i], Y[i]); full.moveTo(X[i], Y[i]); } else { cur.p.lineTo(X[i], Y[i]); full.lineTo(X[i], Y[i]); }
+      }
+      gold = null;
+      if (ign >= 0) { // le ∞ doré, allumé depuis le croisement (dans la carte) vers les pointes
+        gold = new Path2D(); let open = false;
+        for (let m = 0; m <= N; m++) { const i = wrap(m), on = D[i] <= ign; if (on && !open) { gold.moveTo(X[i], Y[i]); open = true; } else if (on) gold.lineTo(X[i], Y[i]); else open = false; }
+      }
+    };
+    // La route dans un contexte (k : son intensité ; inner : sous le verre de la carte, toujours sur fond de nuit).
+    const road = (c, k, inner) => {
+      const night = inner || dark, glowOp = night ? 'lighter' : 'source-over';
+      c.lineJoin = 'round'; c.lineCap = 'butt';
+      const b = Math.min(1.6, .45 + .35 * heat + .5 * lit + .25 * hit) * dim;
+      c.globalCompositeOperation = glowOp;
+      for (const r of runs) { c.globalAlpha = Math.min(1, k * (.15 + .13 * b + .25 * hz[r.z])); c.strokeStyle = ER_ZONES[r.z][night ? 0 : 1]; c.lineWidth = rw * (2.4 + .8 * hz[r.z]); c.stroke(r.p); }
+      c.globalCompositeOperation = 'source-over';
+      for (const r of runs) { c.globalAlpha = Math.min(1, k * (.55 + .3 * b + .3 * hz[r.z])); c.strokeStyle = ER_ZONES[r.z][night ? 0 : 1]; c.lineWidth = rw + Math.max(2, rw * .3); c.stroke(r.p); }
+      c.globalAlpha = Math.min(1, k * (night ? .96 : .9)); c.strokeStyle = night ? '#1b1e2c' : '#2f3446'; c.lineWidth = rw; c.stroke(full);
+      c.setLineDash([rw * .42, rw * .58]); c.lineDashOffset = -travel;
+      c.globalAlpha = Math.min(1, k * (.5 + .35 * b)); c.strokeStyle = '#fde68a'; c.lineWidth = Math.max(1, rw * .1); c.stroke(full);
+      c.setLineDash([]);
+      if (gold && goldA > 0) {
+        c.globalCompositeOperation = glowOp;
+        c.globalAlpha = Math.min(1, k * goldA * (night ? .32 : .25)); c.strokeStyle = '#f59e0b'; c.lineWidth = rw * 2.4; c.stroke(gold);
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = Math.min(1, k * goldA * .9); c.strokeStyle = night ? '#fde68a' : '#f59e0b'; c.lineWidth = Math.max(1.4, rw * .34); c.stroke(gold);
+        if (ign < 1) for (const f of [Q1 - ign * Q1, Q1 + ign * Q1, Q3 - ign * Q1, Q3 + ign * Q1]) dot(c, '#fff7d6', ptX(f), ptY(f), rw * 1.6, k * goldA); // le front de flamme
+      }
+    };
+    // Une lumière qui roule : tête blanche, halo chaud, traîne le long de la route (n échantillons derrière elle).
+    const light = (c, f, a, size, n) => {
+      if (a <= .01) return;
+      c.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      for (let j = n; j > 0; j--) dot(c, '#fbbf24', ptX(f - j * .9), ptY(f - j * .9), size * (1 - j / (n + 2)), a * .5 * (1 - j / (n + 1)));
+      dot(c, '#fde68a', ptX(f), ptY(f), size * 2.2, a * .55);
+      dot(c, '#ffffff', ptX(f), ptY(f), size, a);
+    };
+    const lights = (c, k) => {
+      for (const car of cars) if (D[wrap(Math.floor(car.i))] <= grow) light(c, car.i, car.a * k * dim, rw * .55, 7);
+      for (const cm of comets) {
+        if (cm.t < 0) continue;
+        const run = Math.min(1, cm.t / .135), f = cm.j0 + (cm.j1 - cm.j0) * Math.pow(run, 2.2);
+        if (cm.t < .135) light(c, f, (cm.ghost ? .55 : 1) * k, rw * (cm.ghost ? .6 : .9), cm.ghost ? 10 : 22);
+        else if (cm.t < .17) { // le saut de la route au chiffre
+          const hk = (cm.t - .135) / .035, x = lerp(ptX(cm.j1), cm.x, hk), y = lerp(ptY(cm.j1), cm.y, hk);
+          c.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+          tail(c, '#fde68a', ptX(cm.j1), ptY(cm.j1), x, y, rw * .7, k * .9);
+          dot(c, '#ffffff', x, y, rw * 1.1, k);
+        }
+      }
+      if (sweep) { const f = Q1 + N * outCubic(sweep.t / sweep.dur); light(c, f, k, rw * 1.1, 40); }
+    };
+    return {
+      frame(t, dt) {
+        now = t;
+        grow = Math.min(1, grow + dt / .5);
+        if (stall) {
+          stall.t += dt; const s = stall.t;
+          vTo = 0; v = s > .55 && s < .7 ? 34 : s > 1 && s < 1.1 ? 18 : Math.max(0, v - dt * 90); // deux à-coups, puis il cale
+          const fl = s < 1.3 ? 1 : s < 2.8 ? (Math.random() < .45 ? 1 : .12) : .12; // les phares clignotent puis s'éteignent
+          for (const car of cars) car.a = fl;
+        } else v += (vTo - v) * Math.min(1, dt * (vTo > v ? 2.5 : 1.6));
+        dim += (dimTo - dim) * Math.min(1, dt * 2);
+        shift += dt * flow * .09;
+        exp += (expTo - exp) * Math.min(1, dt * 1.8);
+        heat = Math.max(0, heat - dt * .4);
+        hit = Math.max(0, hit - dt * 2.5);
+        lit = Math.max(litFloor, lit - dt * .35);
+        for (let z = 0; z < 5; z++) hz[z] = Math.max(0, hz[z] - dt * 4);
+        if (zf >= 0) { zf += dt; if (zf < 2.2) hz[Math.floor(zf / .22) % 5] = 1; else zf = -1; } // les zones s'illuminent tour à tour
+        if (ign >= 0 && ign < 1) ign = Math.min(1, ign + dt / .9);
+        if (ign >= 0) goldA = Math.min(1, goldA + dt * 3);
+        const A = Math.max(A0, Math.min(A0 * (1 + .3 * exp), W / 2 - rw * 1.5 - 10));
+        for (let i = 0; i < N; i++) { X[i] = cx + A * UX[i]; Y[i] = cy + KY * A * UY[i]; }
+        travel += v * ((5.3 * A) / N) * dt * .35;
+        for (const car of cars) car.i = wrap(car.i + v * dt);
+        for (let i = comets.length - 1; i >= 0; i--) { comets[i].t += dt; if (comets[i].t > .2) comets.splice(i, 1); }
+        if (sweep) { sweep.t += dt; if (sweep.t >= sweep.dur) { sweep = null; lit = 1; } }
+        build();
+        // ---- autour de la carte : rayons et anneau cosmique (Divine+), la route, ses scènes, ses lumières
+        behind(env, () => {
+          if (ring) {
+            ring.t += dt; const e = outCubic(Math.min(1, ring.t / 1.3)), ra = Math.min(1, ring.t * 3) * (ring.t > 4 ? Math.max(.4, 1 - (ring.t - 4) / 3) : 1);
+            if (burstK > 0) { co.globalCompositeOperation = add; godrays(co, dark ? '#fde68a' : '#f59e0b', cx, cy, 18, H * .5, H * (2.2 + .8 * e), now * .05, H * .13, (dark ? .3 : .22) * burstK); }
+            const rx = lerp(cw0 * .55, Math.min(A + H * .55, W / 2 - 10), e), ry = lerp(H * .7, KY * A * .36 + H * .95, e);
+            co.globalCompositeOperation = add; co.beginPath(); co.ellipse(cx, cy, rx, ry, 0, 0, TAU);
+            co.globalAlpha = .14 * ra; co.strokeStyle = dark ? '#c4b5fd' : '#7c3aed'; co.lineWidth = H * .14; co.stroke();
+            co.globalAlpha = .6 * ra; co.strokeStyle = dark ? '#fde68a' : '#b45309'; co.lineWidth = Math.max(1.2, H * .025); co.stroke();
+            co.globalCompositeOperation = 'source-over';
+            const M = Math.round(34 * q);
+            for (let m = 0; m < M; m++) {
+              const th = (m / M) * TAU + ring.t * .12, tw = .5 + .5 * Math.sin(now * 4 + m * 1.7), col = asc >= 3 ? ER_RAINBOW[(m + Math.floor(now * 3)) % 7] : dark ? (m % 3 ? '#fef9c3' : '#c4b5fd') : m % 3 ? '#b45309' : '#7c3aed';
+              twinkle(co, col, cx + rx * Math.cos(th), cy + ry * Math.sin(th), H * (.05 + .05 * tw), ra * (.5 + .5 * tw), th);
+            }
+          }
+          road(co, 1, false);
+          // les petites scènes de chaque zone, du côté extérieur de la route
+          co.globalCompositeOperation = 'source-over';
+          for (const g of VIG) {
+            const i = g.i, sx = X[i] > cx ? 1 : -1, lx = cx + sx * A * .62, nx = X[i] - lx, ny = (Y[i] - cy) * 1.6, nl = Math.hypot(nx, ny) || 1, o = rw * .62 + SZ * .48;
+            const x = X[i] + (nx / nl) * o, y = Y[i] + (ny / nl) * o, pop = 1 + .4 * hz[g.z], a = Math.min(1, D[i] <= grow ? .85 * dim + .3 * hz[g.z] : 0);
+            if (a <= .01) continue;
+            if (g.z === 4) { twinkle(co, dark ? '#fef9c3' : '#7c3aed', x, y, SZ * .32 * pop * (.75 + .25 * Math.sin(now * 3 + g.ph)), a, now * .3 + g.ph); continue; }
+            co.globalAlpha = a; co.drawImage(SPR[g.z], x - (SZ * pop) / 2, y - (SZ * pop) / 2, SZ * pop, SZ * pop);
+          }
+          lights(co, 1);
+        });
+        // ---- sous le verre de la carte : le croisement de la route, plus pâle, et ses lumières
+        inC(env, cw0, c => { road(c, .34, true); lights(c, .7); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; });
+        // ---- par-dessus : étincelles de l'atterrissage et poussière d'étoiles de la gerbe
+        sparks.step(dt); motes.step(dt);
+        co.globalCompositeOperation = add;
+        sparks.each((s, k) => dot(co, s.c, s.x, s.y, s.size * (1 - k * .5), (1 - k) * .9));
+        motes.each((m, k) => { const a = Math.min(1, (1 - k) * 2) * (.6 + .4 * Math.sin(now * 12 + m.ph)); dot(co, m.c, m.x, m.y, m.size, a); });
+        burstK = Math.max(0, burstK - dt * .45);
+        if (shown) wideK = Math.min(1, wideK + dt * 2.5);
+        clearUnder(env, wideK);
+        co.globalCompositeOperation = 'source-over'; co.globalAlpha = 1;
+      },
+      lock(p, o) {
+        // la comète part d'un peu plus loin sur la route et finit son tour au plus près du chiffre
+        let j = 0, best = Infinity;
+        for (let i = 0; i < N; i++) { const d = (X[i] - p.x) ** 2 + (Y[i] - p.y) ** 2; if (d < best) { best = d; j = i; } }
+        const len = Math.round(N * (o.ghost ? .16 : .3));
+        comets.push({ t: 0, j0: j - len, j1: j, x: p.x, y: p.y, ghost: o.ghost });
+        hit = o.ghost ? .3 : 1;
+        vTo = o.last ? 60 : Math.min(260, vTo + (o.ghost ? 6 : 22));
+        if (o.ghost) return;
+        setTimeout(() => { for (let i = Math.round(7 * q) + 3; i > 0; i--) { const a = rnd(TAU), sp = rnd(.6, 2) * H; sparks.add({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * .6, drag: 3.5, max: rnd(.3, .55), size: H * rnd(.04, .08), c: pick(['#fde68a', '#ffffff', ER_ZONES[(i + 2) % 5][dark ? 0 : 1]]) }); } }, 150);
+      },
+      build() { vTo = 290; heat = 1.2; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0; shown = true;
+        if (!p) { stall = { t: 0 }; dimTo = .62; return; }
+        vTo = 30 + 30 * p; sweep = { t: 0, dur: 1.05 - .3 * p }; litFloor = .15 + .35 * p;
+        if (p >= .6) { flow = 1; litFloor = .6; }
+        if (p >= 1) {
+          setTimeout(() => { ign = 0; zf = 0; for (let i = Math.round(40 * q); i > 0; i--) { const f = rnd(N); motes.add({ x: ptX(f), y: ptY(f), vx: rnd(-30, 30), vy: -rnd(20, 70), drag: 1.2, max: rnd(.9, 1.8), size: H * rnd(.03, .06), c: pick(['#fde68a', '#fbbf24', '#ffffff']), ph: rnd(TAU) }); } }, 250);
+        }
+        if (asc >= 2) {
+          setTimeout(() => {
+            expTo = 1; ring = { t: 0 }; burstK = 1;
+            for (let i = Math.round((60 + 30 * asc) * q); i > 0; i--) { const a = rnd(TAU), sp = rnd(.8, 3.4) * H; motes.add({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * .7, drag: 1.3, max: rnd(1, 2), size: H * rnd(.03, .07), c: asc >= 3 ? pick(ER_RAINBOW) : pick(['#fde68a', '#ffffff', '#c4b5fd']), ph: rnd(TAU) }); }
+          }, 600);
+        }
+      },
+      miss() { stall = { t: 0 }; dimTo = .45; shown = true; }, // Garbage et Land waste : panne sèche, la route s'éteint presque
+    };
+  };
+
+  // 😇 Seraph (Sacha, 2026-11-11, route XP phase 2 : la récompense de la 5e et dernière renaissance, assortie au titre
+  // « Guardian Angel ») — six ailes de lumière, trois de chaque côté, sortent de derrière la carte (CSS : .skin-seraph) et
+  // l'enveloppent repliées : la paire du haut passe au-dessus, celle du milieu sur les côtés, celle du bas en dessous,
+  // sans jamais passer sous la carte (là s'affichent la rareté et l'XP). Chaque plume est une image préparée une fois
+  // (dégradé or → blanc, rachis doré, barbes) ; les ailes respirent lentement ; une auréole plane au-dessus. Pendant le
+  // tirage, les plumes miroitent (éclats sur leurs pointes). Chaque chiffre posé : un battement d'ailes (élan vers le haut,
+  // coup d'aile calé sur la frappe de sr-bless, rebond amorti) et une plume de lumière descend en se balançant au-dessus
+  // de lui. Révélation : Epic+, les ailes se réchauffent (plumes ambrées) ; Mythic+, les six ailes se déploient en grand
+  // sous des rayons divins, une poussière d'or monte ; Divine+, un éclat de chœur (anneaux de lumière qui s'ouvrent comme
+  // un chant, visuel seulement) et l'auréole s'embrase (étincelles qui tournent, colonne de lumière ; nacre irisée dès
+  // Godlike). Trash et pire : les ailes s'affaissent un instant, l'auréole penche, une plume tombe, puis tout se redresse.
+  SCENES.seraph = env => {
+    const { ci, co, w, h, W, H: HC, card, q, dark } = env;
+    const H = card.h, add = dark ? 'lighter' : 'source-over', dpr = Math.min(2, root.devicePixelRatio || 1);
+    // une plume (4 × 1) : vexille en dégradé, rachis, barbes ; warm : ambrée (Epic+)
+    const feather = warm => {
+      const c = document.createElement('canvas'); c.width = Math.round(192 * dpr); c.height = Math.round(48 * dpr);
+      const x = c.getContext('2d'); x.scale(dpr, dpr);
+      const g = x.createLinearGradient(6, 0, 186, 0);
+      const cols = warm ? ['#f2b33d', '#fde7a3', '#fff9ea'] : dark ? ['#f3d58a', '#fffaf0', '#ffffff'] : ['#e2b04a', '#fff3d1', '#fffdf6'];
+      g.addColorStop(0, cols[0]); g.addColorStop(.42, cols[1]); g.addColorStop(1, cols[2]);
+      x.beginPath(); x.moveTo(6, 24); x.bezierCurveTo(40, 4, 130, 2, 188, 20); x.bezierCurveTo(140, 36, 50, 42, 6, 24); x.closePath();
+      if (dark) { x.shadowColor = warm ? 'rgba(251, 191, 36, .7)' : 'rgba(255, 244, 214, .75)'; x.shadowBlur = 7; }
+      x.globalAlpha = .92; x.fillStyle = g; x.fill(); x.shadowBlur = 0;
+      if (!dark) { x.globalAlpha = .7; x.strokeStyle = warm ? '#b45309' : '#b8862b'; x.lineWidth = 1.4; x.stroke(); }
+      x.save(); x.clip(); x.globalAlpha = .28; x.strokeStyle = warm ? '#b45309' : '#c99a2e'; x.lineWidth = .9;
+      for (let i = 0; i < 16; i++) { const bx = 20 + i * 10.5; x.beginPath(); x.moveTo(bx, 24); x.lineTo(bx + 12, 10); x.moveTo(bx, 24); x.lineTo(bx + 12, 37); x.stroke(); }
+      x.restore();
+      x.globalAlpha = .85; x.strokeStyle = warm ? '#d97706' : '#d4a52c'; x.lineWidth = 2; x.lineCap = 'round'; x.beginPath(); x.moveTo(6, 24); x.quadraticCurveTo(90, 21, 180, 22.5); x.stroke();
+      return c;
+    };
+    const FE = feather(false), FW = feather(true);
+    // Les trois ailes de gauche (la droite est leur miroir). Une aile = un os en arc (part de l'ancrage derrière la carte,
+    // angle th, courbure c, longueur arm) et des plumes accrochées le long de lui : près de l'épaule elles pendent en
+    // travers (trail : de quel côté), vers le bout elles s'alignent sur l'os et s'allongent (rémiges) ; un second rang,
+    // plus court, couvre leur base. Déployée (Mythic+) : l'os s'ouvre de d, s'allonge et se tend.
+    // y = ancrage (part de la hauteur de la carte), L = longueur des plus longues plumes (× hauteur), n = plumes.
+    const WINGS = [
+      { y: .2, th: -2.15, c: 1.3, arm: .78, L: .86, n: 11, trail: -1, d: -.5 }, // au-dessus : se replie vers le centre
+      { y: .5, th: Math.PI + .25, c: -.45, arm: .7, L: .9, n: 10, trail: -1, d: .15 }, // sur le côté
+      { y: .8, th: 2.55, c: -.75, arm: .6, L: .78, n: 9, trail: 1, d: .45, g: .25 }, // en dessous, sur les côtés (s'étend moins : le texte est là)
+    ];
+    const drops = particles(), dust = particles(), glints = timed(), rings = timed(), emitG = emitter(), emitD = emitter();
+    let now = 0, open = 0, openTo = 0, warm = 0, warmTo = 0, rays = 0, raysTo = 0, blaze = 0, blazeTo = 0, spin = 1, tremble = 0, asc = 0;
+    let droop = 0, droopV = 0, droopTo = 0, halo = 1, haloTo = 1, sheenAt = -9, shown = false, wideK = 0;
+    const beats = [], tips = [];
+    // le battement : élan vers le haut, coup d'aile (vers 0,2 s, la frappe de sr-bless), rebond amorti
+    const beatOf = s => (s < .11 ? -.22 * Math.sin((s / .11) * Math.PI / 2) : s < .2 ? lerp(-.22, .3, Math.pow((s - .11) / .09, 2)) : .3 * Math.exp(-(s - .2) * 6) * Math.cos((s - .2) * 13));
+    // ailes et rayons : derrière la carte (sous elle, clearUnder les efface : rareté, XP)
+    const back = draw => { co.save(); co.beginPath(); co.rect(0, 0, W, HC); roundRect2(co, card.x, card.y, card.w, card.h, card.r); co.clip('evenodd'); draw(); co.restore(); };
+    const wing = (wg, wi, beat, base) => {
+      const ax = card.x + H * .16, ay = card.y + H * wg.y, mid2 = 2 * card.x + card.w;
+      const o = clamp(open + .045 * Math.sin(now * 1.1 + wi) + tremble * .03 * Math.sin(now * 37 + wi * 3));
+      const sag = 1 - .08 * droop, breathe = 1 + .02 * Math.sin(now * 1.1 + wi);
+      const th = wg.th + wg.d * o - (beat * (wi === 1 ? .7 : 1) + droop * .55), c = wg.c * (1 - .4 * o), gr = wg.g == null ? 1 : wg.g, arm = H * wg.arm * (1 + .5 * gr * o) * sag, L = H * wg.L * (1 + .55 * gr * o) * sag * breathe;
+      const alpha = (.86 + .08 * Math.sin(now * .9 + wi)) * (1 - .3 * droop);
+      const sprites = warm < .02 ? [[FE, 1]] : [[FE, 1], [FW, warm * .8]];
+      for (let row = 0; row < 2; row++) {
+        const n = row ? wg.n - 3 : wg.n;
+        for (let k = n - 1; k >= 0; k--) {
+          const f = k / (n - 1), sk = row ? .05 + .7 * f : .1 + .9 * f, a = th + c * sk;
+          const bx = ax + (arm / c) * (Math.sin(a) - Math.sin(th)), by = ay - (arm / c) * (Math.cos(a) - Math.cos(th));
+          const ang = a + wg.trail * (Math.PI / 2) * Math.pow(1 - f, 1.2) * .9, len = row ? L * .5 * (.7 + .3 * f) : L * (.38 + .62 * Math.pow(f, .7));
+          const shim = spin * .14 * Math.sin(now * 7 + k * 1.3 + wi * 2 + row); // les plumes miroitent pendant le tirage
+          for (const side of [-1, 1]) {
+            const x = side < 0 ? bx : mid2 - bx, an = side < 0 ? ang : Math.PI - ang, cs = Math.cos(an), sn = Math.sin(an);
+            co.setTransform(base * cs, base * sn, -base * sn, base * cs, base * x, base * by);
+            for (const [img, wa] of sprites) { co.globalAlpha = clamp((alpha * (row ? .97 : .9) + shim) * wa); co.drawImage(img, -len * .03, -len * .2, len, len * .4); }
+            if (!row && (k === n - 1 || k === n >> 1)) tips.push(x + cs * len * .85, by + sn * len * .85);
+          }
+        }
+      }
+    };
+    const cx = () => card.x + card.w / 2;
+    return {
+      frame(t, dt) {
+        now = t;
+        open += (openTo - open) * Math.min(1, dt * (openTo > open ? 2.2 : 1.5));
+        warm += (warmTo - warm) * Math.min(1, dt * 2);
+        rays += (raysTo - rays) * Math.min(1, dt * 1.6);
+        blaze += (blazeTo - blaze) * Math.min(1, dt * 3);
+        halo += (haloTo - halo) * Math.min(1, dt * 2.5);
+        // l'affaissement est un ressort : lourd en descendant, gracieux en remontant (léger dépassement)
+        const kk = droopTo > droop ? 30 : 14, zz = droopTo > droop ? .8 : .42;
+        droopV += (-kk * (droop - droopTo) - 2 * zz * Math.sqrt(kk) * droopV) * dt; droop += droopV * dt;
+        let beat = 0;
+        for (let i = beats.length - 1; i >= 0; i--) { const s = t - beats[i].t; if (s > 1.2) { beats.splice(i, 1); continue; } beat += beatOf(s) * beats[i].a; }
+        const X = cx(), hy = card.y - H * (.36 + .06 * droop) + Math.sin(t * 1.3) * H * .025;
+        // ---- dans la carte : la lumière d'en haut et un reflet nacré qui passe
+        ci.globalCompositeOperation = 'lighter';
+        dot(ci, '#fff7dc', w / 2, 0, w * .45, .22 + .25 * blaze + .15 * rays, h * .7);
+        const sk = (t - sheenAt) / .9, per = (t % 3.4) / 3.4;
+        const sx = sk >= 0 && sk < 1 ? -w * .3 + outCubic(sk) * w * 1.6 : -w * .3 + per * w * 1.6, sa = sk >= 0 && sk < 1 ? .45 : .14;
+        const g = ci.createLinearGradient(sx - h, 0, sx + h, h * .6); g.addColorStop(0, 'rgba(255, 250, 230, 0)'); g.addColorStop(.5, `rgba(255, 250, 230, ${sa})`); g.addColorStop(1, 'rgba(255, 250, 230, 0)');
+        ci.globalCompositeOperation = 'source-over'; ci.fillStyle = g; ci.fillRect(0, 0, w, h);
+        // ---- derrière la carte : rayons divins (Mythic+), anneaux du chœur (Divine+), poussière d'or, puis les six ailes
+        tips.length = 0;
+        back(() => {
+          if (rays > .01) { co.globalCompositeOperation = add; godrays(co, dark ? '#fff1c1' : '#f59e0b', X, card.y + H * .35, 20, H * .5, H * (2.4 + .5 * asc), t * .045, H * .17, (dark ? .3 : .2) * rays); }
+          rings.run(dt, (r, k) => {
+            const e = outCubic(k), a = Math.pow(1 - k, 1.4) * r.a;
+            co.globalCompositeOperation = add; co.beginPath(); co.ellipse(X, card.y + H * .5, card.w * .52 + H * 2.6 * e, H * .55 + H * 1.7 * e, 0, 0, TAU);
+            co.strokeStyle = r.c; co.globalAlpha = a * .25; co.lineWidth = H * .16 * (1 - k * .5); co.stroke();
+            co.globalAlpha = a; co.lineWidth = Math.max(1, H * .03 * (1 - k)); co.stroke();
+          });
+          co.globalCompositeOperation = add;
+          dust.each((m, k) => dot(co, dark ? '#fde68a' : '#d97706', m.x + Math.sin(now * 2 + m.ph) * H * .06, m.y, m.s, Math.min(1, (1 - k) * 3, k * 6) * .85));
+          co.globalCompositeOperation = 'source-over';
+          // le halo derrière les ailes, puis les ailes : du haut et du bas d'abord, celle du milieu par-dessus
+          dot(co, dark ? '#fff4d6' : '#fde68a', card.x, card.y + H * .5, H * (.9 + .6 * open), (dark ? .22 : .3) * (1 + warm), H * (1.1 + .4 * open));
+          dot(co, dark ? '#fff4d6' : '#fde68a', card.x + card.w, card.y + H * .5, H * (.9 + .6 * open), (dark ? .22 : .3) * (1 + warm), H * (1.1 + .4 * open));
+          const base = co.getTransform().a; // échelle du calque (devicePixelRatio) : les plumes sont posées par setTransform, sans save/restore
+          for (const wi of [0, 2, 1]) wing(WINGS[wi], wi, beat, base);
+          co.setTransform(base, 0, 0, base, 0, 0);
+        });
+        // ---- l'auréole, au-dessus de la carte
+        const rx = H * .5 * (1 + .3 * blaze) * halo, ry = H * .12 * (1 + .3 * blaze), tilt = droop * .32;
+        co.globalCompositeOperation = add;
+        dot(co, dark ? '#fde68a' : '#fcd34d', X, hy, rx * (1.7 + .6 * blaze), (dark ? .32 : .4) * halo * (1 + blaze), ry * (3.5 + 2 * blaze));
+        if (blaze > .01) dot(co, dark ? '#fff7d6' : '#fde68a', X, hy - H * .9, H * .25 * (1 + blaze), .35 * blaze, H * 1.1); // la colonne de lumière
+        co.globalCompositeOperation = 'source-over';
+        co.beginPath(); co.ellipse(X, hy, rx, ry, tilt, 0, TAU);
+        co.globalAlpha = .9 * halo; co.strokeStyle = dark ? '#e0b23c' : '#b7862c'; co.lineWidth = H * .07; co.stroke();
+        co.globalAlpha = halo; co.strokeStyle = dark ? '#fff6d0' : '#fde68a'; co.lineWidth = H * .028; co.stroke();
+        if (blaze > .01) for (let i = 0; i < 6; i++) { const an = t * 1.6 + (i * TAU) / 6; twinkle(co, dark ? '#ffffff' : '#f59e0b', X + Math.cos(an) * rx, hy + Math.sin(an) * ry, H * (.07 + .04 * Math.sin(t * 5 + i)), blaze, an); }
+        // ---- éclats sur les pointes des plumes (plus nombreux pendant le tirage), plumes de lumière qui descendent
+        for (let n = emitG((2 + 9 * spin + 6 * rays) * q, dt); n > 0 && tips.length; n--) { const j = ((Math.random() * tips.length) / 2 | 0) * 2; glints.add({ x: tips[j], y: tips[j + 1], life: .4, s: H * rnd(.06, .11), rot: rnd(TAU) }); }
+        glints.run(dt, (g2, k) => twinkle(co, dark ? '#fffbe8' : '#d97706', g2.x, g2.y, g2.s * Math.sin(k * Math.PI), dark ? 1 : .85, g2.rot + k));
+        drops.step(dt);
+        drops.each((d, k) => {
+          // elle se balance en descendant (feuille morte) et s'efface en arrivant sur le chiffre
+          const life = d.life, x = d.x + Math.sin(life * 2.6 + d.ph) * H * .16, y = d.y, rot = d.rot + Math.sin(life * 2.6 + d.ph) * .55;
+          const a = Math.min(1, life * 4, (1 - k) * 2.5, d.land ? clamp((d.land - y) / (H * .45)) : 1);
+          co.save(); co.translate(x, y); co.rotate(rot); co.globalAlpha = a; co.drawImage(warm > .5 ? FW : FE, -d.s * .5, -d.s * .2, d.s, d.s * .4); co.restore();
+        });
+        for (let n = emitD(rays > .1 ? (5 + 3 * asc) * q : 0, dt); n > 0; n--) dust.add({ x: X + rnd(-1, 1) * (card.w * .5 + H), y: card.y + H * rnd(.2, 1), vx: 0, vy: -H * rnd(.2, .5), max: rnd(1.6, 2.8), s: H * rnd(.02, .045), ph: rnd(TAU) });
+        dust.step(dt);
+        if (shown) wideK = Math.min(1, wideK + dt * 2.5);
+        clearUnder(env, wideK);
+        co.globalAlpha = 1; co.globalCompositeOperation = 'source-over';
+      },
+      lock(p, o) {
+        beats.push({ t: now, a: o.ghost ? .35 : 1 });
+        if (o.last) { spin = .3; tremble = 0; openTo = 0; }
+        if (o.ghost) return;
+        drops.add({ x: p.x + rnd(-.08, .08) * H, y: card.y - H * 1.05, vx: 0, vy: H * .62, max: 2, s: H * .42, rot: rnd(-.4, .4) + (Math.random() < .5 ? 0 : Math.PI), ph: rnd(TAU), land: p.y });
+        glints.add({ x: p.x + H * .22, y: card.y + H * .12, life: .45, s: H * .16, rot: .3, delay: .18 });
+      },
+      build() { tremble = 1; openTo = .22; spin = 1.3; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0; spin = 0; tremble = 0; shown = true;
+        if (!p) { droopTo = 1; haloTo = .65; setTimeout(() => { droopTo = 0; haloTo = 1; }, 900); drops.add({ x: card.x - H * .3, y: card.y + H * .2, vx: 0, vy: H * .22, max: 2.6, s: H * .42, rot: .9, ph: rnd(TAU) }); return; }
+        sheenAt = now; openTo = .1 + .15 * p; beats.push({ t: now, a: .6 + .6 * p });
+        if (p >= .6) warmTo = 1;
+        if (p >= 1) { openTo = 1; raysTo = 1; blazeTo = .35; }
+        if (asc >= 2) {
+          blazeTo = 1;
+          const cols = asc >= 3 ? ['#fbcfe8', '#bae6fd', '#fde68a', '#ddd6fe', '#bbf7d0'] : dark ? ['#fff7d6', '#fde68a', '#fff7d6', '#fde68a'] : ['#f59e0b', '#d97706', '#f59e0b', '#d97706'];
+          cols.forEach((c, i) => rings.add({ delay: .35 + i * .2, life: 1.7, c, a: dark ? .8 : .65 }));
+        }
+      },
+      miss() { shown = true; droopTo = 1; haloTo = .55; setTimeout(() => { droopTo = 0; haloTo = 1; }, 1300); }, // Garbage, Land waste : elles s'affaissent plus longtemps
+    };
+  };
+  // 🛣️ Milestone (Sacha, 2026-11-11 : récompense exclusive de la Route XP au niveau 10) — une route de nuit, les chiffres
+  // peints sur des bornes kilométriques (CSS : .skin-milestone). Pendant le tirage la voiture roule : les tirets jaunes et
+  // le grain de l'asphalte défilent (étirés en traînées à pleine vitesse), les plots de la ligne de rive s'allument en
+  // entrant dans les phares, des traits de vitesse filent derrière la carte. Chaque chiffre posé : un balayage de phares
+  // passe sur sa borne (lumière dans les interstices et sur la route, étoile de reflet au coin de la plaque) et la
+  // voiture ralentit d'un cran ; avant le dernier, pleins phares et coup d'accélérateur. Révélation : un dernier balayage
+  // allume les bornes une à une ; dès Epic, appel de phares (deux halos de part et d'autre de la carte, une traînée de
+  // lumière horizontale) ; dès Mythic, la route passe le sommet de la côte et le soleil se lève derrière la carte (rayons,
+  // poussière dorée, l'asphalte rosit ; des oiseaux dès Divine). Trash : un pneu crève, l'enjoliveur part en roulant.
+  // Garbage et Land waste : le moteur tousse, fumée noire, les phares s'éteignent.
+  SCENES.milestone = env => {
+    const { ci, co, w, h, card, q, dark } = env;
+    const H = card.h, em = emOf(env), cx = card.x + card.w / 2, CRUISE = 1.6;
+    // repères de la route dans la carte (mêmes mesures que le CSS) : ligne de rive, tirets du milieu, bande d'asphalte
+    const yFog = h - em * .2, yDash = h - em * .0925, yRoad = h - em * .26, P = em * .62, DL = em * .32, STUD = em * 1.55;
+    const grain = Array.from({ length: Math.round(44 * q) + 12 }, () => ({ u: rnd(), y: rnd(yRoad + 1, h - 1), a: rnd(.06, .2), r: rnd(.5, 1.1), lite: Math.random() < .5 }));
+    const sweeps = timed(), glints = timed(), flares = timed(), puffs = particles(), streaks = particles(), motes = particles(), emitS = emitter(), emitM = emitter();
+    let road = 0, speed = 0, speedTo = 15, beam = .55, beamTo = .9, now = 0, dawn = 0, sunK = 0, asc = 0, dead = null, hub = null, birds = null;
+    // reflet en étoile accroché à une borne (si : son rang) : il suit la plaque quand la carte se resserre
+    const near = p => { const S = slotsA(env); let b = -1, d = Infinity; S.forEach((z, i) => { const dd = Math.abs(z.x - p.x); if (dd < d) { d = dd; b = i; } }); return b; };
+    const tw = (si, ox, oy, r, a, d = 0, life = .38) => glints.add({ si, ox, oy, r, a, delay: d, life, rot: rnd(-.2, .2) });
+    return {
+      frame(t, dt) {
+        now = t;
+        speed += (speedTo - speed) * Math.min(1, dt * (speedTo > speed ? 2.2 : 1.4));
+        if (dead) { dead.t += dt; beamTo = dead.t < 1.1 ? (Math.sin(dead.t * 38) > .2 ? .7 : .1) : 0; }
+        beam += (beamTo - beam) * Math.min(1, dt * 6);
+        road += speed * em * dt;
+        if (sunK < 1 && dawn) sunK = Math.min(1, sunK + dt / 1.8);
+        // ---- dans la carte : l'asphalte qui défile, ses plots, les tirets, la lumière des phares
+        const blur = clamp((speed - 3) / 18), lit = x => clamp(.25 + .75 * x / w) * beam; // les phares éclairent devant (à droite)
+        ci.globalCompositeOperation = 'source-over';
+        for (const g of grain) {
+          const x = (((g.u * w * 1.3 - road) % (w * 1.3)) + w * 1.3) % (w * 1.3) - w * .15, a = g.a * (.5 + lit(x));
+          if (blur > .05) line(ci, g.lite ? '#cbd5e1' : '#0b0c0f', x, g.y, x + em * .5 * blur, g.y, g.r, a * (1 - blur * .4));
+          else dot(ci, g.lite ? '#e2e8f0' : '#000000', x, g.y, g.r * 1.4, a * 1.6);
+        }
+        ci.globalAlpha = 1; ci.fillStyle = '#f5c518';
+        for (let x = -((road % P) + P) % P - P; x < w + P; x += P) { ci.globalAlpha = .75 + .25 * lit(x); ci.fillRect(x, yDash - em * .0225, DL + em * .25 * blur, em * .045); }
+        ci.globalCompositeOperation = 'lighter';
+        // la flaque de lumière des phares sur la route (plus large en pleins phares), et l'aube qui rosit l'asphalte
+        dot(ci, '#fff1c2', w * .82, yFog + em * .06, w * (.45 + .2 * beam), beam * .2, em * .3);
+        if (dawn) { const k = sunK * dawn; dot(ci, '#fb923c', w * .5, h, w * .55, .38 * k, em * .5); dot(ci, '#fde68a', w * .5, yFog, w * .22, .35 * k, em * .12); }
+        // les plots réfléchissants de la ligne de rive : ambre, ils brillent quand les phares les attrapent
+        for (let x = -((road % STUD) + STUD) % STUD; x < w + STUD; x += STUD) { const k = lit(x); dot(ci, '#fbbf24', x, yFog + em * .015, em * (.035 + .05 * k), .35 + .65 * k); }
+        // le balayage d'un chiffre posé : une colonne de lumière qui traverse sa borne, de gauche à droite
+        sweeps.run(dt, (s, k) => { const x = s.x + (k - .5) * em * 1.6, a = Math.sin(k * Math.PI) * s.a; dot(ci, '#fff6d8', x, h * .5, em * .45, a, h); dot(ci, '#ffffff', x, yFog, em * .8, a, em * .16); });
+        ci.globalCompositeOperation = 'source-over'; ci.globalAlpha = 1;
+        // ---- autour de la carte : le soleil qui se lève derrière elle (Mythic et plus)
+        if (dawn) behind(env, () => {
+          const k = outCubic(sunK) * dawn, sy = lerp(card.y + H * 1.25, card.y + H * .18, outCubic(sunK)), R = H * (.62 + .08 * asc);
+          co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+          dot(co, dark ? '#fb923c' : '#fdba74', cx, sy, card.w * .75 + H * (1 + .3 * asc), .35 * k, H * (1.6 + .3 * asc));
+          godrays(co, dark ? '#fde68a' : '#fb923c', cx, sy, 14 + 4 * asc, R * 1.05, H * (2.1 + .45 * asc), now * .06, H * (.14 + .03 * asc), (dark ? .32 : .26) * k);
+          dot(co, dark ? '#fff7d6' : '#fde68a', cx, sy, R * 1.5, .85 * k);
+          const sg = co.createRadialGradient(cx, sy - R * .25, R * .1, cx, sy, R); sg.addColorStop(0, '#fffdf2'); sg.addColorStop(.55, dark ? '#ffe9a8' : '#fed7aa'); sg.addColorStop(1, dark ? '#fdba74' : '#fb923c');
+          co.globalAlpha = k; co.fillStyle = sg; co.beginPath(); co.arc(cx, sy, R, 0, TAU); co.fill();
+          motes.each((m, mk) => dot(co, dark ? '#fde68a' : '#f59e0b', m.x + Math.sin(now * 2 + m.ph) * 4, m.y, m.s, Math.min(1, (1 - mk) * 3, mk * 6) * .9));
+          if (birds) { birds.x += H * .55 * dt; co.globalCompositeOperation = 'source-over'; co.strokeStyle = dark ? '#3b1d10' : '#7c2d12'; co.lineWidth = Math.max(1.2, H * .025); co.lineCap = 'round';
+            birds.list.forEach(b => { const x = birds.x + b.dx, y = card.y - H * b.dy, f = Math.sin(now * 9 + b.ph) * H * .05, s = H * .09; co.globalAlpha = .85 * k; co.beginPath(); co.moveTo(x - s, y - f); co.quadraticCurveTo(x - s * .4, y - f * .2 - s * .2, x, y); co.quadraticCurveTo(x + s * .4, y - f * .2 - s * .2, x + s, y - f); co.stroke(); }); }
+          co.globalCompositeOperation = 'source-over';
+        }, true);
+        for (let n = emitM(dawn ? (6 + 4 * asc) * q : 0, dt); n > 0; n--) motes.add({ x: cx + rnd(-1, 1) * (card.w * .55 + H * .6), y: card.y + H * rnd(-.2, .9), vx: rnd(-6, 6), vy: -H * rnd(.25, .6), max: rnd(1.6, 2.8), s: H * rnd(.025, .05), ph: rnd(TAU) });
+        motes.step(dt);
+        // traits de vitesse derrière la carte : le décor file vers la gauche
+        for (let n = emitS(Math.max(0, speed - 4) * 2.6 * q, dt); n > 0; n--) streaks.add({ x: card.x + card.w + rnd(-card.w * .3, H * 1.4), y: card.y + H * rnd(.05, .95), vx: -speed * em * rnd(2, 3.2), vy: 0, max: rnd(.18, .3), len: H * rnd(.35, .9) });
+        streaks.step(dt);
+        behind(env, () => { co.lineCap = 'round'; streaks.each((s, k) => line(co, dark ? '#cbd5e1' : '#64748b', s.x, s.y, s.x + s.len, s.y, 1.2, Math.sin(k * Math.PI) * (dark ? .45 : .5))); }, true);
+        // fumée (pneu crevé, moteur qui tousse) et l'enjoliveur qui s'en va
+        puffs.step(dt);
+        behind(env, () => puffs.each((m, k) => dot(co, m.black ? (dark ? '#6b7280' : '#374151') : dark ? '#cbd5e1' : '#94a3b8', m.x, m.y, m.size * (1 + 2.2 * k), (1 - k) * (m.black ? .7 : dark ? .45 : .55))), true);
+        if (hub) {
+          hub.t += dt; hub.vx *= Math.exp(-dt * .9); hub.x += hub.vx * dt; hub.rot += hub.vx / hub.r * dt;
+          const tip = clamp((hub.t - 1.1) / .8), r = hub.r, wob = Math.sin(hub.t * (6 + 22 * tip)) * (1 - tip) * .25;
+          const sx = Math.max(.12, 1 - tip * .88), a = hub.t > 3 ? Math.max(0, 1 - (hub.t - 3) / .6) : 1;
+          co.save(); co.globalAlpha = a; co.translate(hub.x, hub.y - r * sx * .95); co.rotate(wob);
+          co.scale(1, sx); // il roule debout, vacille, puis se couche à plat
+          const g = co.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r); g.addColorStop(0, '#f8fafc'); g.addColorStop(.6, '#9ca3af'); g.addColorStop(1, '#4b5563');
+          co.fillStyle = g; co.beginPath(); co.arc(0, 0, r, 0, TAU); co.fill(); co.strokeStyle = '#1f2937'; co.lineWidth = r * .1; co.stroke();
+          co.strokeStyle = '#475569'; co.lineWidth = r * .09; for (let i = 0; i < 5; i++) { const an = hub.rot + i * TAU / 5; co.beginPath(); co.moveTo(Math.cos(an) * r * .22, Math.sin(an) * r * .22); co.lineTo(Math.cos(an) * r * .8, Math.sin(an) * r * .8); co.stroke(); }
+          co.fillStyle = '#e5e7eb'; co.beginPath(); co.arc(0, 0, r * .2, 0, TAU); co.fill();
+          co.restore();
+          if (a <= 0) hub = null;
+        }
+        // ---- par-dessus la carte : appel de phares (Epic et plus), le grand balayage de la révélation, les reflets
+        flares.run(dt, (f, k) => {
+          if (f.kind === 'sweep') { const x = lerp(card.x - H * .4, card.x + card.w + H * .4, outCubic(k) * .15 + k * .85); co.globalCompositeOperation = 'source-over'; dot(co, '#fff7dd', x, card.y + H * .5, H * .5, Math.sin(k * Math.PI) * .26, H * .75); return; }
+          // deux appels (deux éclats rapprochés), puis les pleins phares qui retombent lentement
+          const I = f.p * Math.max(Math.max(0, Math.sin(clamp(k / .16) * Math.PI)), Math.max(0, Math.sin(clamp((k - .2) / .16) * Math.PI)), k > .36 ? (1 - (k - .36) / .64) * .75 : 0);
+          if (I <= .01) return;
+          const y = card.y + H * .66, L = card.x - H * .2, R = card.x + card.w + H * .2, core = dark ? '#ffffff' : '#fff7d6', halo = dark ? '#fde68a' : '#f59e0b';
+          co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+          for (const x of [L, R]) { dot(co, halo, x, y, H * (.55 + .35 * f.p), I * .55); dot(co, core, x, y, H * .2, I); }
+          const g = co.createLinearGradient(L - H * 2.5, 0, R + H * 2.5, 0); g.addColorStop(0, halo + '00'); g.addColorStop(.3, halo); g.addColorStop(.5, core); g.addColorStop(.7, halo); g.addColorStop(1, halo + '00');
+          co.globalAlpha = I * .55; co.fillStyle = g; co.fillRect(L - H * 2.5, y - H * .022, R - L + H * 5, H * .044);
+          co.globalAlpha = I * .22; co.fillRect(L - H * 1.5, y - H * .07, R - L + H * 3, H * .14);
+          co.globalCompositeOperation = 'source-over';
+        });
+        if (glints.n) { const S = slotsA(env); glints.run(dt, (g, k) => { const z = S[g.si]; if (!z || z.gone) return; const x = z.x + g.ox * em, y = z.y + g.oy * em, a = Math.sin(k * Math.PI) * g.a; dot(co, '#fffbe8', x, y, g.r * 1.6, a * .5); twinkle(co, '#ffffff', x, y, g.r * (.6 + .6 * Math.sin(k * Math.PI)), a, g.rot + k * .25); }); }
+        co.globalAlpha = 1;
+      },
+      lock(p, o) {
+        const ip = bInner(env, p);
+        speedTo = Math.max(5, speedTo - 1.8);
+        sweeps.add({ x: ip.x, life: .5, a: o.ghost ? .3 : .85 });
+        if (o.ghost) return;
+        const si = near(p);
+        tw(si, .26, -.47, em * .2, 1, .1);
+        if (o.last) { speedTo = CRUISE; beamTo = .9; tw(si, -.26, .36, em * .14, .8, .2); }
+      },
+      build() { speedTo = 24; beamTo = 1.5; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0;
+        if (!p) { // pneu crevé : la voiture s'arrête en boitant, l'enjoliveur s'échappe de sous la carte
+          speedTo = 0; beamTo = .5;
+          for (let i = Math.round(10 * q) + 4; i > 0; i--) puffs.add({ x: card.x + card.w + H * rnd(.02, .2), y: card.y + H * rnd(.55, .9), vx: rnd(10, 70), vy: -rnd(15, 50), drag: 1.6, max: rnd(.7, 1.2), size: H * rnd(.06, .11) });
+          hub = { t: 0, x: card.x + card.w + H * .1, y: card.y + H, r: H * .22, vx: H * 3.2, rot: 0 };
+          return;
+        }
+        speedTo = p >= 1 ? 1 : CRUISE + 3 * p; beamTo = 1;
+        flares.add({ kind: 'sweep', life: .7 });
+        const S = slotsA(env), real = S.filter(s => !s.ghost && !s.gone);
+        real.forEach((s, i) => tw(s.i, .25, -.46, em * (.16 + .1 * p), 1, .12 + .5 * (i + .5) / real.length, .45));
+        if (p >= .6) flares.add({ kind: 'beams', p: Math.min(1.4, p + .2 * asc + (p >= 1 ? .2 : 0)), delay: .35, life: 1.6 + 1.2 * p + .4 * asc });
+        if (p >= 1) { dawn = 1; sunK = 0; if (asc >= 2) birds = { x: cx - card.w * .5 - H * 1.2, list: Array.from({ length: 3 + asc }, (_, i) => ({ dx: -i * H * .32 * (i % 2 ? 1 : .8), dy: .32 + (i % 2) * .16 + i * .05, ph: rnd(TAU) })) }; }
+      },
+      miss() { // le moteur tousse : trois bouffées noires, les phares vacillent et s'éteignent
+        speedTo = 0; dead = { t: 0 };
+        [0, .35, .8].forEach(d => setTimeout(() => { for (let i = Math.round(5 * q) + 2; i > 0; i--) puffs.add({ x: card.x - H * .05, y: card.y + H * rnd(.75, .95), vx: -rnd(30, 90), vy: -rnd(10, 40), drag: 1.4, max: rnd(.8, 1.4), size: H * rnd(.06, .12), black: true }); }, d * 1000));
+      },
+    };
+  };
+  // 🐦‍🔥 Phoenix (Sacha, 2026-11-11 : récompense de la 3e renaissance, route d'XP phase 2) — la renaissance par les cendres
+  // (CSS : .skin-phoenix, un lit de cendre et des chiffres d'or fondu). Pendant le tirage, la braise couve sous la cendre :
+  // des escarbilles et des flocons de cendre montent dans la carte, quelques-unes s'échappent par le haut. Quand la
+  // tension monte, le soufflet : la braise s'avive et les escarbilles se pressent. Chaque chiffre posé s'embrase : un
+  // éclair blanc-or derrière lui, et une plume de flamme (rachis clair, barbes) s'élève de lui, sort par le haut de la
+  // carte et se défait en escarbilles. Révélation : une vague de petites plumes passe sur les chiffres ; dès Epic, elles
+  // sont plus hautes, plus vives et barbelées, et des flammèches lèchent le pied de la carte quelques secondes ; dès
+  // Mythic, un phénix de feu se lève derrière la carte : une lueur se ramasse, il déploie ses ailes d'un coup (gerbe
+  // d'étincelles), plane en battant doucement puis se défait en pluie de braises ; dès Divine, le feu devient or blanc et
+  // une colonne de lumière monte derrière lui. Trash et pire : la braise s'éteint, les chiffres partent en fumée et la
+  // cendre retombe (la dernière braise, l'espoir, est dans le CSS : elle reste même sans la scène).
+  const PHX = {
+    gold: ['#fff4c8', '#ffc23d', '#ff6a1a', '#b91c1c'], // de la base à la pointe : dans la carte et sur page sombre
+    goldL: ['#fde68a', '#f59e0b', '#ea580c', '#991b1b'], // sur page claire (posé sans addition de lumière)
+    // or blanc (Divine+) : le cœur blanc, mais les pointes restent orangées, sinon on croirait des ailes d'ange
+    white: ['#ffffff', '#fff3c4', '#ffc23d', '#ff6a1a'],
+    whiteL: ['#fef3c7', '#fbbf24', '#f59e0b', '#c2410c'],
+  };
+  // Une plume de flamme : base (x, y), direction ang (−π/2 : vers le haut), longueur len, demi-largeur wid, courbure curl
+  // (la pointe part d'autant de longueurs sur le côté), pal : quatre couleurs de la base à la pointe ; barbs : les barbes
+  // claires de part et d'autre du rachis (ce qui en fait une plume et pas une simple flamme).
+  function phxFeather(c, x, y, len, wid, ang, curl, pal, a, barbs) {
+    if (a <= .01 || len < 1.5 || wid < .3) return;
+    const dx = Math.cos(ang), dy = Math.sin(ang), nx = -dy, ny = dx;
+    const tx = x + dx * len + nx * curl * len, ty = y + dy * len + ny * curl * len; // la pointe
+    const mx = x + dx * len * .45 + nx * curl * len * .1, my = y + dy * len * .45 + ny * curl * len * .1; // le ventre
+    const g = c.createLinearGradient(x, y, tx, ty);
+    g.addColorStop(0, pal[0]); g.addColorStop(.28, pal[1]); g.addColorStop(.66, pal[2] + 'c0'); g.addColorStop(1, pal[3] + '00');
+    c.globalAlpha = Math.min(1, a); c.fillStyle = g;
+    c.beginPath(); c.moveTo(x, y);
+    c.bezierCurveTo(x + nx * wid * .8, y + ny * wid * .8, mx + nx * wid * 1.15, my + ny * wid * 1.15, tx, ty);
+    c.bezierCurveTo(mx - nx * wid * .9, my - ny * wid * .9, x - nx * wid * .6, y - ny * wid * .6, x, y);
+    c.fill();
+    // le rachis : un trait clair qui s'efface vers la pointe
+    const r = c.createLinearGradient(x, y, tx, ty); r.addColorStop(0, pal[0]); r.addColorStop(.8, pal[0] + '00');
+    c.strokeStyle = r; c.lineWidth = Math.max(.6, wid * .16); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(mx, my, tx, ty); c.stroke();
+    if (!barbs) return;
+    c.globalAlpha = Math.min(1, a * .45); c.strokeStyle = pal[0]; c.lineWidth = Math.max(.5, wid * .09);
+    c.beginPath();
+    for (const u of [.24, .38, .52, .66]) {
+      const v = 1 - u, px = v * v * x + 2 * u * v * mx + u * u * tx, py = v * v * y + 2 * u * v * my + u * u * ty, s = wid * (1 - u * .55);
+      for (const side of [1, -1]) { c.moveTo(px, py); c.lineTo(px + nx * s * side - dx * len * .08, py + ny * s * side - dy * len * .08); }
+    }
+    c.stroke();
+  }
+  SCENES.phoenix = env => {
+    const { ci, co, card, q, dark } = env;
+    const H = card.h, em = emOf(env), cw0 = card.w;
+    const motes = particles(), flakes = particles(), smoke = particles(), lights = particles(), live = [], pending = [];
+    const rise = emitter(), escape = emitter(), flake = emitter(), lick = emitter(), rain = emitter(), beam = emitter();
+    let t = 0, heat = .5, heatTo = .5, licks = 0, white = 0, bird = null, column = 0, columnTo = 0, dead = false;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    const add = e => { e.t = -(e.delay || 0); e.ph = rnd(TAU); live.push(e); };
+    const cx = () => card.x + card.w / 2; // la carte se resserre quand les zéros de tête s'effacent
+    const pal = inside => (white ? (inside || dark ? PHX.white : PHX.whiteL) : (inside || dark ? PHX.gold : PHX.goldL));
+    // Tout vit dans le repère du calque extérieur ; dans la carte on redessine la même chose, décalé (inC), derrière les
+    // chiffres : une plume qui sort par le haut de la carte continue au-dessus sans couture.
+    const dual = draw => {
+      inC(env, cw0, c => { c.globalCompositeOperation = 'lighter'; draw(c, true); });
+      behind(env, () => { co.globalCompositeOperation = dark ? 'lighter' : 'source-over'; draw(co, false); }, true);
+    };
+    const ember = (x, y, o = {}) => motes.add({ x, y, vx: o.vx != null ? o.vx : rnd(-6, 6), vy: o.vy != null ? o.vy : -H * rnd(.35, .8), g: o.g || 0, drag: o.drag || 0, max: o.max || rnd(.9, 1.8), r: H * rnd(.011, .024) * (o.big || 1), hot: Math.random() < (o.hot || .3), ph: rnd(TAU) });
+    const plume = (x, y, o) => add(Object.assign({ kind: 'plume', x, y, ang: -Math.PI / 2 + rnd(-.14, .14), curl: rnd(-.28, .28), wid: em * .18, a: 1, life: .85, barbs: true }, o));
+    // Le phénix : deux ailes de plumes de feu, d'une épaule cachée derrière la carte jusqu'au-delà de ses bords. open : de
+    // 0 (repliées vers le bas, derrière la carte) à 1 (levées en V) ; S : la longueur des grandes plumes.
+    const wing = (s, open, S, list) => {
+      const sx = cx() + s * card.w * .2, sy = card.y + H * .38, th = lerp(1.25, -.55, open), A = card.w * .3 + S * .55;
+      const ax = Math.cos(th), ay = Math.sin(th), fold = lerp(.5, 1, clamp(open));
+      for (let i = 0; i < 9; i++) { // les rémiges, du bout de l'aile vers l'épaule
+        const u = 1 - .7 * i / 8, dir = th + lerp(.12, 1.4, (1 - u) / .7) * fold, len = S * (.5 + .6 * Math.pow(u, 1.3)) * (1 + .05 * Math.sin(t * 11 + i * 1.7));
+        list.push({ x: sx + s * ax * A * u, y: sy + ay * A * u, len, wid: len * .13, ang: s > 0 ? dir : Math.PI - dir, curl: (-.14 + .07 * Math.sin(t * 8.5 + i * 2.1)) * s, a: .85, tip: true }); // la pointe lèche comme une flamme
+      }
+      for (let i = 0; i < 6; i++) { // les couvertures, courtes, le long du bras
+        const u = .15 + .8 * i / 5, dir = th + .85 * fold, len = S * .34 * (1 - .3 * u);
+        list.push({ x: sx + s * ax * A * u, y: sy + ay * A * u, len, wid: len * .2, ang: s > 0 ? dir : Math.PI - dir, curl: -.1 * s, a: .95 });
+      }
+    };
+    const drawBird = () => {
+      const B = bird, P = pal(false), a = B.a;
+      if (a <= .01) return;
+      const G = H * (1.35 + .1 * B.asc), x0 = cx(), hx = x0 + G * .02, hy = card.y - H * (.4 + .06 * B.asc) + Math.sin(t * 2.6) * H * .02;
+      co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      dot(co, P[2], x0, card.y + H * .35, card.w * .4 + H * .9, a * (.22 + .3 * B.flash), H * 1.25); // la lueur du corps
+      // repliées, les plumes pointent sous la carte où le calque est coupé net : elles n'apparaissent qu'en se levant
+      const wa = a * clamp((B.open + .05) / .5);
+      for (const f of B.feathers) phxFeather(co, f.x, f.y, f.len, f.wid, f.ang, f.curl, P, wa * f.a, true);
+      // le cou qui monte de derrière la carte, la tête de profil, son bec et son aigrette de trois plumes (G : sa taille)
+      phxFeather(co, x0, card.y + H * .3, card.y + H * .3 - hy + G * .06, G * .12, -Math.PI / 2, .04, P, a, false);
+      for (let i = 0; i < 3; i++) phxFeather(co, hx - G * .03, hy - G * .02, G * (.36 - .06 * i) * (1 + .08 * Math.sin(t * 7 + i)), G * .04, -Math.PI / 2 - .55 - i * .38, .3, P, a * .95, true);
+      oval(co, hx, hy, G * .09, G * .07, -.2, P[1], a);
+      oval(co, hx + G * .01, hy - G * .01, G * .055, G * .04, -.2, P[0], a);
+      co.globalAlpha = Math.min(1, a); co.fillStyle = P[0];
+      co.beginPath(); co.moveTo(hx + G * .07, hy - G * .03); co.lineTo(hx + G * .19, hy + G * .015); co.lineTo(hx + G * .06, hy + G * .035); co.closePath(); co.fill();
+    };
+    // Raté : la braise s'éteint, chaque chiffre part en fumée et sa cendre tombe.
+    const crumble = () => {
+      dead = true; heatTo = .05; licks = 0;
+      slotsA(env).filter(s => !s.ghost && !s.gone).forEach((s, i) => later(.5 + i * .08, () => {
+        for (let j = 0; j < 3; j++) smoke.add({ x: s.x + rnd(-.25, .25) * s.w, y: s.y - em * .1, vx: rnd(-8, 8), vy: -H * rnd(.22, .42), drag: .8, max: rnd(1.4, 2.2), size: em * rnd(.16, .26) });
+        for (let j = Math.round(7 * q) + 2; j > 0; j--) flakes.add({ x: s.x + rnd(-.45, .45) * s.w, y: s.y + rnd(-.3, .4) * em, vx: rnd(-10, 10), vy: rnd(0, 15), g: H * .7, drag: 1, max: rnd(1, 1.6), r: H * rnd(.01, .02), dark: true });
+      }));
+    };
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        heat += (heatTo - heat) * Math.min(1, dt * 2);
+        const x0 = cx();
+        // ---- naissance des particules : escarbilles et cendre qui montent, flammèches au pied (Epic+), pluie de braises
+        for (let n = rise((dead ? .4 : 3 + 14 * heat) * q, dt); n > 0; n--) ember(card.x + rnd(.04, .96) * card.w, card.y + H * rnd(.82, 1));
+        for (let n = escape((dead ? 0 : 1 + 5 * heat) * q, dt); n > 0; n--) ember(card.x + rnd(.1, .9) * card.w, card.y + H * rnd(.1, .3), { vy: -H * rnd(.6, 1.1), hot: .5 });
+        for (let n = flake((dead ? 0 : 2 + 4 * heat) * q, dt); n > 0; n--) flakes.add({ x: card.x + rnd(.03, .97) * card.w, y: card.y + H * rnd(.7, 1), vx: rnd(-4, 4), vy: -H * rnd(.1, .25), max: rnd(1.4, 2.6), r: H * rnd(.008, .016), ph: rnd(TAU) });
+        if (licks > 0) { licks -= dt; for (let n = lick(2.4 * q, dt); n > 0; n--) plume(card.x + rnd(.08, .92) * card.w, card.y + H * .98, { len: em * rnd(.35, .6), wid: em * .11, a: .5, life: .8 }); }
+        motes.step(dt); flakes.step(dt); smoke.step(dt); lights.step(dt);
+        for (let i = live.length - 1; i >= 0; i--) {
+          const e = live[i]; e.t += dt;
+          if (e.t >= e.life) { live[i] = live[live.length - 1]; live.pop(); continue; }
+          // la plume se défait en escarbilles à mi-course, depuis sa pointe
+          if (e.kind === 'plume' && !e.spent && e.t > e.life * .5) { e.spent = true; for (let j = e.big ? 6 : 3; j > 0; j--) ember(e.x + rnd(-.2, .2) * em, e.y - e.len * .9, { vy: -H * rnd(.4, .9), hot: .7, max: rnd(.6, 1.1) }); }
+        }
+        // ---- le phénix (Mythic+) : il se ramasse, déploie ses ailes d'un coup, plane, puis se défait en pluie de braises
+        if (bird) {
+          const B = bird; B.t += dt; B.flash = Math.max(0, B.flash - dt * 1.6);
+          if (B.t >= B.life) bird = null;
+          else {
+            const k = B.t, end = B.life - 1.6;
+            B.open = k < .3 ? -.06 * Math.sin(k / .3 * Math.PI) : k < 1 ? outBack((k - .3) / .7) : 1 + .07 * Math.sin((k - 1) * 2.6) + (k > end ? .12 * (k - end) / 1.6 : 0);
+            B.a = clamp(k / .3) * (k > end ? clamp((B.life - k) / 1.6) : 1);
+            if (!B.hit && k >= .58) { // l'impact : les ailes claquent, gerbe d'étincelles depuis leurs pointes
+              B.hit = true; B.flash = 1;
+              B.feathers.filter(f => f.tip).forEach(f => { for (let j = 0; j < 3; j++) ember(f.x + Math.cos(f.ang) * f.len, f.y + Math.sin(f.ang) * f.len, { vx: Math.cos(f.ang) * H * rnd(.5, 1.2), vy: Math.sin(f.ang) * H * rnd(.5, 1.2) - H * .3, drag: 1.4, hot: .8, big: 1.3 }); });
+            }
+            B.feathers = []; wing(1, B.open, B.s, B.feathers); wing(-1, B.open, B.s, B.feathers);
+            if (k > .55) { // pluie de braises depuis les pointes des plumes (plus forte quand il se défait)
+              const tips = B.feathers.filter(f => f.tip);
+              for (let n = rain((22 + 10 * B.asc + (k > end ? 40 : 0)) * q, dt); n > 0; n--) { const f = pick(tips); ember(f.x + Math.cos(f.ang) * f.len * rnd(.5, 1), f.y + Math.sin(f.ang) * f.len * rnd(.5, 1), { vx: rnd(-15, 15), vy: rnd(-25, 10), g: H * .9, drag: .6, hot: .6, max: rnd(.9, 1.7) }); }
+            }
+          }
+        }
+        // ---- dans la carte : la braise sous la cendre (un souffle irrégulier), et les flocons de cendre gris
+        const fl = .84 + .09 * Math.sin(t * 7.3) + .07 * Math.sin(t * 12.1 + 1), P = pal(true);
+        ci.globalCompositeOperation = 'lighter';
+        inC(env, cw0, c => {
+          dot(c, white ? '#ffe9b0' : '#ff5a14', x0, card.y + H * 1.12, card.w * .62, (.1 + .3 * heat) * fl, H * .5);
+          dot(c, white ? '#fff6d6' : '#ffb347', x0, card.y + H * 1.04, card.w * .34, (.04 + .2 * heat) * fl, H * .22);
+          c.globalCompositeOperation = 'source-over';
+          flakes.each((f, k) => { c.globalAlpha = Math.min(1, f.life * 4, (1 - k) * 2) * (f.dark ? .7 : .32); c.fillStyle = f.dark ? '#57504c' : '#b3aba5'; c.fillRect(f.x + Math.sin(f.life * 2.2 + (f.ph || 0)) * H * .03, f.y, f.r * 2, f.r * 2); });
+          smoke.each((m, k) => dot(c, '#8d857f', m.x, m.y, m.size * (1 + 2 * k), (1 - k) * .5));
+        });
+        // ---- derrière la carte (au-dessus et sur les côtés, jamais dessous) : colonne de lumière, phénix, fumée
+        if (column > .01 || columnTo) {
+          column += (columnTo - column) * Math.min(1, dt * 1.4);
+          for (let n = beam(14 * q * column, dt); n > 0; n--) lights.add({ x: x0 + rnd(-1, 1) * (card.w * .12 + H * .15), y: card.y + H * .2, vx: 0, vy: -H * rnd(1, 2.2), max: rnd(.8, 1.4), r: H * rnd(.012, .022) });
+          behind(env, () => {
+            co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+            const Pl = pal(false), cy = card.y - H * .9, sway = 1 + .06 * Math.sin(t * 3.1);
+            dot(co, Pl[1], x0, cy, (card.w * .2 + H * .3) * sway, (dark ? .5 : .38) * column, H * 2.6);
+            dot(co, Pl[0], x0, cy, (card.w * .06 + H * .1) * sway, (dark ? .85 : .6) * column, H * 2.6);
+            lights.each((m, k) => dot(co, Pl[0], m.x, m.y, m.r * 3, Math.sin(k * Math.PI) * column));
+          }, true);
+        }
+        if (bird) behind(env, drawBird, true);
+        if (smoke.n) behind(env, () => smoke.each((m, k) => dot(co, dark ? '#9ca3af' : '#6b7280', m.x, m.y, m.size * (1 + 2 * k), (1 - k) * (dark ? .55 : .5))), true);
+        // ---- les deux côtés à la fois : éclairs des chiffres posés, plumes de flamme, escarbilles
+        dual((c, inside) => {
+          const Q = pal(inside);
+          for (const e of live) {
+            if (e.t < 0) continue;
+            const k = e.t / e.life;
+            if (e.kind === 'flash') { if (inside) { const a = e.a * Math.pow(1 - k, 1.6); dot(c, Q[0], e.x, e.y, em * .6, a * .7); dot(c, Q[1], e.x, e.y, em * 1.05, a * .35); } continue; }
+            const grow = outCubic(k / .22), lift = em * .55 * k * (e.big ? 1.3 : 1), a = (k < .18 ? k / .18 : Math.pow(1 - (k - .18) / .82, 1.2)) * e.a;
+            phxFeather(c, e.x, e.y - lift, e.len * grow * (1 - .3 * k) * (1 + .06 * Math.sin(t * 29 + e.ph)), e.wid * (1 - .4 * k), e.ang + Math.sin(t * 9 + e.ph) * .08, e.curl * (1 + k * .9), Q, a, e.barbs);
+          }
+          motes.each((m, k) => {
+            const x = m.x + Math.sin(m.life * 3 + m.ph) * H * .04, a = Math.min(1, m.life * 5) * (1 - k) * (m.hot ? 1 : .8) * (.7 + .3 * Math.sin(m.life * 25 + m.ph));
+            dot(c, m.hot ? Q[1] : Q[2], x, m.y, m.r * 4, a * .6); dot(c, Q[0], x, m.y, m.r * 1.3, a);
+          });
+        });
+        co.globalAlpha = 1; co.globalCompositeOperation = 'source-over';
+      },
+      lock(p, o) {
+        if (o.ghost) { add({ kind: 'flash', x: p.x, y: p.y, life: .3, a: .25 }); return; }
+        add({ kind: 'flash', x: p.x, y: p.y, life: .42, a: 1, delay: .12 });
+        plume(p.x, p.y + em * .22, { len: em * (o.last ? 1.75 : 1.45), wid: em * .26, delay: .08, big: o.last });
+        for (let j = o.last ? 7 : 4; j > 0; j--) ember(p.x + rnd(-.25, .25) * em, p.y - em * .3, { vy: -H * rnd(.5, 1), vx: rnd(-20, 20), hot: .8 });
+        heat = Math.min(1.2, heat + .12);
+        if (o.last) heatTo = .55; // fin du soufflet
+      },
+      build() { heatTo = 1; },
+      reveal(tier) {
+        const p = POWER[tier] || 0, asc = ASCEND[tier] || 0;
+        if (!p) { crumble(); return; }
+        heatTo = .45 + .4 * p;
+        slotsA(env).filter(s => !s.ghost && !s.gone).forEach((s, i) => plume(s.x, s.y + em * .15, { len: em * (.5 + .75 * p + .15 * asc), wid: em * (.14 + .08 * p), barbs: p >= .62, a: .5 + .5 * p, life: .9 + .3 * p, delay: .05 + .06 * i, big: p >= .62 }));
+        if (p >= .62) licks = 2.5 + 2 * p + asc;
+        if (asc >= 2) { white = 1; columnTo = 1; later(5 + 1.5 * asc, () => { columnTo = 0; }); }
+        if (p >= 1) bird = { t: 0, life: 6.5 + 1.5 * asc, s: H * (.95 + .15 * asc), asc, a: 0, open: 0, flash: 0, hit: false, feathers: [] };
+      },
+      miss() { crumble(); }, // Garbage et Land waste (mount n'appelle pas reveal pour eux)
+    };
+  };
   // ☁️ Sky (idée de Deadshot) : de gros cumulus dérivent au-dessus et au-dessous de la carte. Chaque chiffre posé lâche
   // une petite bouffée de nuage ; à la révélation, les nuages gonflent. Mythique ou mieux : ils prennent la couleur de la
   // rareté (rose, cyan, or, arc-en-ciel pour Infini) et la gardent jusqu'au tirage suivant.
@@ -6625,13 +7366,21 @@
     const H = card.h, cx = card.x + card.w / 2, cy = card.y + card.h / 2;
     const beams = timed(), reticles = timed(), finale = timed(), shock = timed(), burns = timed(), words = timed(), sparks = particles(), motes = particles(), emit = emitter();
     const COL = { trash: '#a16207', common: '#cbd5e1', uncommon: '#4ade80', rare: '#60a5fa', epic: '#c084fc', anomaly: '#fb923c', mythic: '#f43f5e', celestial: '#67e8f9', divine: '#fde047', godlike: '#ffffff', infinite: null };
-    const sat = { x: cx, tx: cx, y: card.y - H * .6 }; // juste au-dessus de la carte : 1,3 carte plus haut, il sortait de l'écran (LEVIATHAN, 2026-11-06)
-    let charge = 0, chargeTo = 0, lockOn = 0, lockTo = 0, now = 0;
+    const sat = { x: cx, tx: cx, vx: 0, y: card.y - H * .6 }; // juste au-dessus de la carte : 1,3 carte plus haut, il sortait de l'écran (LEVIATHAN, 2026-11-06)
+    // « very snappy », deadshot44474 (2026-11-11) : le satellite courait après chaque chiffre (approche exponentielle,
+    // vitesse maximale dès le départ) et repartait au centre d'un coup. Il glisse maintenant sur un ressort amorti
+    // (vitesse continue, ni départ sec ni dépassement), se place d'avance au-dessus du chiffre suivant, et penche dans
+    // le sens où il va. Son flottement monte doucement au début et retombe à zéro après la révélation : la scène passe
+    // ensuite à une image sur deux puis sur six (mount), et un satellite encore en mouvement y saccadait.
+    let charge = 0, chargeTo = 0, lockOn = 0, lockTo = 0, now = 0, aimed = false, sway = 0, swayTo = 1;
+    const SPRING = 7; // pulsation du ressort (rad/s) : ~0,6 s pour traverser la carte
+    // centres des chiffres dans le calque (lus seulement au départ et à chaque chiffre posé, pas à chaque image)
+    const slotXs = () => { const el = env.el; return el ? Array.from(el.querySelectorAll('.slot'), s => card.x + s.offsetLeft + s.offsetWidth / 2) : []; };
     const add = dark ? 'lighter' : 'source-over';
     const hue = t => RAINBOW[Math.floor(t * 6) % RAINBOW.length]; // Infinite : le rayon passe par toutes les couleurs
     const colorOf = (b, t) => b.col || hue(t);
-    const drawSat = (x, y, s) => { // corps doré, deux panneaux solaires, antenne vers le bas
-      co.save(); co.translate(x, y); co.rotate(Math.sin(now * .8) * .05);
+    const drawSat = (x, y, s, tilt) => { // corps doré, deux panneaux solaires, antenne vers le bas
+      co.save(); co.translate(x, y); co.rotate(tilt);
       co.fillStyle = '#1e3a8a'; co.strokeStyle = '#93c5fd'; co.lineWidth = 1;
       for (const e of [-1, 1]) { co.fillRect(e > 0 ? s * .42 : -s * 1.42, -s * .22, s, s * .44); co.strokeRect(e > 0 ? s * .42 : -s * 1.42, -s * .22, s, s * .44); co.beginPath(); for (let i = 1; i < 4; i++) { const xx = (e > 0 ? s * .42 : -s * 1.42) + i * s / 4; co.moveTo(xx, -s * .22); co.lineTo(xx, s * .22); } co.stroke(); }
       co.fillStyle = '#94a3b8'; co.fillRect(-s * .42, -s * .04, s * .84, s * .08);
@@ -6647,6 +7396,12 @@
       co.globalAlpha = a; co.fillStyle = col; co.fillRect(x - core / 2, y0, core, y1 - y0); // le cœur à la couleur du rayon…
       co.fillStyle = dark ? '#ffffff' : col; co.fillRect(x - core * .2, y0, core * .4, y1 - y0); // …et son fil blanc brûlant
     };
+    // Un rayon qui part de la lentille du satellite (x0, y0) vers sa cible (x1, y1) : la même colonne, inclinée. Avant, les
+    // rayons tombaient du haut du calque et passaient par-dessus le satellite, qui semblait derrière (deadshot44474).
+    const ray = (x0, y0, x1, y1, wd, col, core, a) => {
+      if (a <= .01) return;
+      co.save(); co.translate(x0, y0); co.rotate(Math.atan2(x0 - x1, y1 - y0)); column(0, 0, Math.hypot(x1 - x0, y1 - y0), wd, col, core, a); co.restore();
+    };
     const bracket = (x, y, bw, bh, col, a, lw = 2) => { // quatre coins de visée
       if (a <= .01) return;
       const c = Math.min(bw, bh) * .3; co.globalAlpha = a; co.strokeStyle = col; co.lineWidth = lw; co.beginPath();
@@ -6657,27 +7412,23 @@
     return {
       frame(t, dt) {
         now = t; co.globalCompositeOperation = 'source-over';
+        if (!aimed) { aimed = true; const xs = slotXs(); if (xs.length) sat.tx = xs[0]; } // pendant le tirage, il vise déjà le 1er chiffre
         charge += (chargeTo - charge) * Math.min(1, dt * 3); lockOn += (lockTo - lockOn) * Math.min(1, dt * 5);
-        sat.x += (sat.tx - sat.x) * Math.min(1, dt * 6);
-        const sx = sat.x + Math.sin(t * .9) * H * .15, sy = sat.y + Math.sin(t * 1.3) * 3;
-        // le satellite et sa lentille, plus brillante quand il se charge
-        drawSat(sx, sy, H * .28);
-        co.globalCompositeOperation = add;
-        dot(co, HUD, sx, sy + H * .1, H * (.08 + .3 * charge), .5 + .5 * charge);
-        if (charge > .05) for (let n = emit(40 * charge * q, dt); n > 0; n--) { const an = rnd(TAU), r = H * rnd(.6, 1.2); motes.add({ x: sx + Math.cos(an) * r, y: sy + Math.sin(an) * r, tx: sx, ty: sy + H * .1, max: rnd(.3, .5) }); }
-        motes.step(dt);
-        motes.each((m, k) => dot(co, HUD, lerp(m.x, m.tx, k * k), lerp(m.y, m.ty, k * k), 3, k));
-        co.globalCompositeOperation = 'source-over';
-        // les crochets de visée qui se referment sur toute la carte avant le dernier chiffre
-        if (lockOn > .02) { const g = (1 - lockOn) * H * .8 + H * .12; bracket(cx, cy, card.w + g * 2, card.h + g * 2, HUD, lockOn * (.6 + .4 * Math.sin(t * 20) ** 2), 2.5); }
+        sway += (swayTo - sway) * Math.min(1, dt * 1.6);
+        // ressort critique, en petits pas (dt peut atteindre 0,1 s quand la scène ralentit au repos)
+        for (let n = Math.ceil(dt / .02), i = 0; i < n; i++) { const st = dt / n; sat.vx += (SPRING * SPRING * (sat.tx - sat.x) - 2 * SPRING * sat.vx) * st; sat.x += sat.vx * st; }
+        const sx = sat.x + Math.sin(t * .9) * H * .1 * sway, sy = sat.y + Math.sin(t * 1.3) * 3 * sway, ly = sy + H * .12; // ly : la lentille
+        const tilt = clamp(sat.vx / (H * 20), -.2, .2) + Math.sin(t * .8) * .05 * sway;
         // brûlures dans la carte, derrière les chiffres
         burns.run(dt, (b, k) => { ci.globalCompositeOperation = 'lighter'; dot(ci, b.col, b.x, b.y, h * .45 * (1 - .4 * k), (1 - k) * .55); ci.globalCompositeOperation = 'source-over'; ci.globalAlpha = (1 - k) * .5; ci.strokeStyle = '#fb923c'; ci.lineWidth = 1.5; ci.beginPath(); ci.ellipse(b.x, h - 4, h * .3 * (.5 + k), h * .06, 0, 0, TAU); ci.stroke(); ci.globalAlpha = 1; });
+        // les crochets de visée qui se referment sur toute la carte avant le dernier chiffre
+        if (lockOn > .02) { const g = (1 - lockOn) * H * .8 + H * .12; bracket(cx, cy, card.w + g * 2, card.h + g * 2, HUD, lockOn * (.6 + .4 * Math.sin(t * 20) ** 2), 2.5); }
         // réticules qui se referment, puis les rayons de chaque chiffre
         reticles.run(dt, (r, k) => bracket(r.x, r.y, lerp(H * 1.3, H * .62, outCubic(k)), lerp(H * 1.5, H * .85, outCubic(k)), HUD, k < .8 ? 1 : (1 - k) / .2, 2));
         co.globalCompositeOperation = add;
         beams.run(dt, (b, k) => {
           const a = k < .12 ? k / .12 : Math.pow(1 - (k - .12) / .88, 1.5), wd = H * (b.big ? .22 : .14) * (k < .12 ? .4 + .6 * k / .12 : 1 - .6 * k);
-          column(b.x, 0, b.y, wd, b.col, b.big ? 4 : 2.5, a);
+          ray(sx, ly, b.x, b.y, wd, b.col, b.big ? 4 : 2.5, a); // tiré de la lentille, il suit le satellite qui glisse
           dot(co, '#ffffff', b.x, b.y, H * (b.big ? .24 : .16) * (1 - k * .5), a * .7);
           dot(co, b.col, b.x, b.y, H * 1.1, a * .6, H * .08); // reflet horizontal de l'impact
           if (!b.hit) { b.hit = 1; for (let i = Math.round((b.big ? 26 : 12) * q); i > 0; i--) { const an = -Math.PI / 2 + rnd(-1.5, 1.5); sparks.add({ x: b.x, y: b.y + rnd(-4, 4), vx: Math.cos(an) * rnd(60, 240), vy: Math.sin(an) * rnd(60, 240), drag: 2, g: 380, max: rnd(.3, .6), size: rnd(1.2, 2.2), c: b.col }); } }
@@ -6686,8 +7437,10 @@
         finale.run(dt, (f, k) => {
           const col = colorOf(f, t), T = k * f.life, open = T < .1 ? T / .1 : 1, a = T < .1 ? .6 : k > .7 ? (1 - k) / .3 : 1;
           const wd = (T < .1 ? H * .05 : lerp(f.wd, f.wd * .8, k)) * (1 + .06 * Math.sin(t * 50));
-          behind(env, () => { column(cx, 0, card.y + card.h + H * .4, wd * open + H * .05, col, Math.max(4, wd * .55 * open), a); });
-          if (T < .1) column(cx, 0, card.y, H * .06, '#ffffff', 2, 1); // le trait pilote, avant l'ouverture
+          // un cône qui sort de la lentille et s'évase jusqu'à la carte, puis descend derrière elle
+          const yb = card.y + card.h + H * .4, ww = wd * open + H * .05;
+          behind(env, () => { co.beginPath(); co.moveTo(sx - H * .08, ly); co.lineTo(sx + H * .08, ly); co.lineTo(cx + ww, card.y); co.lineTo(cx + ww, yb); co.lineTo(cx - ww, yb); co.lineTo(cx - ww, card.y); co.closePath(); co.clip(); column(cx, ly, yb, ww, col, Math.max(4, wd * .55 * open), a); });
+          if (T < .1) ray(sx, ly, cx, card.y, H * .06, '#ffffff', 2, 1); // le trait pilote, avant l'ouverture
           ci.globalCompositeOperation = 'lighter'; dot(ci, col, w / 2, h / 2, Math.max(w, h) * .8, a * .5 * open, h * 1.2); ci.globalCompositeOperation = 'source-over';
           if (!f.boom && T >= .1) { f.boom = 1; for (let i = 0; i < f.rings; i++) shock.add({ delay: i * .16, life: .9 + .2 * i, col, r: card.w * (.7 + .3 * i) }); for (let i = Math.round(f.sparks * q); i > 0; i--) { const an = rnd(TAU); sparks.add({ x: cx + Math.cos(an) * card.w * .4, y: card.y + card.h * (Math.random() < .5 ? 0 : 1), vx: Math.cos(an) * rnd(100, 380), vy: -rnd(40, 300), drag: 1.6, g: 260, max: rnd(.5, 1.1), size: rnd(1.4, 3), c: Math.random() < .5 ? '#ffffff' : col }); } }
           if (f.asc && T > .1) godrays(co, col, cx, card.y + card.h * .5, 10 + 4 * f.asc, card.w * .55, card.w * (1 + .3 * f.asc), t * .4, H * .25, a * .25);
@@ -6695,6 +7448,15 @@
         shock.run(dt, (s, k) => behind(env, () => { co.globalAlpha = (1 - k) * .8; co.strokeStyle = s.col; co.lineWidth = 3 * (1 - k) + 1; co.beginPath(); co.ellipse(cx, card.y + card.h, s.r * outCubic(k) + H * .2, (s.r * outCubic(k) + H * .2) * .22, 0, 0, TAU); co.stroke(); }));
         sparks.step(dt);
         sparks.each((s, k) => { tail(co, s.c, s.x - s.vx * .03, s.y - s.vy * .03, s.x, s.y, s.size, 1 - k); dot(co, s.c, s.x, s.y, s.size * 2, (1 - k) * .7); });
+        co.globalCompositeOperation = 'source-over';
+        // le satellite en dernier : toujours devant ses rayons et le rayon géant, jamais caché derrière (deadshot44474,
+        // 2026-11-11) ; sa lentille brille plus quand il se charge, et des grains de lumière y convergent
+        co.globalAlpha = 1; drawSat(sx, sy, H * .28, tilt); // opaque : les étincelles laissent un globalAlpha quelconque
+        co.globalCompositeOperation = add;
+        dot(co, HUD, sx, ly - H * .02, H * (.08 + .3 * charge), .5 + .5 * charge);
+        if (charge > .05) for (let n = emit(40 * charge * q, dt); n > 0; n--) { const an = rnd(TAU), r = H * rnd(.6, 1.2); motes.add({ x: Math.cos(an) * r, y: Math.sin(an) * r, vx: 0, vy: 0, max: rnd(.3, .5) }); } // vx/vy : sans eux, particles() rendait NaN et les grains ne s'affichaient jamais
+        motes.step(dt);
+        motes.each((m, k) => dot(co, HUD, sx + m.x * (1 - k * k), ly - H * .02 + m.y * (1 - k * k), 3, k)); // relatifs au satellite : ils le suivent
         co.globalCompositeOperation = 'source-over';
         // le message du viseur, sur sa plaque sombre (lisible même devant le rayon), à gauche du rayon
         words.run(dt, (wd, k) => {
@@ -6706,21 +7468,25 @@
         co.globalAlpha = 1;
       },
       lock(p, o) {
-        sat.tx = p.x;
+        // il se place d'avance au-dessus du chiffre suivant ; après le dernier, au centre,
+        // pour le rayon géant
+        const xs = slotXs(), i = xs.reduce((b, x, k) => (Math.abs(x - p.x) < Math.abs(xs[b] - p.x) ? k : b), 0);
+        sat.tx = o.last || i + 1 >= xs.length ? cx : xs[i + 1];
         if (o.last) { lockTo = 0; chargeTo = .2; }
         const col = o.ghost ? '#475569' : dark ? '#67e8f9' : '#0891b2';
         if (!o.ghost) reticles.add({ x: p.x, y: p.y, life: .3 });
         beams.add({ x: p.x, y: p.y, col, big: o.last ? 1 : 0, life: o.ghost ? .25 : o.last ? .55 : .4 });
         const ip = bInner(env, p); burns.add({ x: ip.x, y: ip.y, col: o.ghost ? '#334155' : '#fb923c', life: o.ghost ? .4 : .9 });
       },
-      build() { chargeTo = 1; lockTo = 1; sat.tx = cx; },
+      build() { chargeTo = 1; lockTo = 1; },
       reveal(tier) {
         const p = POWER[tier] || 0, asc = ASCEND[tier] || 0;
-        chargeTo = 0; lockTo = 0; sat.tx = cx;
+        chargeTo = 0; lockTo = 0; sat.tx = cx; swayTo = 0; // il se pose : plus rien ne bouge quand la scène ralentit
         if (!p) { beams.add({ x: cx + rnd(-10, 10), y: card.y - H * .3, col: '#64748b', life: .2 }); words.add({ delay: .2, life: 1.6, s: 'MISFIRE', c: '#94a3b8' }); return; }
         finale.add({ life: .9 + 1.1 * p + .6 * asc, wd: card.w * (.32 + .4 * p) + H * .25 * asc, col: COL[tier] === undefined ? '#cbd5e1' : COL[tier], rings: 1 + Math.round(2 * p) + asc, sparks: 20 + 60 * p + 30 * asc, asc });
         if (p >= 1) words.add({ delay: .3, life: 1.8 + .4 * asc, s: 'DIRECT HIT', c: COL[tier] || '#ffffff' });
       },
+      miss() { chargeTo = 0; lockTo = 0; sat.tx = cx; swayTo = 0; }, // Garbage, Land waste : aucun effet, il se pose
     };
   };
 
@@ -13275,6 +14041,593 @@
     };
   };
 
+  // 🧭 Compass (Sacha, 2026-11-11 : récompense du niveau 30 de la route d'XP, thème « The Ascent ») — une boussole de
+  // laiton sous chaque chiffre (css/style.css, .skin-compass). La scène pilote leurs aiguilles et leurs roses avec de vrais
+  // ressorts amortis, en écrivant --cps-a (aiguille) et --cps-d (rose) sur chaque case. Pendant le tirage, les aiguilles
+  // s'affolent (secousses au hasard) ; quand la tension monte, elles se mettent à tourner. Un chiffre posé : l'aiguille
+  // revient à sa déclinaison, dépasse, oscille et se pose ; la rose suit avec du retard ; le verre jette un éclat. Dans la
+  // carte, un reflet glisse sur le laiton brossé. Révélation : Epic+, les aiguilles luisent à la couleur de la rareté ;
+  // Mythic+, elles sont attirées ensemble, tournent d'un même élan et se posent pile au nord toutes en même temps, pendant
+  // qu'une aurore boréale se déroule au-dessus de la carte (deux voiles dès Celestial) ; tirage raté (Trash et pire), elles
+  // se perdent : elles errent au hasard puis s'arrêtent n'importe où.
+  const CPS_GLOW = { epic: '#c084fc', anomaly: '#fb923c', mythic: '#f472b6', celestial: '#67e8f9', divine: '#fde047', godlike: '#fb7185', infinite: '#ffffff' };
+  const CPS_REST = [-7, 5, -3, 8, -5, 2]; // déclinaisons au repos : les mêmes que css/style.css (.slot:nth-of-type)
+  SCENES.compass = env => {
+    const { ci, co, w, h, W, card, dark, el } = env;
+    const em = emOf(env), glints = timed(), pending = [];
+    const wrap = a => ((((a + 180) % 360) + 360) % 360) - 180; // un angle ramené entre -180° et 180°
+    let t = 0, build = 0, locks = 0, sweepAt = -9, sweepA = 0, aur = 0, aurTo = 0, unfold = 0, asc = 0, gather = null;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    const cases = el ? Array.from(el.querySelectorAll('.slot')) : [];
+    if (el) { el.classList.add('cps-live'); el.classList.remove('cps-glow'); }
+    // a, v : l'aiguille (degrés, degrés par seconde) ; d, dv : la rose ; to : où le ressort la tire ; k : raideur ; z : amortissement.
+    const needles = cases.map((s, i) => ({ s, rest: CPS_REST[i % 6], a: rnd(-170, 170), v: rnd(-600, 600), d: 0, dv: 0, to: 0, k: 60, z: .2, mode: 'spin',
+      kickAt: 0, ph: rnd(TAU), f: rnd(.7, 1.4), drive: 0, lv: 0, lostEnd: 0, shownA: NaN, shownD: NaN }));
+    // L'équivalent de `target` (à 360° près) le plus proche de l'angle actuel : une aiguille ne refait pas trois tours pour se poser.
+    const nearest = (a, target) => a + wrap(target - a);
+    const settle = (n, target, k, z) => { n.mode = 'set'; n.to = nearest(n.a, target); n.k = k; n.z = z; };
+    const centre = s => {
+      const r = s.getBoundingClientRect(), b = co.canvas.getBoundingClientRect(), k = W / (b.width || W);
+      return { x: (r.left + r.width / 2 - b.left) * k, y: (r.top + r.height / 2 - b.top) * k, r: r.width / 2 * k };
+    };
+    // Trash et pire : perdues. Elles errent quelques secondes au hasard, puis s'arrêtent n'importe où.
+    const lose = () => { for (const n of needles) if (n.s.offsetWidth && !n.s.classList.contains('ghost')) { n.mode = 'lost'; n.k = 40; n.z = .35; n.to = n.a; n.kickAt = 0; n.lostEnd = t + rnd(4, 5.5); } };
+    const glint = (s, delay = 0, size = 1) => { if (s.offsetWidth) { const c = centre(s); glints.add({ x: c.x - c.r * .42, y: c.y - c.r * .46, s: c.r * .55 * size, delay, life: .5 }); } };
+    const step = (n, dt) => {
+      // ressort amorti (Euler semi-implicite) : accélération = -k·écart - 2ζ√k·vitesse
+      const acc = -n.k * (n.a - n.to) - 2 * n.z * Math.sqrt(n.k) * n.v;
+      n.v += acc * dt; n.a += n.v * dt;
+      // la rose flotte : entraînée un peu par l'aiguille pendant le tirage, elle revient au nord avec du retard
+      const dTo = n.mode === 'spin' ? clamp(wrap(n.a - n.rest) * .14, -26, 26) : n.mode === 'lost' ? clamp(wrap(n.a - n.rest) * .22, -50, 50) : 0;
+      n.dv += (-26 * (n.d - dTo) - 2 * .35 * Math.sqrt(26) * n.dv) * dt; n.d += n.dv * dt;
+    };
+    const drawSheen = (x, a) => {
+      if (a <= .01) return;
+      const g = ci.createLinearGradient(x - h * .9, 0, x + h * .9, h * .6);
+      g.addColorStop(0, 'rgba(255, 248, 220, 0)'); g.addColorStop(.5, `rgba(255, 248, 220, ${a})`); g.addColorStop(1, 'rgba(255, 248, 220, 0)');
+      ci.fillStyle = g; ci.fillRect(0, 0, w, h);
+    };
+    // L'aurore : des rayons verticaux serrés qui ondulent, plus clairs à leur pied, déroulés depuis le centre de la carte.
+    // Leur pied est derrière la carte (dessinés autour d'elle, jamais dessus) : sur téléphone, la barre du haut est tout
+    // près, l'aurore doit aussi se voir sur les côtés. Sur page claire, plus soutenue (pas d'addition de lumière).
+    const boost = dark ? 1 : 1.5;
+    const drawAurora = () => {
+      const cx = card.x + card.w / 2, half = card.w / 2 + em * 1.1, base = card.y + card.h * .45, hh = card.h * .45 + em * (1.2 + .25 * asc), stepX = Math.max(2.5, em * .07);
+      co.save(); co.globalCompositeOperation = dark ? 'lighter' : 'source-over'; co.lineCap = 'round';
+      // une lueur diffuse derrière les voiles : le ciel s'éclaire avant qu'on distingue les rayons
+      co.save(); co.translate(cx, base - hh * .35); co.scale(Math.max(1, half * Math.min(1, unfold)), hh * .55);
+      const halo = co.createRadialGradient(0, 0, 0, 0, 0, 1);
+      halo.addColorStop(0, dark ? 'rgba(52, 211, 153, .22)' : 'rgba(16, 185, 129, .16)'); halo.addColorStop(1, 'rgba(52, 211, 153, 0)');
+      co.globalAlpha = aur; co.fillStyle = halo; co.beginPath(); co.arc(0, 0, 1, 0, TAU); co.fill(); co.restore();
+      for (let b = 0; b < (asc ? 2 : 1); b++) {
+        const g = co.createLinearGradient(0, base, 0, base - hh);
+        const cols = b ? (dark ? ['rgba(167, 139, 250, .55)', 'rgba(244, 114, 182, .28)', 'rgba(244, 114, 182, 0)'] : ['rgba(109, 40, 217, .4)', 'rgba(190, 24, 93, .2)', 'rgba(190, 24, 93, 0)'])
+          : (dark ? ['rgba(110, 231, 183, .8)', 'rgba(45, 212, 191, .38)', 'rgba(129, 140, 248, 0)'] : ['rgba(4, 120, 87, .55)', 'rgba(13, 148, 136, .3)', 'rgba(79, 70, 229, 0)']);
+        g.addColorStop(0, cols[0]); g.addColorStop(.45, cols[1]); g.addColorStop(1, cols[2]);
+        co.strokeStyle = g; co.lineWidth = stepX * 1.2;
+        for (let x = cx - half; x <= cx + half; x += stepX) {
+          const u = (x - cx) / half, edge = clamp((unfold - Math.abs(u)) * 5) * (1 - Math.pow(Math.abs(u), 4));
+          if (edge <= .01) continue;
+          // le pied du voile se plie comme un rideau ; la hauteur des rayons varie lentement, leur éclat vite
+          const wave = Math.sin(u * 3.1 + t * 1.2 + b * 2) * em * .28 + Math.sin(u * 7.7 - t * 1.9 + b) * em * .07;
+          const y0 = base + wave - b * em * .3, len = hh * (.35 + .65 * (.5 + .5 * Math.sin(u * 5 + t * 1.1 + b * 4)) * (.75 + .25 * Math.sin(u * 17 - t * 2.3))) * (b ? .8 : 1);
+          co.globalAlpha = Math.min(1, aur * edge * boost * (.35 + .4 * Math.pow(Math.sin(u * 21 + t * 3.3 + b), 2)));
+          co.beginPath(); co.moveTo(x, y0); co.lineTo(x + wave * .25, y0 - len); co.stroke();
+        }
+      }
+      co.restore();
+    };
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        // les aiguilles, par petits pas (le ressort reste stable quand des images sautent)
+        for (let left = dt; left > 1e-4; left -= 1 / 120) {
+          const sdt = Math.min(1 / 120, left);
+          if (gather) gather.g += gather.gv * sdt;
+          for (const n of needles) {
+            if (n.mode === 'spin') {
+              // secousses au hasard autour d'une cible qui erre ; la tension montée, la cible se met à tourner
+              n.drive += sdt * build * 460 * (n.f > 1.05 ? 1 : -1);
+              n.to = n.rest + n.drive + Math.sin(t * n.f * 2 + n.ph) * 70 + Math.sin(t * n.f * 3.3) * 35;
+              if (t >= n.kickAt) { n.v += rnd(-1, 1) * (520 + build * 900); n.kickAt = t + rnd(.1, .35) * (build ? .45 : 1); }
+            } else if (n.mode === 'lost') {
+              if (t >= n.kickAt) { n.lv = rnd(-280, 280); n.kickAt = t + rnd(.4, 1.1); }
+              n.to += n.lv * sdt;
+              if (t >= n.lostEnd) settle(n, n.rest + rnd(70, 290), 90, .3); // et elle s'arrête… dans la mauvaise direction
+            } else if (n.mode === 'gather') n.to = nearest(n.a, gather.g);
+            step(n, sdt);
+          }
+        }
+        for (const n of needles) {
+          // au repos, l'aiguille respire à peine (±1°) ; on n'écrit le style que s'il change
+          const a = n.a + (n.mode === 'set' ? Math.sin(t * 1.3 + n.ph) * .9 : 0);
+          if (!(Math.abs(a - n.shownA) < .05)) { n.s.style.setProperty('--cps-a', `${a.toFixed(1)}deg`); n.shownA = a; }
+          if (!(Math.abs(n.d - n.shownD) < .05)) { n.s.style.setProperty('--cps-d', `${n.d.toFixed(1)}deg`); n.shownD = n.d; }
+        }
+        // le reflet sur le laiton brossé : lent pendant le tirage, rapide sous la tension, un grand éclat à la révélation
+        const period = build ? .8 : 2.6, ph = (t % period) / period;
+        drawSheen(-w * .3 + ph * w * 1.6, build ? .2 : .1);
+        if (t - sweepAt < .8) drawSheen(-w * .3 + outCubic((t - sweepAt) / .8) * w * 1.6, sweepA * (1 - (t - sweepAt) / .8 * .5));
+        // les éclats du verre, sur la carte
+        glints.run(dt, (g, k) => twinkle(co, '#fffbe8', g.x, g.y, g.s * Math.sin(k * Math.PI), 1, k * 1.6));
+        // l'aurore boréale au-dessus de la carte
+        aur += (aurTo - aur) * Math.min(1, dt * 2.5);
+        unfold = Math.min(1.2, unfold + dt * (aurTo ? .9 : 0));
+        if (aur > .01) behind(env, drawAurora);
+      },
+      lock(p, o) {
+        if (o.last) build = 0;
+        const n = needles[locks++];
+        if (!n) return;
+        if (o.ghost) { n.mode = 'set'; n.a = n.to = n.rest; n.v = 0; n.d = n.dv = 0; return; }
+        // l'aiguille est relâchée loin de sa déclinaison, pour que la pose se voie : elle dépasse, revient, oscille et s'arrête
+        const off = wrap(n.a - n.rest);
+        if (Math.abs(off) < 50) n.a = n.rest + (off < 0 ? -1 : 1) * rnd(55, 85);
+        n.v *= .3;
+        settle(n, n.rest, 180, .17);
+        n.dv += (off < 0 ? 1 : -1) * 60; // la rose, entraînée, part en retard dans l'autre sens
+        glint(n.s);
+      },
+      build() { build = 1; for (const n of needles) n.drive = 0; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        build = 0; asc = ASCEND[tier] || 0;
+        for (const n of needles) if (n.mode === 'spin') settle(n, n.rest, 180, .17); // révélation rapide : rien ne reste en l'air
+        if (!p) { lose(); return; }
+        sweepAt = t; sweepA = .18 + .3 * p;
+        if (p >= .25) needles.forEach((n, i) => glint(n.s, .08 * i, .7 + .5 * p));
+        if (p >= .62 && el) { el.style.setProperty('--cps-glow', CPS_GLOW[tier] || '#fde68a'); el.classList.add('cps-glow'); }
+        if (p >= 1) {
+          // le nord appelle : les aiguilles sont attirées ensemble sur un même angle qui tourne, puis se posent pile au nord
+          // en même temps, avec le même dépassement (elles partent toutes du même angle, à la même vitesse)
+          later(.3, () => {
+            gather = { g: 0, gv: 620 };
+            const live = needles.filter(n => n.s.offsetWidth);
+            gather.g = live.length ? live[0].a : 0;
+            for (const n of live) { n.mode = 'gather'; n.k = 320; n.z = .75; }
+          });
+          later(.95, () => {
+            const north = Math.ceil((gather.g + 90) / 360) * 360; // le prochain nord devant elles, au moins un quart de tour plus loin
+            for (const n of needles) if (n.mode === 'gather') { n.a = gather.g; n.v = gather.gv; n.mode = 'set'; n.to = north; n.k = 150; n.z = .3; n.rest = 0; }
+            gather = null; sweepAt = t; sweepA = .45;
+            needles.forEach(n => glint(n.s, 0, 1.3));
+          });
+          later(.4, () => { aurTo = 1; unfold = 0; });
+          later(7 + 2 * asc, () => { aurTo = 0; });
+        }
+      },
+      miss() { build = 0; lose(); }, // Garbage et Land waste (mount n'appelle pas reveal pour eux)
+    };
+  };
+
+  // 🗺️ Atlas (Sacha, 2026-11-11 : route d'XP phase 2, récompense du niveau 50, thème « The Ascent ») — les chiffres à
+  // l'encre sur une vieille carte d'explorateur (css/style.css, .skin-atlas). Pendant le tirage, une plume d'oie griffonne
+  // au-dessus de la case qui tourne (des traits de crayon apparaissent et s'effacent dessous) ; avant le dernier chiffre,
+  // elle s'affole. Chaque chiffre posé : la plume appuie, l'encre boit dans le papier sous le chiffre, et un itinéraire en
+  // pointillés rouges saute du chiffre précédent à celui-ci. Révélation : la plume se lève et s'en va ; dès Epic, la
+  // feuille d'or (le CSS dore les chiffres) : un reflet d'or traverse la carte, des paillettes s'allument et des éclats de
+  // feuille tombent ; dès Mythic, un grand X rouge tombe d'au-dessus et se tamponne dans le coin (le X du CSS prend le
+  // relais à l'impact), la carte se déroule de part et d'autre dans une gerbe de poussière d'or (plus large et plus dorée
+  // à chaque cran au-delà). Trash et pire : la plume tombe, l'encre se renverse en une grande tache qui coule hors de la
+  // carte, et l'itinéraire se perd en boucles jusqu'à un point d'interrogation.
+  const ATL_X = 'M10 17c3-5 8-8 12-6l70 70c3 4 0 9-5 10l-6-1L9 26c-2-3-1-6 1-9zM86 9c5 1 8 5 6 9L22 90c-4 3-9 2-11-2l1-6L80 12c2-2 4-3 6-3z'; // le X du CSS (svgs : xmark)
+  SCENES.atlas = env => {
+    const { co, card, q, dark } = env;
+    const em = emOf(env), H = card.h, cw0 = card.w, pending = [];
+    const INK = '#2a1709', BLEED = '#6b3a12', RED = '#a3221a', REDO = dark ? '#e0644f' : '#a3221a';
+    const GOLDS = dark ? ['#fff3b8', '#f0c64a', '#fde68a', '#ffffff', '#e8b73c'] : ['#d97706', '#b45309', '#f59e0b', '#ca8a04', '#eab308'];
+    const sketches = timed(), glints = timed(), splats = particles(), flakes = particles(), dust = particles(), drips = particles(), emitS = emitter(), emitD = emitter();
+    const inks = [], route = []; // inks : l'encre bue sous chaque chiffre posé ; route : les étapes de l'itinéraire (rang de la case, instant)
+    let t = 0, build = 0, nibX = NaN, nibY = NaN, press = 0, lift = 0, leave = 0, away = 0, fall = null, blot = null, lost = null;
+    let stamp = null, unroll = 0, unrollOn = false, asc = 0, sweepAt = -9, motesUntil = 0, ended = false;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    const xPath = root.Path2D ? new Path2D(ATL_X) : null;
+    if (env.el) env.el.classList.remove('atl-x');
+    const near = (S, p) => { let b = -1, d = Infinity; S.forEach((z, i) => { const dd = Math.abs(z.x - p.x); if (!z.gone && dd < d) { d = dd; b = i; } }); return b; };
+    const routeY = z => Math.min(z.y + em * .45, card.y + card.h - em * .11);
+    const realSlots = S => S.filter(z => !z.gone && !z.ghost);
+    // le centre du X tamponné par le CSS (right .12em, bottom .06em, .78em de côté)
+    const xSpot = () => ({ x: card.x + card.w - em * .51, y: card.y + card.h - em * .45 });
+    const drawX = (c, x, y, s, rot, a) => {
+      if (!xPath || a <= .01) return;
+      c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(rot); c.scale(s / 100, s / 100); c.translate(-50, -50); c.fillStyle = RED; c.fill(xPath); c.restore();
+    };
+    // La plume : la pointe en (x, y), le tuyau penché de `ang` ; ombre portée, barbes de la plume, bec de métal.
+    const drawQuill = (x, y, ang, a) => {
+      if (a <= .01) return;
+      const L = em * 2.3, vane = c => { c.beginPath(); c.moveTo(0, -L * .3); c.quadraticCurveTo(-em * .36, -L * .58, -em * .08, -L); c.lineTo(0, -L * 1.02); c.quadraticCurveTo(em * .2, -L * .62, 0, -L * .3); };
+      co.save(); co.translate(x, y); co.rotate(ang);
+      co.save(); co.translate(em * .12, em * .1); co.globalAlpha = a * (dark ? .3 : .16); co.fillStyle = '#000'; vane(co); co.fill(); co.restore();
+      co.globalAlpha = a;
+      const g = co.createLinearGradient(-em * .3, 0, em * .2, 0); g.addColorStop(0, '#d8c6a0'); g.addColorStop(.55, '#fbf6ea'); g.addColorStop(1, '#e6d8b8');
+      vane(co); co.fillStyle = g; co.fill();
+      co.strokeStyle = 'rgba(150, 125, 85, .55)'; co.lineWidth = Math.max(.6, em * .012);
+      for (let j = 0; j < 13; j++) { const v = .36 + j * .05, yy = -L * v, wl = em * .3 * Math.sin(Math.PI * (v - .3) / .72), wr = em * .14 * Math.sin(Math.PI * (v - .3) / .72); co.beginPath(); co.moveTo(-wl, yy + em * .1); co.lineTo(0, yy); co.lineTo(wr, yy + em * .07); co.stroke(); }
+      co.strokeStyle = '#efe3c6'; co.lineWidth = em * .04; co.lineCap = 'round'; co.beginPath(); co.moveTo(0, -em * .17); co.lineTo(0, -L * 1.02); co.stroke();
+      co.fillStyle = '#2b2b30'; co.beginPath(); co.moveTo(0, 0); co.lineTo(-em * .05, -em * .21); co.lineTo(em * .05, -em * .21); co.closePath(); co.fill();
+      co.fillStyle = '#9ca3af'; co.fillRect(-em * .006, -em * .17, em * .012, em * .12); // la fente du bec
+      co.restore(); co.globalAlpha = 1;
+    };
+    // L'itinéraire : un saut en arc d'un chiffre à l'autre, en tirets rouges, tracé par la plume en 0,45 s.
+    const drawRoute = (c, S, color) => {
+      let prev = null;
+      c.save(); c.strokeStyle = color; c.lineWidth = Math.max(1, em * .03); c.lineCap = 'round'; c.setLineDash([em * .07, em * .06]);
+      for (const r of route) {
+        const z = S[r.i]; if (!z || z.gone) continue;
+        const pt = { x: z.x, y: routeY(z) };
+        if (!prev) { c.globalAlpha = .75 * clamp((t - r.t0) * 4); c.setLineDash([]); c.beginPath(); c.arc(pt.x, pt.y, em * .05, 0, TAU); c.stroke(); c.setLineDash([em * .07, em * .06]); }
+        else {
+          const k = clamp((t - r.t0) / .45), mx = (prev.x + pt.x) / 2, my = Math.min(prev.y, pt.y) - em * .42;
+          if (k > 0) {
+            c.globalAlpha = .78; c.beginPath(); c.moveTo(prev.x, prev.y);
+            for (let j = 1; j <= 12 * k; j++) { const u = j / 12; c.lineTo((1 - u) * (1 - u) * prev.x + 2 * (1 - u) * u * mx + u * u * pt.x, (1 - u) * (1 - u) * prev.y + 2 * (1 - u) * u * my + u * u * pt.y); }
+            c.stroke();
+          }
+        }
+        prev = pt;
+      }
+      if (ended && prev && !lost) { const k = clamp((t - ended) * 3); c.setLineDash([]); c.globalAlpha = .8 * k; c.fillStyle = color; c.beginPath(); c.arc(prev.x, prev.y, em * .045 * outBack(k), 0, TAU); c.fill(); }
+      c.restore();
+    };
+    // La tache d'encre (Trash et pire) : un bord irrégulier qui s'étale depuis l'endroit où la plume est tombée.
+    const drawBlot = c => {
+      const g = outCubic((t - blot.t0) / 1.6), R = blot.R * g;
+      if (R < 1) return;
+      c.save(); c.globalAlpha = .9; c.fillStyle = '#1e140b'; c.beginPath();
+      blot.pts.forEach((p, i) => { const n = blot.pts[(i + 1) % blot.pts.length], r1 = R * p.r, r2 = R * n.r, a1 = p.a, a2 = n.a;
+        const x1 = blot.x + Math.cos(a1) * r1, y1 = blot.y + Math.sin(a1) * r1 * .8, x2 = blot.x + Math.cos(a2) * r2, y2 = blot.y + Math.sin(a2) * r2 * .8;
+        if (!i) c.moveTo((x1 + x2) / 2, (y1 + y2) / 2); else c.quadraticCurveTo(x1, y1, (x1 + x2) / 2, (y1 + y2) / 2); });
+      c.closePath(); c.fill();
+      for (const d of blot.drops) { const k = clamp((g - d.at) / (1 - d.at)); if (k > 0) { c.beginPath(); c.arc(blot.x + Math.cos(d.a) * R * d.r, blot.y + Math.sin(d.a) * R * d.r * .8, d.s * em * outBack(k), 0, TAU); c.fill(); } }
+      c.globalAlpha = .18 * g; c.fillStyle = '#d9c7a4'; c.beginPath(); c.ellipse(blot.x - R * .25, blot.y - R * .3, R * .22, R * .08, -.4, 0, TAU); c.fill(); // l'encre encore mouillée brille
+      c.restore();
+    };
+    // L'itinéraire perdu : des pointillés qui partent du dernier chiffre, bouclent et sortent de la carte.
+    const drawLost = (c, inside) => {
+      const k = clamp((t - lost.t0) / 2.2), n = Math.floor(lost.pts.length * k);
+      if (n < 2) return;
+      c.save(); c.strokeStyle = inside ? RED : REDO; c.lineWidth = Math.max(1, em * .03); c.lineCap = 'round'; c.setLineDash([em * .07, em * .06]); c.globalAlpha = .8;
+      c.beginPath(); lost.pts.slice(0, n).forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.stroke();
+      if (k >= 1 && !inside) { const e = lost.pts[lost.pts.length - 1], a = clamp((t - lost.t0 - 2.2) * 2.5); c.setLineDash([]); c.globalAlpha = a; c.fillStyle = REDO; c.font = `italic 700 ${Math.round(em * .8)}px 'Hoefler Text', Baskerville, Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', e.x + em * .3, e.y - em * .1); }
+      c.restore();
+    };
+    // La carte déroulée (Mythic et plus) : un pan de parchemin de chaque côté de la carte, terminé par son rouleau.
+    const drawUnroll = () => {
+      const want = H * (1.05 + .3 * asc), r = env.el && env.el.getBoundingClientRect ? env.el.getBoundingClientRect() : null;
+      const room = r && root.innerWidth ? Math.max(H * .5, Math.min(r.left, root.innerWidth - r.right) - H * .1) : want;
+      const ext = Math.min(want, room) * outCubic(unroll), top = card.y + H * .08, bot = card.y + H * .92, rw = H * .17;
+      if (ext < 2) return;
+      for (const dir of [-1, 1]) {
+        const x0 = dir < 0 ? card.x + 4 : card.x + card.w - 4, x1 = x0 + dir * ext;
+        co.save();
+        co.globalAlpha = dark ? .45 : .18; co.fillStyle = '#000'; co.fillRect(Math.min(x0, x1), bot, Math.abs(x1 - x0), H * .06); // son ombre sur la page
+        co.globalAlpha = 1;
+        const g = co.createLinearGradient(x0, 0, x1, 0); g.addColorStop(0, '#ead7a8'); g.addColorStop(.7, '#e6cf9a'); g.addColorStop(1, '#c9a463');
+        co.fillStyle = g; co.fillRect(Math.min(x0, x1), top, Math.abs(x1 - x0), bot - top);
+        co.beginPath(); co.rect(Math.min(x0, x1), top, Math.abs(x1 - x0), bot - top); co.clip();
+        // fibres, une côte, des lignes de rhumb et un bout d'itinéraire, à l'encre pâle
+        co.strokeStyle = '#6b4518'; co.lineWidth = 1;
+        for (let j = 0; j < 7; j++) { const y = top + (bot - top) * (j + .5) / 7; line(co, '#8a6a3a', x0, y, x1, y + dir * 2, .5, .12); }
+        co.globalAlpha = .4; co.lineWidth = Math.max(1, em * .03); co.beginPath();
+        for (let j = 0; j <= 20; j++) { const u = j / 20, x = x0 + dir * u * ext, y = top + (bot - top) * (.3 + .18 * Math.sin(u * 7 + dir) + .1 * Math.sin(u * 17)); j ? co.lineTo(x, y) : co.moveTo(x, y); }
+        co.stroke();
+        co.globalAlpha = .18; for (let j = -3; j <= 3; j++) { co.beginPath(); co.moveTo(x0 + dir * ext * .55, top + (bot - top) * .7); co.lineTo(x0 + dir * ext * (.55 + .8 * Math.cos(j * .45)), top + (bot - top) * (.7 + 1.2 * Math.sin(j * .45))); co.stroke(); }
+        co.globalAlpha = .7; co.strokeStyle = RED; co.setLineDash([em * .07, em * .06]); co.beginPath(); co.moveTo(x0, top + (bot - top) * .78); co.quadraticCurveTo(x0 + dir * ext * .4, top + (bot - top) * .55, x0 + dir * ext * .8, top + (bot - top) * .72); co.stroke(); co.setLineDash([]);
+        co.restore();
+        // le rouleau, au bout : un cylindre de papier (clair au milieu, sombre aux bords) un peu plus haut que le pan
+        const rx = x1 - (dir < 0 ? rw : 0), rg = co.createLinearGradient(rx, 0, rx + rw, 0);
+        rg.addColorStop(0, '#9a7136'); rg.addColorStop(.35, '#f4e8c8'); rg.addColorStop(.6, '#e1c78e'); rg.addColorStop(1, '#7a5420');
+        co.fillStyle = rg; roundRect(co, rx, card.y + H * .03, rw, H * .94, rw * .35); co.fill();
+        co.strokeStyle = 'rgba(90, 56, 20, .6)'; co.lineWidth = 1; co.stroke();
+        for (const y of [card.y + H * .1, card.y + H * .9]) { co.beginPath(); co.ellipse(rx + rw / 2, y, rw * .32, rw * .14, 0, 0, TAU); co.stroke(); }
+      }
+    };
+    const lose = () => {
+      if (fall || blot) return;
+      const e = away * away; // elle était peut-être déjà partie : elle retombe d'où elle est
+      fall = { t0: t, x: isNaN(nibX) ? card.x + card.w * .3 : nibX + e * H * 3, y: isNaN(nibY) ? card.y : nibY - e * H * 2.6 };
+      const bx = card.x + card.w * .2, by = card.y + H * .72;
+      later(.42, () => {
+        blot = { t0: t, x: bx, y: by, R: H * .78, pts: Array.from({ length: 16 }, (_, i) => ({ a: i * TAU / 16 + rnd(-.1, .1), r: rnd(.72, 1.15) })), drops: Array.from({ length: 7 }, () => ({ a: rnd(TAU), r: rnd(1.15, 1.6), s: rnd(.03, .07), at: rnd(.2, .7) })) };
+        for (let i = Math.round(10 * q) + 4; i > 0; i--) { const a = rnd(-Math.PI, 0); splats.add({ x: bx, y: by, vx: Math.cos(a) * H * rnd(1, 2.6), vy: Math.sin(a) * H * rnd(1, 2.2), g: H * 6, max: rnd(.3, .55), s: em * rnd(.025, .05), c: INK }); }
+        later(1.1, () => { // l'encre coule par le bord du bas
+          for (let i = 0; i < 3; i++) later(i * .4, () => drips.add({ x: bx + rnd(-H * .5, H * .3), y: card.y + H - 2, vx: 0, vy: 0, max: 1e9, s: em * rnd(.035, .06), L: em * rnd(.1, .22) }));
+        });
+        // l'itinéraire se perd : il part du dernier chiffre, boucle et sort à droite de la carte
+        const S = realSlots(slotsA(env)), z = S[S.length - 1];
+        if (z) {
+          const x0 = z.x, y0 = routeY(z), D = card.x + card.w + H * 1.3 - x0, pts = [];
+          for (let j = 0; j <= 90; j++) { const s = j / 90; pts.push({ x: x0 + s * D - Math.sin(s * TAU * 2) * H * .28 * s, y: y0 - Math.sin(s * 8) * H * .2 - (1 - Math.cos(s * TAU * 2)) * H * .14 * s + s * H * .1 }); }
+          lost = { t0: t + .2, pts };
+        }
+      });
+    };
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        const S = slotsA(env), cur = S.find(z => !z.on && !z.gone);
+        // ---- dans la carte, sous les chiffres : l'encre bue, le crayon, l'itinéraire, la tache
+        if (cur && !ended) for (let n = emitS((7 + build * 10) * q, dt); n > 0; n--) { const i = S.indexOf(cur), a = rnd(-1.2, 1.2), l = rnd(.12, .3); const x = rnd(-.2, .2), y = rnd(-.3, .3); sketches.add({ i, x1: x, y1: y, x2: x + Math.cos(a) * l, y2: y + Math.sin(a) * l, life: rnd(.25, .45) }); }
+        inC(env, cw0, c => {
+          for (const k of inks) { const z = S[k.i]; if (!z || z.gone) continue; const g = outCubic((t - k.t0) / .7), a = Math.min(1, (t - k.t0) * 8); for (const b of k.blobs) dot(c, BLEED, z.x + b.x * em, z.y + b.y * em, b.r * em * (.25 + .75 * g), b.a * a); }
+          sketches.run(dt, (s, k) => { const z = S[s.i]; if (z && !z.gone) line(c, '#5a5048', z.x + s.x1 * em, z.y + s.y1 * em, z.x + s.x2 * em, z.y + s.y2 * em, Math.max(.8, em * .022), .38 * Math.sin(k * Math.PI)); });
+          drawRoute(c, S, RED);
+          if (blot) drawBlot(c);
+          if (lost) drawLost(c, true);
+        });
+        // ---- autour de la carte, derrière elle : la carte qui se déroule, l'itinéraire perdu, l'encre qui coule
+        if (unrollOn) { unroll = Math.min(1, unroll + dt / 1.1); behind(env, drawUnroll); }
+        if (lost) behind(env, () => drawLost(co, false));
+        drips.step(dt);
+        if (drips.n) behind(env, () => drips.each(d => { const len = d.L * outCubic(d.life / 1.5); co.globalAlpha = 1; co.fillStyle = dark ? '#3b2a1a' : '#1e140b'; co.beginPath(); co.ellipse(d.x, d.y - len / 2, d.s, len / 2 + d.s, 0, 0, TAU); co.fill(); }));
+        // ---- par-dessus : la feuille d'or (reflet, paillettes, éclats qui tombent), le X qui tombe, la poussière d'or, la plume
+        if (t - sweepAt < 1.1) {
+          const k = (t - sweepAt) / 1.1, x = lerp(card.x - H, card.x + card.w + H, outCubic(k));
+          co.save(); roundRect(co, card.x, card.y, card.w, card.h, card.r); co.clip(); co.globalCompositeOperation = 'lighter';
+          const g = co.createLinearGradient(x - H * .7, 0, x + H * .7, 0); g.addColorStop(0, 'rgba(255, 220, 120, 0)'); g.addColorStop(.5, 'rgba(255, 236, 170, .55)'); g.addColorStop(1, 'rgba(255, 220, 120, 0)');
+          co.globalAlpha = Math.sin(k * Math.PI); co.fillStyle = g; co.fillRect(card.x, card.y, card.w, card.h); co.restore();
+        }
+        glints.run(dt, (g, k) => { const z = S[g.i]; if (!z || z.gone) return; const a = Math.sin(k * Math.PI); dot(co, '#fde68a', z.x + g.ox * em, z.y + g.oy * em, g.r * 1.8, a * .45); twinkle(co, '#fffbe8', z.x + g.ox * em, z.y + g.oy * em, g.r * (.5 + .5 * a), a, k * .6); });
+        flakes.step(dt);
+        flakes.each((f, k) => { co.save(); co.globalAlpha = Math.min(1, (1 - k) * 3); co.translate(f.x + Math.sin(t * 2.5 + f.ph) * em * .15, f.y); co.rotate(f.rot + f.life * f.spin); co.scale(Math.cos(f.life * f.flip), 1); co.fillStyle = f.c; co.fillRect(-f.s, -f.s * .7, f.s * 2, f.s * 1.4); co.restore(); });
+        if (stamp) {
+          const k = (t - stamp.t0) / .55, X = xSpot();
+          if (k < 1) {
+            const e = clamp(k) * clamp(k), y = X.y - (1 - e) * H * 1.8, s = lerp(2.4, 1.16, e) * em * .78;
+            if (k > 0) { dot(co, '#000000', X.x, X.y, s * (.75 - .2 * e), .18 + .3 * e, s * (.5 - .15 * e)); drawX(co, X.x, y, s, lerp(-.55, -.09, e), Math.min(1, k * 5)); }
+          } else if (!stamp.hit) {
+            stamp.hit = true; unrollOn = true; if (env.el) env.el.classList.add('atl-x'); motesUntil = t + 4 + 2 * asc;
+            for (let i = Math.round(14 * q) + 6; i > 0; i--) { const a = rnd(TAU), v = H * rnd(.8, 2.4); splats.add({ x: X.x, y: X.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - H * .6, g: H * 5, max: rnd(.3, .6), s: em * rnd(.02, .05), c: RED }); }
+            for (let i = Math.round((50 + 30 * asc) * q); i > 0; i--) { const a = rnd(TAU), v = H * rnd(1, 3.6 + asc), fromX = rnd() < .5; dust.add({ x: fromX ? X.x : card.x + rnd(card.w), y: fromX ? X.y : card.y + (rnd() < .5 ? 0 : H), vx: Math.cos(a) * v, vy: Math.sin(a) * v * .7 - H * .4, drag: 1.8, g: -H * .15, max: rnd(1, 2.2), s: rnd(1.5, 3.5) * (1 + .15 * asc), c: pick(GOLDS), ph: rnd(TAU) }); }
+            glints.add({ i: S.length - 1, ox: -.1, oy: -.25, r: em * .3, life: .6 });
+          }
+        }
+        if (t < motesUntil) for (let n = emitD((10 + 8 * asc) * q, dt); n > 0; n--) dust.add({ x: card.x + rnd(-H * .6, card.w + H * .6), y: card.y + H * rnd(0, 1.1), vx: rnd(-8, 8), vy: -H * rnd(.2, .5), drag: .3, max: rnd(1.4, 2.6), s: rnd(1.2, 2.6), c: pick(GOLDS), ph: rnd(TAU) });
+        splats.step(dt); dust.step(dt);
+        splats.each((s, k) => { co.globalAlpha = 1 - k * k; co.fillStyle = s.c; co.beginPath(); co.arc(s.x, s.y, s.s, 0, TAU); co.fill(); });
+        if (dust.n) { co.globalCompositeOperation = dark ? 'lighter' : 'source-over'; dust.each((d, k) => { const a = Math.min(1, (1 - k) * 2.5, d.life * 8) * (.6 + .4 * Math.sin(t * 9 + d.ph)); dot(co, d.c, d.x, d.y, d.s * 2.2, a * .55); if (d.s > 2.4) twinkle(co, '#fffbe8', d.x, d.y, d.s * 1.6, a, d.ph); }); co.globalCompositeOperation = 'source-over'; }
+        co.globalAlpha = 1;
+        // la plume : elle suit la case qui tourne en griffonnant ; posée de côté quand tout est écrit ; puis s'en va
+        if (fall) {
+          const k = clamp((t - fall.t0) / .42), e = k * k, a = 1 - clamp((t - fall.t0 - .9) / .4);
+          drawQuill(lerp(fall.x, card.x + card.w * .2, e), lerp(fall.y, card.y + H * .72, e), lerp(.6, 1.5, outCubic(k)), a);
+        } else if (away < 1) {
+          let tx, ty;
+          if (cur && !ended) { const sp = 1 + build * 1.4; tx = cur.x + Math.sin(t * 11 * sp) * em * .17 + Math.sin(t * 27 * sp) * em * .05; ty = cur.y - em * .05 + Math.cos(t * 15 * sp) * em * .22; }
+          else { const R = realSlots(S), z = R[R.length - 1]; tx = (z ? z.x : card.x + card.w) + em * .5; ty = card.y + H * .3 - lift * em * .35; }
+          if (isNaN(nibX)) { nibX = tx + em; nibY = ty - em * 1.5; }
+          const f = Math.min(1, dt * 16); nibX += (tx - nibX) * f; nibY += (ty - nibY) * f;
+          press = Math.max(0, press - dt * 4.5);
+          if (leave) away = Math.min(1, away + dt * 1.1);
+          const e = away * away, ap = Math.sin(Math.min(1, press * 1.25) * Math.PI); // l'appui : la pointe descend puis remonte
+          drawQuill(nibX + e * H * 3, nibY + ap * em * .1 - e * H * 2.6, .6 - ap * .14 - e * .5, 1 - away);
+        }
+      },
+      lock(p, o) {
+        if (o.last) build = 0;
+        const S = slotsA(env), i = near(S, p);
+        press = 1;
+        if (o.ghost || i < 0) return;
+        inks.push({ i, t0: t, blobs: Array.from({ length: 5 }, () => ({ x: rnd(-.14, .14), y: rnd(-.25, .3), r: rnd(.18, .3), a: rnd(.1, .17) })).concat([{ x: rnd(.04, .12), y: rnd(.24, .32), r: .1, a: .3 }]) });
+        route.push({ i, t0: t + .05 });
+        for (let n = Math.round(4 * q) + 2; n > 0; n--) { const a = rnd(-Math.PI, 0); splats.add({ x: p.x + rnd(-.1, .1) * em, y: p.y + em * .2, vx: Math.cos(a) * H * .6, vy: Math.sin(a) * H * .5, g: H * 4, max: rnd(.15, .3), s: em * rnd(.012, .025), c: INK }); }
+        if (o.last) { lift = 1; later(.7, () => { leave = 1; }); } // tout est écrit : la plume se lève et s'en va pendant les badges
+      },
+      build() { build = 1; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        build = 0; asc = ASCEND[tier] || 0; ended = t; lift = 1;
+        if (!p) { lose(); return; }
+        later(p >= 1 ? .05 : .5 + .4 * p, () => { leave = 1; });
+        if (p >= .62) {
+          sweepAt = t + .1;
+          const S = slotsA(env), R = S.map((z, i) => i).filter(i => !S[i].gone && !S[i].ghost);
+          R.forEach((i, j) => { glints.add({ i, ox: rnd(-.15, .15), oy: rnd(-.3, .1), r: em * rnd(.12, .2), delay: .15 + j * .08, life: .5 }); glints.add({ i, ox: rnd(-.15, .15), oy: rnd(-.2, .25), r: em * rnd(.08, .14), delay: .5 + j * .1 + rnd(.3), life: .45 }); });
+          for (let n = Math.round((10 + 10 * p) * q); n > 0; n--) { const z = S[pick(R)]; if (z) flakes.add({ x: z.x + rnd(-.2, .2) * em, y: z.y + rnd(-.2, .2) * em, vx: rnd(-.3, .3) * H, vy: -H * rnd(.1, .5), g: H * .7, drag: 1.2, max: rnd(1.4, 2.4), s: em * rnd(.025, .045), rot: rnd(TAU), spin: rnd(-5, 5), flip: rnd(5, 10), ph: rnd(TAU), c: pick(GOLDS) }); }
+        }
+        if (p >= 1) stamp = { t0: t, hit: false };
+      },
+      miss() { build = 0; ended = t; lose(); }, // Garbage et Land waste (mount n'appelle pas reveal pour eux)
+    };
+  };
+
+  // 🏔️ Glacier Peak (Sacha, 2026-11-11 : route d'XP phase 2, récompense du niveau 100, l'étape du sommet) — les chiffres
+  // taillés dans la glace d'un glacier, au sommet (css/style.css, .skin-glacierpeak). Dans la carte, la neige soufflée :
+  // des traînées à l'horizontale pendant le tirage (blizzard avant le dernier chiffre), quelques flocons calmes ensuite,
+  // une brume froide au pied ; de la neige s'envole de l'arête du haut. Chaque chiffre posé : un piolet s'élève et frappe
+  // le haut du chiffre (éclair blanc, éclats de glace, bouffée de neige ; la fissure est dans le CSS). Révélation : la
+  // glace scintille ; dès Epic, elle s'allume de l'intérieur à la couleur de la rareté ; dès Mythic, les nuages
+  // s'écartent, le soleil perce derrière le sommet et un drapeau tombe et se plante sur la carte, puis flotte au vent ;
+  // dès Divine, une aurore boréale se déploie au-dessus du pic. Trash et pire : une petite avalanche dévale et enterre le
+  // bord droit sous une congère.
+  const GPK_GLOW = { epic: '#c084fc', anomaly: '#fb923c', mythic: '#f472b6', celestial: '#67e8f9', divine: '#fde047', godlike: '#fb7185', infinite: '#ffffff' };
+  const GPK_FLAG = { mythic: '#ec4899', celestial: '#06b6d4', divine: '#eab308', godlike: '#e11d48', infinite: '#f8fafc' };
+  SCENES.glacierpeak = env => {
+    const { ci, co, w, h, card, q, dark } = env;
+    const em = emOf(env), H = card.h, cw0 = card.w, cx = () => card.x + card.w / 2, pending = [];
+    const snow = Array.from({ length: Math.round(50 * q) + 12 }, () => ({ x: rnd(w), y: rnd(h), r: rnd(.5, 1.5), s: rnd(.55, 1.25), ph: rnd(TAU) }));
+    const chips = particles(), puffs = particles(), plume = particles(), slide = particles(), sparks = timed(), axes = timed(), flashes = timed(), emitP = emitter(), emitA = emitter(), emitG = emitter();
+    const CHIP = dark ? ['#ffffff', '#d6f0ff', '#a5dcff'] : ['#bfe0fb', '#8cc2ee', '#e3f2ff'], SNOWO = dark ? '#e8f4ff' : '#9fbfdf';
+    let t = 0, wind = H * 2.5, windTo = H * 2.5, glow = 0, glowTo = 0, glowCol = '#7dd3fc', sun = 0, sunOn = false, flag = null, aur = 0, aurTo = 0, asc = 0, drift = null, sparkUntil = 0;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    const near = (S, p) => { let b = -1, d = Infinity; S.forEach((z, i) => { const dd = Math.abs(z.x - p.x); if (!z.gone && dd < d) { d = dd; b = i; } }); return b; };
+    const hitAt = z => ({ x: z.x + em * .05, y: z.y - em * .3 });
+    // Le piolet : manche (poignée orange), tête d'acier, pic recourbé ; il tourne autour de la main (P) pour frapper en T.
+    const PICK = () => ({ x: -em * .36, y: em * 1.19 }), TH = .75;
+    const drawAxe = (T, th, a) => {
+      if (a <= .01) return;
+      const v = PICK(), c = Math.cos(TH), s = Math.sin(TH), P = { x: T.x - (v.x * c - v.y * s), y: T.y - (v.x * s + v.y * c) }, Ls = em * 1.05;
+      co.save(); co.globalAlpha = a; co.translate(P.x, P.y); co.rotate(th); co.lineCap = 'round';
+      co.strokeStyle = '#1e293b'; co.lineWidth = em * .085; co.beginPath(); co.moveTo(0, -em * .05); co.lineTo(0, Ls); co.stroke();
+      co.strokeStyle = '#64748b'; co.lineWidth = em * .05; co.beginPath(); co.moveTo(0, em * .3); co.lineTo(0, Ls); co.stroke();
+      co.strokeStyle = '#ea580c'; co.lineWidth = em * .09; co.beginPath(); co.moveTo(0, -em * .05); co.lineTo(0, em * .3); co.stroke();
+      // la tête : le pic vers la gauche (il frappe), la panne vers la droite
+      co.fillStyle = '#e2e8f0'; co.strokeStyle = '#334155'; co.lineWidth = Math.max(1, em * .02);
+      co.beginPath(); co.moveTo(em * .04, Ls - em * .06); co.lineTo(em * .26, Ls - em * .08); co.lineTo(em * .27, Ls + em * .05); co.lineTo(em * .04, Ls + em * .06);
+      co.quadraticCurveTo(-em * .18, Ls + em * .06, v.x, v.y); co.quadraticCurveTo(-em * .2, Ls - em * .04, -em * .04, Ls - em * .06); co.closePath(); co.fill(); co.stroke();
+      co.restore(); co.globalAlpha = 1;
+    };
+    const impact = (z, big = 1) => {
+      const T = hitAt(z);
+      flashes.add({ x: T.x, y: T.y, life: .22, s: big });
+      for (let i = Math.round((9 + 5 * big) * q) + 3; i > 0; i--) { const a = rnd(-Math.PI * .95, -Math.PI * .1), v = H * rnd(1, 2.6) * big; chips.add({ x: T.x, y: T.y, vx: Math.cos(a) * v * .9 + H * .3, vy: Math.sin(a) * v, g: H * 7, drag: .6, max: rnd(.45, .8), s: em * rnd(.035, .075), rot: rnd(TAU), spin: rnd(-14, 14), c: pick(CHIP) }); }
+      for (let i = Math.round(6 * q) + 2; i > 0; i--) puffs.add({ x: T.x + rnd(-.2, .2) * em, y: T.y + rnd(-.1, .1) * em, vx: rnd(-1, 1) * H * .35, vy: -H * rnd(.1, .4), drag: 2.2, max: rnd(.5, .9), s: em * rnd(.12, .22) });
+    };
+    // L'aurore (Divine et plus) : des rayons verticaux ondulants au-dessus du pic, verts à leur pied, violets en haut.
+    const drawAurora = () => {
+      const x0 = card.x - H * .7, x1 = card.x + card.w + H * .7, base = card.y + H * .12, stepX = Math.max(2.5, em * .07), hh = H * (1.1 + .3 * asc);
+      co.save(); co.globalCompositeOperation = dark ? 'lighter' : 'source-over'; co.lineCap = 'round';
+      for (let b = 0; b < 2; b++) {
+        const g = co.createLinearGradient(0, base, 0, base - hh);
+        const cols = b ? (dark ? ['rgba(167, 139, 250, .5)', 'rgba(244, 114, 182, .25)', 'rgba(244, 114, 182, 0)'] : ['rgba(109, 40, 217, .35)', 'rgba(190, 24, 93, .18)', 'rgba(190, 24, 93, 0)'])
+          : (dark ? ['rgba(110, 231, 183, .8)', 'rgba(45, 212, 191, .35)', 'rgba(129, 140, 248, 0)'] : ['rgba(4, 120, 87, .5)', 'rgba(13, 148, 136, .26)', 'rgba(79, 70, 229, 0)']);
+        g.addColorStop(0, cols[0]); g.addColorStop(.45, cols[1]); g.addColorStop(1, cols[2]);
+        co.strokeStyle = g; co.lineWidth = stepX * 1.2;
+        for (let x = x0; x <= x1; x += stepX) {
+          const u = (x - x0) / (x1 - x0) * 2 - 1, edge = 1 - Math.pow(Math.abs(u), 4), wave = Math.sin(u * 3 + t * 1.1 + b * 2) * H * .16 + Math.sin(u * 8 - t * 1.7 + b) * H * .04;
+          const y0 = base + wave - b * H * .15, len = hh * (.4 + .6 * (.5 + .5 * Math.sin(u * 5 + t * 1.2 + b * 3)) * (.75 + .25 * Math.sin(u * 16 - t * 2.2))) * (b ? .8 : 1);
+          co.globalAlpha = Math.min(1, aur * edge * (dark ? 1 : 1.4) * (.35 + .4 * Math.pow(Math.sin(u * 19 + t * 3 + b), 2)));
+          co.beginPath(); co.moveTo(x, y0); co.lineTo(x + wave * .2, y0 - len); co.stroke();
+        }
+      }
+      co.restore();
+    };
+    // Les nuages qui s'écartent et le soleil qui perce derrière le sommet (Mythic et plus).
+    const drawSky = () => {
+      const k = outCubic(sun), X = cx() - card.w * .14, sy = card.y - H * .06, R = H * (.24 + .04 * asc);
+      co.save(); co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+      dot(co, dark ? '#fdba74' : '#fb923c', X, sy, card.w * .5 + H * (.9 + .3 * asc), (dark ? .3 : .22) * k, H * (1.3 + .25 * asc));
+      godrays(co, dark ? '#fef3c7' : '#f59e0b', X, sy, 16 + 4 * asc, R * 1.1, H * (1.9 + .4 * asc), t * .05, H * (.12 + .03 * asc), (dark ? .3 : .24) * k);
+      dot(co, dark ? '#fffbeb' : '#fde68a', X, sy, R * 1.6, .8 * k);
+      const sg = co.createRadialGradient(X, sy, 0, X, sy, R); sg.addColorStop(0, '#ffffff'); sg.addColorStop(.6, dark ? '#fff7d6' : '#fde68a'); sg.addColorStop(1, dark ? 'rgba(253, 230, 138, 0)' : 'rgba(251, 191, 36, 0)');
+      co.globalAlpha = k; co.fillStyle = sg; co.beginPath(); co.arc(X, sy, R, 0, TAU); co.fill();
+      co.globalCompositeOperation = 'source-over';
+      // deux bancs de nuages qui glissent chacun de son côté
+      const part = outCubic(clamp(sun * 1.15));
+      for (const dir of [-1, 1]) for (let i = 0; i < 5; i++) {
+        const x = X + dir * (H * (.1 + .32 * i) + part * (card.w * .45 + H * .6)), y = card.y - H * (.32 + .12 * Math.sin(i * 2.1 + dir)) + Math.sin(t * .6 + i) * H * .02;
+        dot(co, dark ? '#cbd5e1' : '#94a3b8', x, y, H * (.42 - .04 * i), (dark ? .55 : .5) * (1 - part * .55), H * (.2 - .015 * i));
+      }
+      co.restore();
+    };
+    const drawFlag = dt => {
+      const f = flag, k = clamp((t - f.t0) / .32), baseY = card.y + H * .06, pole = f.pole;
+      if (k >= 1 && !f.hit) { f.hit = t; f.av = 3.2; for (let i = Math.round(10 * q) + 4; i > 0; i--) { const a = rnd(-Math.PI, 0); puffs.add({ x: f.x, y: baseY, vx: Math.cos(a) * H * rnd(.4, 1.2), vy: Math.sin(a) * H * rnd(.2, .7), drag: 2.4, max: rnd(.5, 1), s: em * rnd(.1, .2) }); } for (let i = Math.round(6 * q) + 3; i > 0; i--) { const a = rnd(-Math.PI * .9, -Math.PI * .1); chips.add({ x: f.x, y: baseY, vx: Math.cos(a) * H * 1.6, vy: Math.sin(a) * H * 2, g: H * 7, max: rnd(.4, .7), s: em * rnd(.03, .06), rot: rnd(TAU), spin: rnd(-12, 12), c: pick(CHIP) }); } }
+      if (f.hit) { f.av += (-130 * f.ang - 2 * .14 * Math.sqrt(130) * f.av) * dt; f.ang += f.av * dt; }
+      const by = lerp(baseY - H * 2.2, baseY, k * k), ang = f.hit ? f.ang * .12 : -.05;
+      co.save(); co.translate(f.x, by); co.rotate(ang); co.globalAlpha = Math.min(1, k * 4 + (f.hit ? 1 : 0)); co.lineCap = 'round';
+      co.strokeStyle = dark ? '#0f172a' : '#334155'; co.lineWidth = Math.max(2, em * .07); co.beginPath(); co.moveTo(0, 0); co.lineTo(0, -pole); co.stroke();
+      co.strokeStyle = '#e2e8f0'; co.lineWidth = Math.max(1, em * .035); co.beginPath(); co.moveTo(0, -em * .02); co.lineTo(0, -pole); co.stroke();
+      co.fillStyle = '#facc15'; co.beginPath(); co.arc(0, -pole - em * .05, em * .07, 0, TAU); co.fill();
+      // le drapeau se déploie et flotte : des bandes verticales décalées par une onde qui court vers son bout
+      const u = f.hit ? outBack(clamp((t - f.hit - .08) / .55)) : 0, fw = pole * .68 * u, fh = pole * .4, N = 12, col = f.col;
+      if (fw > 1) {
+        for (let j = 0; j < N; j++) {
+          const a0 = j / N, a1 = (j + 1) / N, w0 = Math.sin(a0 * 5 - t * 7) * H * .07 * a0, w1 = Math.sin(a1 * 5 - t * 7) * H * .07 * a1, shade = Math.cos(a0 * 5 - t * 7) * a0;
+          co.globalAlpha = 1; co.fillStyle = col; co.beginPath(); co.moveTo(a0 * fw, -pole + em * .06 + w0); co.lineTo(a1 * fw + .6, -pole + em * .06 + w1); co.lineTo(a1 * fw + .6, -pole + em * .06 + fh + w1 * .8); co.lineTo(a0 * fw, -pole + em * .06 + fh + w0 * .8); co.closePath(); co.fill();
+          co.globalAlpha = Math.abs(shade) * .35; co.fillStyle = shade > 0 ? '#ffffff' : '#000000'; co.fill();
+        }
+        // l'emblème : un sommet blanc (ou bleu sur un drapeau blanc)
+        const ex = fw * .38, ey = -pole + em * .06 + fh * .5 + Math.sin(.38 * 5 - t * 7) * H * .07 * .38;
+        co.globalAlpha = Math.min(1, u); co.fillStyle = col === '#f8fafc' ? '#1d4ed8' : '#ffffff'; co.beginPath(); co.moveTo(ex - fh * .34, ey + fh * .22); co.lineTo(ex - fh * .06, ey - fh * .26); co.lineTo(ex + fh * .08, ey - fh * .02); co.lineTo(ex + fh * .16, ey - fh * .12); co.lineTo(ex + fh * .36, ey + fh * .22); co.closePath(); co.fill();
+        if (col === '#f8fafc') { co.globalAlpha = .5; co.strokeStyle = '#94a3b8'; co.lineWidth = 1; co.strokeRect(0, -pole + em * .06, fw, fh); }
+      }
+      co.restore(); co.globalAlpha = 1;
+    };
+    const avalanche = () => { if (drift) return; drift = { t0: t }; windTo = H * .5; };
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        wind += (windTo - wind) * Math.min(1, dt * 1.6);
+        const S = slotsA(env), gust = clamp((wind - H * .8) / (H * 4));
+        // ---- dans la carte : la lueur intérieure (Epic et plus), la brume, la neige soufflée
+        glow += (glowTo - glow) * Math.min(1, dt * 1.5);
+        if (glow > .01) inC(env, cw0, c => { S.forEach((z, i) => { if (z.gone || z.ghost) return; const b = .8 + .2 * Math.sin(t * 2.2 + i * 1.3); dot(c, glowCol, z.x, z.y, em * .62 * b, .5 * glow * b, em * .7 * b); dot(c, '#ffffff', z.x, z.y, em * .22, .25 * glow * b); }); });
+        for (let i = 0; i < 3; i++) dot(ci, '#e0f2fe', ((t * H * .12 * (i + 1) + i * w * .4) % (w * 1.6)) - w * .3, h * (.9 - i * .04), w * .3, .1 + .04 * gust, h * .18);
+        ci.lineCap = 'round';
+        for (const f of snow) {
+          f.x += (wind * f.s + Math.sin(t * 1.3 + f.ph) * H * .1) * dt; f.y += (H * .18 + wind * .06) * f.s * dt + Math.sin(t * 2 + f.ph) * dt * H * .05;
+          if (f.x > w + 10) { f.x -= w + 20; f.y = rnd(h); } if (f.y > h + 4) { f.y -= h + 8; f.x = rnd(w); }
+          const len = gust * f.s * em * .55;
+          if (len > 1.5) line(ci, '#f0f9ff', f.x - len, f.y - len * .12, f.x, f.y, f.r, .55 * f.s);
+          else dot(ci, '#ffffff', f.x, f.y, f.r * 1.8, .75);
+        }
+        // ---- autour de la carte : le soleil et les nuages, l'aurore (derrière elle) ; la neige soufflée de l'arête
+        if (sunOn) { sun = Math.min(1, sun + dt / 1.7); behind(env, drawSky); }
+        aur += (aurTo - aur) * Math.min(1, dt * 1.6);
+        if (aur > .01) behind(env, drawAurora);
+        for (let n = emitP((2 + 14 * gust) * q, dt); n > 0; n--) plume.add({ x: card.x + card.w * rnd(.15, 1), y: card.y + rnd(-2, 2), vx: wind * rnd(.6, 1.1) + H * .2, vy: -H * rnd(.05, .4), drag: .4, max: rnd(.6, 1.2), s: rnd(1, 2.4) });
+        plume.step(dt);
+        if (plume.n) behind(env, () => plume.each((p, k) => dot(co, SNOWO, p.x, p.y, p.s * (1 + k * 3), (1 - k) * (dark ? .5 : .65), p.s * (1 + k * 2))), true);
+        // ---- par-dessus : le piolet, l'éclair, les éclats, la neige, le drapeau, les scintillements, l'avalanche
+        axes.run(dt, (a, k) => {
+          const z = S[a.i]; if (!z || z.gone) return;
+          const T = hitAt(z), s = k * a.life; // secondes depuis le verrouillage
+          let th, al = 1;
+          if (s < .13) { const e = s / .13; th = lerp(TH + 1.75, TH, e * e); al = Math.min(1, s * 20); }
+          else if (s < .2) th = TH + Math.sin((s - .13) / .07 * Math.PI) * .06;
+          else { const e = (s - .2) / (a.life - .2); th = TH + 1.2 * outCubic(e); al = 1 - e; }
+          if (s < .13 && s > .04) drawAxe(T, th + .35, al * .25); // traîne du geste
+          drawAxe(T, th, al);
+        });
+        flashes.run(dt, (f, k) => { const a = (1 - k) * (1 - k); co.globalCompositeOperation = dark ? 'lighter' : 'source-over'; dot(co, '#e0f7ff', f.x, f.y, em * .7 * f.s, a * .8); dot(co, '#ffffff', f.x, f.y, em * .25 * f.s, a); twinkle(co, '#ffffff', f.x, f.y, em * .45 * f.s * (1 - k * .5), a, .3); co.globalCompositeOperation = 'source-over'; });
+        chips.step(dt); puffs.step(dt);
+        puffs.each((p, k) => dot(co, SNOWO, p.x, p.y, p.s * (1 + 1.6 * k), (1 - k) * .6));
+        chips.each((c, k) => { co.save(); co.globalAlpha = Math.min(1, (1 - k) * 2.5); co.translate(c.x, c.y); co.rotate(c.rot + c.life * c.spin); co.fillStyle = c.c; co.strokeStyle = dark ? 'rgba(255, 255, 255, .8)' : '#5b8ec2'; co.lineWidth = 1; co.beginPath(); co.moveTo(0, -c.s); co.lineTo(c.s * .7, c.s * .6); co.lineTo(-c.s * .55, c.s * .4); co.closePath(); co.fill(); co.stroke(); co.restore(); });
+        if (flag) drawFlag(dt);
+        if (t < sparkUntil) for (let n = emitG(3 * (1 + asc) * q, dt); n > 0; n--) { const R = S.map((z, i) => i).filter(i => !S[i].gone && !S[i].ghost); if (R.length) sparks.add({ i: pick(R), ox: rnd(-.25, .25), oy: rnd(-.35, .3), r: em * rnd(.1, .2), life: rnd(.35, .6) }); }
+        sparks.run(dt, (g, k) => { const z = S[g.i]; if (!z || z.gone) return; const a = Math.sin(k * Math.PI); co.globalCompositeOperation = dark ? 'lighter' : 'source-over'; dot(co, '#bae6fd', z.x + g.ox * em, z.y + g.oy * em, g.r * 1.6, a * .5); twinkle(co, '#ffffff', z.x + g.ox * em, z.y + g.oy * em, g.r * (.5 + .5 * a), a, k * .5); co.globalCompositeOperation = 'source-over'; });
+        if (drift) {
+          const s = t - drift.t0;
+          // la coulée : de la poudre et des blocs qui dévalent sur la droite de la carte, depuis au-dessus
+          if (s < 1.1) for (let n = emitA(70 * q, dt); n > 0; n--) slide.add({ x: card.x + card.w * rnd(.5, 1.08), y: card.y - H * rnd(.1, .7), vx: -H * rnd(.1, .6), vy: H * rnd(1.4, 2.6), g: H * 3, max: rnd(.5, .9), s: em * rnd(.05, .16), lump: rnd() < .25 });
+          slide.step(dt);
+          slide.each((p, k) => { if (p.lump) { co.globalAlpha = 1 - k; co.fillStyle = dark ? '#f8fbff' : '#e8f1fb'; co.strokeStyle = '#9db8d6'; co.lineWidth = 1; co.beginPath(); co.arc(p.x, p.y, p.s * .6, 0, TAU); co.fill(); co.stroke(); } else dot(co, SNOWO, p.x, p.y, p.s * (1 + k), (1 - k) * .7); });
+          // la congère monte au pied du bord droit (mêmes proportions que celle du CSS)
+          const k = outCubic(clamp((s - .25) / 1.1)), x0 = card.x + card.w * .54, x1 = card.x + card.w + 2, yb = card.y + H + 2, hh = H * .42 * k, ww = x1 - x0;
+          if (hh > 1) {
+            const Y = v => yb - (60 - v) / 60 * hh, X = u => x0 + u / 200 * ww;
+            co.globalAlpha = 1; co.fillStyle = '#9db8d6'; co.beginPath(); co.moveTo(X(0), yb); co.lineTo(X(0), Y(54)); co.bezierCurveTo(X(22), Y(48), X(44), Y(56), X(70), Y(46)); co.bezierCurveTo(X(92), Y(38), X(112), Y(40), X(130), Y(28)); co.bezierCurveTo(X(148), Y(16), X(164), Y(16), X(176), Y(6)); co.bezierCurveTo(X(186), Y(-2), X(194), Y(0), X(200), Y(0)); co.lineTo(X(200), yb); co.closePath(); co.fill();
+            const g = co.createLinearGradient(0, yb - hh, 0, yb); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#dbeafe');
+            co.fillStyle = g; co.beginPath(); co.moveTo(X(8), yb); co.lineTo(X(8), Y(56)); co.bezierCurveTo(X(30), Y(50), X(50), Y(56), X(74), Y(47)); co.bezierCurveTo(X(96), Y(39), X(116), Y(42), X(132), Y(31)); co.bezierCurveTo(X(150), Y(20), X(164), Y(19), X(176), Y(10)); co.bezierCurveTo(X(185), Y(3), X(193), Y(4), X(200), Y(5)); co.lineTo(X(200), yb); co.closePath(); co.fill();
+          }
+        }
+        co.globalAlpha = 1;
+      },
+      lock(p, o) {
+        const S = slotsA(env), i = near(S, p);
+        if (o.last) windTo = H * 2;
+        else windTo = Math.max(H * 1.4, windTo - H * .3);
+        if (i < 0) return;
+        if (o.ghost) { const T = hitAt(S[i]); for (let n = 3; n > 0; n--) puffs.add({ x: T.x, y: T.y + em * .2, vx: rnd(-1, 1) * H * .2, vy: -H * .2, drag: 2, max: .6, s: em * .12 }); return; }
+        axes.add({ i, life: .5 });
+        later(.13, () => { const z = slotsA(env)[i]; if (z && !z.gone) impact(z, o.last ? 1.4 : 1); });
+      },
+      build() { windTo = H * 6.5; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0; windTo = H * .3;
+        if (!p) { avalanche(); return; }
+        sparkUntil = t + 1 + 2 * p + (p >= 1 ? 4 + 2 * asc : 0);
+        if (p >= .62) { glowCol = GPK_GLOW[tier] || '#7dd3fc'; glowTo = 1; }
+        if (p >= 1) {
+          sunOn = true;
+          later(.45, () => {
+            // la hampe tient dans la place libre au-dessus de la carte (sur téléphone, la barre du haut est tout près)
+            const r = env.el && env.el.getBoundingClientRect(), bar = root.document && root.document.querySelector('.topbar'), top = bar ? bar.getBoundingClientRect().bottom : 0;
+            const room = r && r.width ? (r.top - Math.max(0, top)) * card.w / r.width : H;
+            flag = { t0: t, x: card.x + card.w * .66, hit: 0, ang: 1, av: 0, col: GPK_FLAG[tier] || '#ec4899', pole: clamp(room - 4, H * .5, H * .95) };
+          });
+          if (asc >= 2) { later(.9, () => { aurTo = 1; }); }
+        }
+      },
+      miss() { windTo = H * .3; avalanche(); }, // Garbage et Land waste (mount n'appelle pas reveal pour eux)
+    };
+  };
+
   // 🚩 Tile Sweeper (idée de costoroll, 2026-10-30, version générique et sans mines) — des drapeaux plantés sur les cases
   // du bord du plateau, et la petite tête au-dessus de la carte, comme dans les vieux jeux : elle sourit, fait « oh »
   // pendant le tirage, met des lunettes de soleil sur les grands tirages et fait une croix aux yeux sur les ratés. Chaque
@@ -13723,6 +15076,456 @@
     };
   };
   // ==== fin du lot 13 du 2026-11-05 ====
+
+  // ==== Route d'XP, phase 2 (Sacha, 2026-11-11) : Aurora Road (niveau 150) ====
+  // 🌌 Aurora Road — les chiffres sont des rubans d'aurore boréale (CSS : .skin-auroraroad) au-dessus d'une route enneigée.
+  // Dans la carte, derrière les chiffres, deux voiles d'aurore : des rayons verticaux serrés dont le pied (la lisière, la
+  // partie la plus vive d'une vraie aurore) suit un pli qui ondule ; ils frémissent pendant le tirage et la tension les
+  // fait onduler vite et briller. Le voile continue au-dessus de la carte (dessiné derrière elle). Un chiffre posé : une
+  // colonne de lumière tombe sur sa case et s'y plie (calée sur aur-fold, impact à 34 % de 0,74 s), quelques paillettes
+  // montent de la crête. Révélation : Epic+, les voiles s'intensifient et pulsent, au-dessus et sur les côtés de la carte ;
+  // Mythic+, la couronne : des rayons convergent vers le zénith au-dessus de la carte, toutes les couleurs de l'aurore
+  // tournent (vert, rose, violet) ; Divine+, des étoiles filantes ; Trash et pire, l'aurore s'éteint dans une brume grise.
+  // Sur page claire, ce qui sort de la carte est posé sans addition, dans des tons plus soutenus.
+  const AUR_HEX = (hh, s, l) => { // teinte (degrés), saturation et luminosité (0 à 1) → #rrggbb (tail() et dot() le veulent)
+    const a = s * Math.min(l, 1 - l), f = n => { const k = (n + hh / 30) % 12, c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(255 * c).toString(16).padStart(2, '0'); };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  };
+  SCENES.auroraroad = env => {
+    const { ci, co, w, h, card, q, dark } = env;
+    const em = emOf(env), H = card.h, add = dark ? 'lighter' : 'source-over', boost = dark ? 1 : 1.6, small = em < 44; // small : carte md (duel)
+    const folds = timed(), meteors = timed(), motes = particles(), emitMeteor = emitter(), pending = [];
+    let t = 0, ph = 0, I = .7, ITo = .75, speed = 1.4, speedTo = 1.4, epic = 0, epicTo = 0, corona = 0, coronaTo = 0, asc = 0, fade = 0, fadeTo = 0, swell = 0, meteorRate = 0;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    // Couleurs d'un voile : [lisière, pied, milieu, haut]. hue : décalage de teinte de la couronne (0 = vert d'aurore).
+    const cols = (main, hue, light) => {
+      if (hue) { const h0 = 150 + hue; return [AUR_HEX(h0, .7, light ? .45 : .9), AUR_HEX(h0, .75, light ? .38 : .6), AUR_HEX(h0 + 40, .7, light ? .4 : .58), AUR_HEX(h0 + 110, .7, light ? .45 : .66)]; }
+      if (light) return main ? ['#047857', '#059669', '#0d9488', '#7c3aed'] : ['#6d28d9', '#7c3aed', '#9333ea', '#db2777'];
+      return main ? ['#ecfdf5', '#34d399', '#2dd4bf', '#8b5cf6'] : ['#e9d5ff', '#a78bfa', '#c084fc', '#f472b6'];
+    };
+    // Un voile : des rayons verticaux de x0 à x1. base(u) : y du pied ; len(u) : longueur ; a : opacité ; crest : éclat de
+    // la lisière. Un seul dégradé par voile (couleur selon la hauteur), la lisière en un second passage de traits courts.
+    const veil = (c, x0, x1, base, len, top, bot, cl, a, crest, stepX, seed) => {
+      if (a <= .01 || x1 <= x0) return;
+      const g = c.createLinearGradient(0, bot, 0, top);
+      g.addColorStop(0, cl[1]); g.addColorStop(.35, cl[2]); g.addColorStop(1, cl[3] + '00');
+      c.lineCap = 'round'; c.lineWidth = stepX * 1.15; c.strokeStyle = g;
+      const rays = [];
+      for (let x = x0; x <= x1; x += stepX) {
+        const u = (x - x0) / (x1 - x0), edge = clamp(Math.min(u, 1 - u) * 6), y = base(u), L = len(u);
+        const fl = .3 + .7 * Math.pow(Math.sin(u * 23 + ph * 3.1 + seed), 2) * (.75 + .25 * Math.sin(u * 61 - ph * 5.3));
+        const al = a * edge * fl;
+        if (al <= .01) continue;
+        rays.push(x, y, al);
+        c.globalAlpha = Math.min(1, al); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(u * 5 + ph) * stepX, y - L); c.stroke();
+      }
+      if (crest <= .01) return;
+      c.strokeStyle = cl[0]; c.lineWidth = stepX * 1.3;
+      for (let i = 0; i < rays.length; i += 3) { c.globalAlpha = Math.min(1, rays[i + 2] * crest); c.beginPath(); c.moveTo(rays[i], rays[i + 1] + stepX * .4); c.lineTo(rays[i], rays[i + 1] - em * .12); c.stroke(); }
+    };
+    const stepIn = Math.max(2.5, em * .06) / Math.max(.65, q), stepOut = stepIn * 1.35;
+    // une étoile filante : elle part d'au-dessus de la carte et file en biais, vers la gauche ou la droite
+    const meteor = (delay = 0) => {
+      const dir = Math.random() < .5 ? -1 : 1, sp = H * rnd(3.2, 4.6), an = rnd(.35, .6);
+      meteors.add({ x: card.x + card.w / 2 + rnd(-.5, .5) * (card.w + H * 2), y: card.y - H * rnd(.3, 1.4), vx: Math.cos(an) * sp * dir, vy: Math.sin(an) * sp, life: rnd(.45, .7), len: H * rnd(.6, 1.1), delay });
+    };
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        speed += (speedTo - speed) * Math.min(1, dt * 2);
+        ph += dt * speed;
+        I += (ITo - I) * Math.min(1, dt * 2.2);
+        epic += (epicTo - epic) * Math.min(1, dt * 1.6);
+        corona += (coronaTo - corona) * Math.min(1, dt * (coronaTo ? 1.1 : 2));
+        fade += (fadeTo - fade) * Math.min(1, dt * .9);
+        swell = Math.max(0, swell - dt * 1.5);
+        // Epic+ : les voiles pulsent (un battement lent, plus marqué au début)
+        const pulse = 1 + epic * (.28 + .2 * Math.exp(-t * .1)) * Math.pow(Math.sin(t * 2.4), 2);
+        const live = I * (1 - fade) * pulse + swell * .35, hue = corona ? (Math.sin(t * .55) * .5 + .5) * 140 * corona : 0;
+        // ---- dans la carte, derrière les chiffres : le voile violet en haut, le voile vert au-dessus de l'horizon
+        const yH = h * .76; // l'horizon de la neige (CSS : 79 % de la carte)
+        ci.globalCompositeOperation = 'lighter';
+        veil(ci, -stepIn, w + stepIn, u => h * .34 + Math.sin(u * 4.2 + ph * 1.3) * h * .07 + Math.sin(u * 11 - ph * 2.1) * h * .02,
+          u => h * (.22 + .12 * (.5 + .5 * Math.sin(u * 6 + ph * .9))), 0, h * .45, cols(false, hue ? hue + 60 : 0), Math.min(.36, live * .45), .5, stepIn, 2); // plafonnés : les chiffres restent le plus vif
+        // (la lisière reste sous la ligne de base des chiffres : sinon le bas blanc des rubans s'y confond)
+        veil(ci, -stepIn, w + stepIn, u => Math.min(yH, h * .705 + Math.sin(u * 3.4 - ph * 1.1) * h * .045 + Math.sin(u * 9.7 + ph * 1.9) * h * .015),
+          u => h * (.34 + .22 * (.5 + .5 * Math.sin(u * 5 - ph * .8 + 1))), h * .1, h * .76, cols(true, hue), Math.min(.52, live * .7), .75, stepIn, 0);
+        // la neige renvoie un peu de la lumière de l'aurore, au ras de l'horizon
+        dot(ci, hue ? AUR_HEX(150 + (hue | 0) - ((hue | 0) % 10), .7, .6) : '#34d399', w * .5, yH + h * .05, w * .62, .22 * live, h * .09);
+        // une colonne de lumière tombe sur la case et s'y plie (impact à 34 %), puis s'efface de haut en bas
+        folds.run(dt, (f, k) => {
+          const fall = clamp(k / .34), hit = Math.max(0, 1 - Math.abs(k - .34) / .2), out = k < .34 ? fall : Math.pow(1 - (k - .34) / .66, 1.5);
+          const yb = lerp(h * .25, f.y + em * .38, outCubic(fall)), top = k < .34 ? 0 : lerp(0, f.y - em * .3, (k - .34) / .66);
+          const half = f.w * lerp(.9, .55, fall);
+          for (let x = f.x - half; x <= f.x + half; x += stepIn) {
+            const u = (x - f.x) / half, al = f.a * out * (1 - u * u) * (.55 + .45 * Math.sin(u * 9 + t * 20));
+            line(ci, '#a7f3d0', x, yb, x, top, stepIn * 1.1, al * .8);
+          }
+          if (k < .34) dot(ci, '#ecfdf5', f.x, yb, f.w * .9, f.a * fall * .8, em * .1); // la lisière qui descend
+          if (hit > 0) {
+            dot(ci, '#ecfdf5', f.x, f.y + em * .36, f.w * 1.4, hit * f.a, em * .16);
+            // la crête, par-dessus le chiffre : un trait de lumière blanche le long de sa lisière, qui s'étire et s'éteint
+            co.globalCompositeOperation = 'lighter';
+            dot(co, '#d1fae5', f.px, f.py + em * .34, f.w * (.8 + .9 * (1 - hit)), hit * f.a * .75, em * .05);
+            co.globalCompositeOperation = 'source-over';
+          }
+        });
+        ci.globalCompositeOperation = 'source-over';
+        // ---- brume grise (Trash et pire) : des bancs qui dérivent sur le ciel éteint
+        if (fade > .02) for (let i = 0; i < 4; i++) dot(ci, '#94a3b8', ((i * .31 + t * .02 * (i % 2 ? 1 : -1)) % 1.2 + 1.2) % 1.2 * w * 1.1 - w * .1, h * (.25 + .14 * i), w * .45, .16 * fade, h * .16);
+        // ---- autour de la carte (derrière elle, jamais dessous) : le voile continue au-dessus, la couronne, les étoiles filantes
+        // le voile du dessus reste un décor : plafonné, et il cède la place à la couronne (Mythic+)
+        const outA = Math.min(dark ? .5 : .6, (.3 + .22 * clamp((speed - 1.4) / 2) + .3 * epic) * I * (1 - fade) * pulse * boost) * (1 - .45 * corona);
+        if (outA > .02 || corona > .02 || meteors.n || motes.n) behind(env, () => {
+          co.globalCompositeOperation = add;
+          // Mythic+ : la couronne. Des rayons partent du zénith au-dessus de la carte et descendent tout autour d'elle,
+          // leur pied (le plus vif, comme une vraie aurore) près de la carte ; toutes les couleurs de l'aurore y tournent.
+          if (corona > .02) {
+            const zx = card.x + card.w / 2, zy = card.y - H * (1.05 + .2 * asc), n = Math.round((56 + 14 * asc) * Math.max(.7, q));
+            const qh = x => (x | 0) - ((x | 0) % 10); // teintes arrondies à 10° : les halos de dot() restent en cache
+            dot(co, AUR_HEX(qh(260 + hue), .6, dark ? .8 : .5), zx, zy, H * (.8 + .25 * asc), corona * (dark ? .5 : .35));
+            const wd = Math.max(1.5, H * (.028 + .006 * asc)), LG = dark ? [.62, .66] : [.4, .44];
+            for (let i = 0; i < n; i++) {
+              // un rayon : rose-violet vers le zénith, vert vif à son pied (la teinte de toute la couronne tourne avec le temps)
+              const an = Math.PI / 2 + (i / (n - 1) - .5) * 2.9 + .05 * Math.sin(t * .7 + i * 1.7), r0 = H * .25;
+              if (small && Math.abs(an - Math.PI / 2) < .5) continue; // carte de duel : le nom du joueur est juste au-dessus
+              const r1 = H * (1.45 + .35 * asc) * (.62 + .38 * Math.pow(Math.sin(i * 5.1 + t * .9), 2)), rm = lerp(r0, r1, .55);
+              const foot = AUR_HEX(qh(150 + hue + 18 * Math.sin(i * 1.3)), .8, LG[0]), top = AUR_HEX(qh(290 + hue * .4), .75, LG[1]);
+              const a = corona * (.35 + .65 * Math.pow(Math.sin(i * 2.3 + t * 2.6), 2)) * (dark ? .75 : .65);
+              const c = Math.cos(an), s = Math.sin(an);
+              tail(co, top, zx + c * r0, zy + s * r0, zx + c * rm, zy + s * rm, wd, a * .55);
+              tail(co, foot, zx + c * (rm - H * .1), zy + s * (rm - H * .1), zx + c * r1, zy + s * r1, wd, a);
+              dot(co, foot, zx + c * r1, zy + s * r1, wd * 2.2, a * .6);
+            }
+          }
+          const x0 = card.x - em * (1.2 + 1.4 * epic), x1 = card.x + card.w + em * (1.2 + 1.4 * epic), maxL = H * (.6 + .6 * epic);
+          // le dégradé s'éteint avant le bout des rayons : le haut du voile se fond dans la nuit au lieu de finir en escalier
+          veil(co, x0, x1, u => card.y + H * (.3 + .15 * epic) + Math.sin(u * 4.6 - ph * 1.2) * H * .14 + Math.sin(u * 13 + ph * 2) * H * .04,
+            u => maxL * (.55 + .45 * Math.sin(u * 7 + ph * .7 + 2)), card.y + H * (.3 + .15 * epic) - maxL * .8, card.y + H * (.5 + .15 * epic), cols(true, hue, !dark), outA, .7, stepOut, 4);
+          // Divine+ : des étoiles filantes traversent le ciel au-dessus de la carte
+          for (let n = emitMeteor(meteorRate * Math.max(.6, q), dt); n > 0; n--) meteor();
+          meteors.run(dt, (m, k) => {
+            const x = m.x + m.vx * k * m.life, y = m.y + m.vy * k * m.life, sp = Math.hypot(m.vx, m.vy), a = Math.sin(k * Math.PI);
+            tail(co, dark ? '#f0fdf4' : '#0f766e', x - m.vx / sp * m.len, y - m.vy / sp * m.len, x, y, Math.max(1.4, H * .025), a);
+            dot(co, dark ? '#ffffff' : '#14b8a6', x, y, H * .09, a);
+          });
+          motes.step(dt);
+          motes.each((m, k) => dot(co, dark ? '#d1fae5' : '#059669', m.x + Math.sin(t * 6 + m.ph) * 2, m.y, m.s, Math.sin(k * Math.PI) * .9));
+          co.globalCompositeOperation = 'source-over';
+        }, true);
+        // la brume grise déborde un peu autour de la carte
+        if (fade > .02) behind(env, () => { for (let i = 0; i < 3; i++) dot(co, dark ? '#64748b' : '#94a3b8', card.x + card.w * (.2 + .3 * i) + Math.sin(t * .3 + i) * H * .3, card.y + H * (.2 + .2 * i), H * 1.3, .2 * fade, H * .55); }, true);
+        co.globalAlpha = 1;
+      },
+      lock(p, o) {
+        const ip = bInner(env, p), S = slotsA(env);
+        const s = S.reduce((b, z) => (!b || Math.abs(z.x - p.x) < Math.abs(b.x - p.x) ? z : b), null);
+        folds.add({ x: ip.x, y: ip.y, px: p.x, py: p.y, w: (s ? s.w : em * .6) * .7, life: .74, a: o.ghost ? .3 : 1 });
+        if (o.ghost) return;
+        swell = Math.min(1, swell + .5);
+        // quelques paillettes montent de la crête, au moment où le ruban se plie
+        later(.25, () => { for (let i = Math.round(5 * q) + 2; i > 0; i--) motes.add({ x: p.x + rnd(-.3, .3) * em, y: p.y + em * .3, vx: rnd(-8, 8), vy: -H * rnd(.4, .9), drag: 1.2, max: rnd(.6, 1), s: em * rnd(.05, .09), ph: rnd(TAU) }); });
+        if (o.last) { speedTo = 1.2; ITo = .8; }
+      },
+      build() { speedTo = 4.2; ITo = 1.1; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0;
+        if (!p) { fadeTo = 1; speedTo = .5; return; } // Trash : l'aurore s'éteint dans la brume
+        speedTo = 1 + .8 * p; ITo = .8 + .4 * p; swell = 1;
+        if (p >= .6) epicTo = 1;
+        if (p >= 1) { coronaTo = 1; ITo = 1.25; speedTo = 2; }
+        if (asc >= 2) { meteorRate = .9 + .6 * (asc - 2); for (let i = 0; i < 1 + asc; i++) meteor(.35 + i * .22); } // une première volée, puis une de temps en temps
+      },
+      miss() { fadeTo = 1; speedTo = .4; ITo = .5; },
+    };
+  };
+
+  // ==== Route d'XP, phase 2 (Sacha, 2026-11-11) : Constellation (niveau 250) ====
+  // ✨ Constellation — chaque chiffre est une constellation sur une vieille carte du ciel (CSS : .skin-constellation).
+  // La figure de chaque chiffre (CSL_FIG) est une ligne brisée posée dans la boîte d'encre du glyphe ; chaque sommet est
+  // ensuite aimanté sur le trait réel du chiffre (le glyphe est dessiné une fois hors écran, dans la police de la case,
+  // et le sommet glisse vers le milieu du trait d'encre le plus proche) : les étoiles tombent sur le chiffre quelle que
+  // soit la police de l'appareil. Pendant le tirage, des étoiles libres dérivent et scintillent sur chaque case. Un
+  // chiffre posé : elles reculent d'un cran, filent vers les sommets, puis les traits se tracent d'étoile en étoile (une
+  // tête de lumière) et un éclat tinte sur la plus brillante (anneau, croix) ; son nom s'écrit à côté, en tout petit.
+  // Révélation : Epic+, les traits brillent plus fort ; Mythic+, toutes les constellations se relient en une grande figure
+  // qui déborde de la carte, sur une nébuleuse qui s'ouvre derrière elle ; Divine+, une supernova au-dessus de la carte ;
+  // Trash et pire, les étoiles s'éteignent une à une. Sur page claire, ce qui sort de la carte est posé sans addition.
+  const CSL_FIG = { // x de 0 (gauche) à 1, y de 0 (haut) à 1, dans la boîte d'encre ; une ligne brisée par chiffre
+    0: [[.5, 0], [.93, .22], [.93, .78], [.5, 1], [.07, .78], [.07, .22], [.5, 0]],
+    1: [[.08, .26], [.62, 0], [.62, .5], [.62, 1]],
+    2: [[.06, .24], [.5, 0], [.93, .27], [.5, .66], [.06, 1], [.97, 1]],
+    3: [[.07, .14], [.5, 0], [.9, .24], [.42, .47], [.93, .72], [.5, 1], [.05, .86]],
+    4: [[.74, 1], [.74, 0], [.02, .7], [.98, .7]],
+    5: [[.9, 0], [.16, 0], [.1, .46], [.55, .37], [.94, .68], [.5, 1], [.05, .87]],
+    6: [[.84, .08], [.45, 0], [.08, .45], [.12, .84], [.5, 1], [.92, .74], [.55, .4], [.1, .6]],
+    7: [[.02, 0], [.98, 0], [.62, .5], [.36, 1]],
+    8: [[.5, .46], [.12, .24], [.5, 0], [.88, .24], [.5, .46], [.07, .74], [.5, 1], [.93, .74], [.5, .46]],
+    9: [[.16, .92], [.55, 1], [.92, .55], [.88, .16], [.5, 0], [.08, .26], [.45, .6], [.9, .4]],
+  };
+  const CSL_NAMES = ['Vega', 'Deneb', 'Altair', 'Rigel', 'Sirius', 'Mira', 'Spica', 'Antares', 'Polaris', 'Capella', 'Arcturus', 'Aldebaran', 'Castor', 'Pollux', 'Regulus', 'Bellatrix', 'Alnilam', 'Mintaka', 'Algol', 'Fomalhaut'];
+  const CSL_SHAPES = new Map();
+  // Le glyphe d'un chiffre dans une police : son avance, l'ascendante et la descendante de la police, et les étoiles de sa
+  // figure (en px, depuis l'origine du texte sur la ligne de base), dédoublonnées, avec l'ordre des traits.
+  function cslShape(font, ch) {
+    const key = `${font}|${ch}`;
+    if (CSL_SHAPES.has(key)) return CSL_SHAPES.get(key);
+    const cv = document.createElement('canvas'), c = cv.getContext('2d');
+    c.font = font;
+    const m = c.measureText(ch), il = m.actualBoundingBoxLeft || 0, ir = m.actualBoundingBoxRight || m.width, ia = m.actualBoundingBoxAscent || 0, id = m.actualBoundingBoxDescent || 0;
+    const A = m.fontBoundingBoxAscent || ia * 1.25, D = m.fontBoundingBoxDescent || ia * .3, P = 4;
+    const W = Math.ceil(il + ir) + 2 * P, Hh = Math.ceil(ia + id) + 2 * P, ox = P + il, oy = P + ia; // origine du texte dans le calque
+    cv.width = Math.max(1, W); cv.height = Math.max(1, Hh);
+    c.font = font; c.fillStyle = '#fff'; c.fillText(ch, ox, oy);
+    let data = null;
+    try { data = c.getImageData(0, 0, cv.width, cv.height).data; } catch (e) { /* calque illisible : figure non aimantée */ }
+    const ink = (x, y) => data && x >= 0 && y >= 0 && x < cv.width && y < cv.height && data[(y * cv.width + x) * 4 + 3] > 120;
+    const gh = ia + id, R0 = Math.max(3, Math.round(gh * .2)), r = Math.max(1.5, gh * .07);
+    const snap = ([u, v]) => {
+      const gx = ox - il + u * (il + ir), gy = oy - ia + v * gh;
+      if (!data) return [gx - ox, gy - oy];
+      let bx = 0, by = 0, bd = Infinity;
+      for (let y = Math.round(gy) - R0; y <= Math.round(gy) + R0; y++) for (let x = Math.round(gx) - R0; x <= Math.round(gx) + R0; x++) {
+        if (!ink(x, y)) continue;
+        const d = (x - gx) ** 2 + (y - gy) ** 2;
+        if (d < bd) { bd = d; bx = x; by = y; }
+      }
+      if (bd === Infinity) return [gx - ox, gy - oy];
+      // vers le milieu du trait : la moyenne de l'encre autour du point trouvé
+      let sx = 0, sy = 0, n = 0;
+      for (let y = Math.floor(by - r); y <= by + r; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) if (ink(x, y) && (x - bx) ** 2 + (y - by) ** 2 <= r * r) { sx += x; sy += y; n++; }
+      return [sx / n + .5 - ox, sy / n + .5 - oy];
+    };
+    const stars = [], path = [];
+    for (const pt of CSL_FIG[ch] || []) {
+      const [x, y] = snap(pt);
+      let k = stars.findIndex(s => Math.hypot(s[0] - x, s[1] - y) < gh * .1);
+      if (k < 0) { k = stars.length; stars.push([x, y]); }
+      if (path[path.length - 1] !== k) path.push(k);
+    }
+    const out = { adv: m.width, A, D, stars, path };
+    CSL_SHAPES.set(key, out);
+    return out;
+  }
+  SCENES.constellation = env => {
+    const { ci, co, w, h, card, q, dark, el } = env;
+    const em = emOf(env), H = card.h, cx = card.x + card.w / 2, add = dark ? 'lighter' : 'source-over';
+    const cases = el ? Array.from(el.querySelectorAll('.slot')) : [];
+    if (el) el.classList.add('csl-live');
+    const rings = timed(), sparks = particles(), pending = [];
+    let t = 0, glow = 1, glowTo = 1, nebula = 0, nebulaTo = 0, asc = 0, drift = 1, driftTo = 1, great = null, nova = null, dying = false, build = 0;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    // étoiles de fond, dans la carte (elles glissent un peu pendant le tirage)
+    const field = Array.from({ length: Math.round(34 * q) + 10 }, () => ({ u: rnd(), v: rnd(.04, .96), r: rnd(.4, 1.1), ph: rnd(TAU), f: rnd(1.5, 4), on: 1 }));
+    // chaque case : ses étoiles libres (pendant le tirage), puis sa figure
+    const S = cases.map((s, i) => ({ s, i, loose: Array.from({ length: 6 }, () => ({ x: rnd(-.3, .3), y: rnd(-.42, .42), vx: rnd(-.3, .3), vy: rnd(-.3, .3), ph: rnd(TAU), m: rnd(.6, 1) })), fig: null, gone: 0 }));
+    const nameAt = rnd(CSL_NAMES.length) | 0;
+    let lblT = -1, lbls = []; // noms d'étoiles déjà écrits dans l'image en cours ([gauche, droite])
+    // une étoile : halo bleuté, cœur blanc ; la croix de lumière seulement pour les plus brillantes (cross)
+    const twk = (c, x, y, r, a, rot = 0, col = '#ffffff', cross = false) => { dot(c, '#bfdbfe', x, y, r * 2.4, a * .5); dot(c, col, x, y, r * 1.2, a); if (cross && r > 1.6) twinkle(c, col, x, y, r * 2.8, a * .85, rot); };
+    // Mythic+ : la grande figure. Les constellations voisines se relient, et quatre grandes étoiles hors de la carte
+    // referment la figure autour d'elle (gauche, haut gauche, haut droite, droite).
+    const makeGreat = () => {
+      const figs = S.filter(z => z.fig && !z.gone);
+      if (!figs.length) return null;
+      // (les deux étoiles du haut restent basses : sur téléphone, la barre du haut est juste au-dessus de la carte)
+      const [gl, gr] = room();
+      const anchors = [[card.x - gl, card.y + H * .25], [card.x + card.w * .2, card.y - H * (.5 + .05 * asc)], [card.x + card.w * .8, card.y - H * (.62 + .05 * asc)], [card.x + card.w + gr, card.y + H * .4]];
+      return { t0: t, figs, anchors, small: em < 44 };
+    };
+    // la place qui reste à gauche et à droite de la carte dans la fenêtre (téléphone : presque rien) pour les grandes étoiles
+    const room = () => {
+      const r = el && el.getBoundingClientRect(), vw = root.innerWidth || 1280, k = r && r.width ? env.card.w / r.width : 1;
+      const f = x => clamp(x * k - H * .2, H * .25, H * .95);
+      return r ? [f(r.left), f(vw - r.right)] : [H * .95, H * .95];
+    };
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        glow += (glowTo - glow) * Math.min(1, dt * 2);
+        nebula += (nebulaTo - nebula) * Math.min(1, dt * .8);
+        drift += (driftTo - drift) * Math.min(1, dt * 1.5);
+        // positions des cases (la carte se resserre quand les zéros de tête s'effacent) ; échelle si la carte est transformée
+        const rect = el && el.getBoundingClientRect(), kk = rect && rect.width ? env.card.w / rect.width : 1, pos = slotsA(env);
+        // ---- dans la carte : la nébuleuse (Mythic+), puis les étoiles de fond
+        if (nebula > .01) {
+          ci.globalCompositeOperation = 'lighter';
+          dot(ci, '#ec4899', w * (.72 + .05 * Math.sin(t * .2)), h * .7, w * .5, .22 * nebula, h * .7);
+          dot(ci, '#8b5cf6', w * .4, h * .3, w * .45, .2 * nebula, h * .6);
+          dot(ci, '#14b8a6', w * .12, h * .8, w * .3, .16 * nebula, h * .5);
+          ci.globalCompositeOperation = 'source-over';
+        }
+        ci.globalCompositeOperation = 'lighter';
+        for (const s of field) {
+          if (s.on <= .01) continue;
+          const x = ((s.u * w - t * drift * 6) % w + w) % w, a = (.35 + .45 * Math.pow(Math.sin(t * s.f + s.ph), 2)) * s.on;
+          dot(ci, '#e0e7ff', x, s.v * h, s.r * 2.4, a);
+        }
+        ci.globalCompositeOperation = 'source-over';
+        // ---- autour de la carte, derrière elle : la nébuleuse qui s'ouvre (Mythic+)
+        if (nebula > .01) behind(env, () => {
+          co.globalCompositeOperation = add;
+          const g = outCubic(nebula), R = H * (1.2 + .3 * asc) * (.4 + .6 * g), a = (dark ? .34 : .28) * nebula;
+          dot(co, dark ? '#db2777' : '#be185d', cx + card.w * .32 + Math.sin(t * .15) * H * .1, card.y + H * .1, R * 1.4, a, R * .9);
+          dot(co, dark ? '#7c3aed' : '#6d28d9', cx - card.w * .3, card.y + H * .2 + Math.cos(t * .12) * H * .08, R * 1.5, a, R);
+          dot(co, dark ? '#0d9488' : '#0f766e', cx, card.y - H * .45, R * 1.2, a * .8, R * .7);
+          dot(co, dark ? '#fde68a' : '#d97706', cx + card.w * .1, card.y - H * .1, R * .6, a * .5);
+          co.globalCompositeOperation = 'source-over';
+        }, true);
+        // ---- les constellations, par-dessus la carte
+        co.globalCompositeOperation = 'lighter';
+        co.lineCap = 'round';
+        const lw = Math.max(1, em * .026);
+        for (const z of S) {
+          const p = pos[z.i];
+          if (!p || p.gone) continue;
+          if (!z.fig) {
+            // les étoiles libres dérivent sur la case pendant le tirage
+            if (z.s.classList.contains('ghost') || z.gone) continue;
+            for (const l of z.loose) {
+              l.vx += rnd(-1, 1) * dt * 2.4 * drift; l.vy += rnd(-1, 1) * dt * 2.4 * drift; l.vx *= Math.exp(-dt * 1.4); l.vy *= Math.exp(-dt * 1.4);
+              l.x = clamp(l.x + l.vx * dt * drift, -.34, .34); l.y = clamp(l.y + l.vy * dt * drift, -.45, .45);
+              const a = (.35 + .65 * Math.pow(Math.sin(t * (3 + build * 6) + l.ph), 2)) * l.m * .8;
+              twk(co, p.x + l.x * em, p.y + l.y * em, em * .035 * l.m, a, 0, '#e0e7ff');
+            }
+            continue;
+          }
+          const f = z.fig, a0 = t - f.t0;
+          const at = j => [p.x + f.pts[j][0] * kk, p.y + f.pts[j][1] * kk];
+          // 1. les étoiles : un recul d'un cran, puis elles filent vers leurs sommets
+          const fly = clamp((a0 - .06) / .22), back = a0 < .06 ? a0 / .06 : Math.max(0, 1 - (a0 - .06) / .1);
+          const star = j => {
+            const [tx, ty] = at(j), o = f.from[j], k = outCubic(fly);
+            return [lerp(p.x + o[0] * (1 + .25 * back), tx, k), lerp(p.y + o[1] * (1 + .25 * back), ty, k)];
+          };
+          // 2. les traits, d'étoile en étoile, avec une tête de lumière ; 3. l'éclat
+          const E = f.path.length - 1, drawT = clamp((a0 - .24) / .36) * E;
+          const alive = j => (f.die[j] == null ? 1 : clamp(1 - (t - f.die[j]) / .35));
+          const lineA = .55 * Math.min(glow, 2) * (f.fade == null ? 1 : clamp(1 - (t - f.fade) / 1.2));
+          for (let e = 0; e < E && e < drawT; e++) {
+            const ja = f.path[e], jb = f.path[e + 1], [x1, y1] = star(ja), [x2, y2] = star(jb), k = Math.min(1, drawT - e), al = lineA * Math.min(alive(ja), alive(jb));
+            const xe = lerp(x1, x2, k), ye = lerp(y1, y2, k);
+            if (glow > 1.2) line(co, '#93c5fd', x1, y1, xe, ye, lw * 3.2, al * .22 * (glow - 1));
+            line(co, '#dbeafe', x1, y1, xe, ye, lw, al);
+            if (k < 1) dot(co, '#ffffff', xe, ye, em * .12, .9);
+          }
+          const chime = clamp((a0 - .6) / .5);
+          f.pts.forEach((_, j) => {
+            const [x, y] = star(j), al = alive(j);
+            if (al <= .01) return;
+            const flick = f.die[j] != null && t > f.die[j] - .3 ? (Math.sin((t - f.die[j]) * 60) > 0 ? 1 : .3) : 1;
+            const tw = .75 + .25 * Math.sin(t * (2 + j * .7) + j), boost = chime > 0 && chime < 1 ? 1 + .9 * Math.sin(chime * Math.PI) : 1;
+            twk(co, x, y, em * f.mag[j] * (1 + .12 * (glow - 1)), Math.min(1, al * flick * tw * boost * (.85 + .15 * glow)), t * .3 + j, '#ffffff', j === f.top || (glow > 1.5 && j === f.path[0]));
+          });
+          // son nom, en tout petit, à côté de l'étoile du haut, une constellation sur deux pour que les noms ne se
+          // chevauchent pas (trop petit pour se lire sur une carte de duel : rien)
+          if (em >= 30 && a0 > .6 && f.named) {
+            const [x, y] = star(f.top), na = clamp((a0 - .6) / .6) * .7 * (f.fade == null ? 1 : clamp(1 - (t - f.fade) / 1.2));
+            co.globalCompositeOperation = 'source-over'; co.globalAlpha = na; co.fillStyle = '#e5c77a';
+            co.font = `${Math.round(Math.max(8, em * .13))}px 'Avenir Next', 'Futura', 'Segoe UI', system-ui, sans-serif`;
+            co.textAlign = 'left'; co.textBaseline = 'bottom'; // toujours vers la droite
+            // Un nom est plus large que deux chiffres : « Capella » et « Aldebaran » se chevauchaient sur téléphone
+            // (2026-11-11). Dans une même image, un nom n'est écrit que s'il commence après la fin du précédent.
+            if (lblT !== t) { lblT = t; lbls = []; }
+            const lx = x + em * .09, lw = co.measureText(f.name).width, gap = em * .08;
+            if (!lbls.some(([a, b]) => lx < b + gap && lx + lw > a - gap)) { co.fillText(f.name, lx, y - em * .04); lbls.push([lx, lx + lw]); }
+            co.globalCompositeOperation = 'lighter';
+          }
+        }
+        // l'éclat d'un chiffre posé : un anneau fin qui s'ouvre et une croix de lumière
+        rings.run(dt, (r, k) => {
+          const p = pos[r.si]; if (!p || p.gone) return;
+          const x = p.x + r.ox * kk, y = p.y + r.oy * kk, a = (1 - k) * r.a;
+          co.globalAlpha = a * .8; co.strokeStyle = '#dbeafe'; co.lineWidth = Math.max(1, em * .02);
+          co.beginPath(); co.arc(x, y, em * (.08 + .5 * outCubic(k)) * r.s, 0, TAU); co.stroke();
+          twinkle(co, '#ffffff', x, y, em * .32 * r.s * Math.sin(Math.min(1, k * 2.2) * Math.PI) + 1, a, .4);
+        });
+        // ---- Mythic+ : la grande figure, tracée trait après trait
+        if (great) {
+          const g = great, segs = [];
+          const ends = g.figs.map(z => { const p = pos[z.i]; if (!p || p.gone) return null; const pts = z.fig.pts.map(([x, y]) => [p.x + x * kk, p.y + y * kk]); const L = pts.reduce((b, q2) => (q2[0] < b[0] ? q2 : b)), R = pts.reduce((b, q2) => (q2[0] > b[0] ? q2 : b)); return [L, R]; }).filter(Boolean);
+          if (ends.length) {
+            segs.push([g.anchors[0], ends[0][0]]);
+            for (let i = 0; i + 1 < ends.length; i++) segs.push([ends[i][1], ends[i + 1][0]]);
+            segs.push([ends[ends.length - 1][1], g.anchors[3]]);
+            // la figure se referme par le haut, sauf sur une carte de duel (le nom du joueur est juste au-dessus)
+            if (!g.small) segs.push([g.anchors[3], g.anchors[2]], [g.anchors[2], g.anchors[1]], [g.anchors[1], g.anchors[0]]);
+          }
+          const prog = (t - g.t0) / .16, fadeG = g.fade == null ? 1 : clamp(1 - (t - g.fade) / 1.2);
+          co.globalCompositeOperation = add;
+          const lc = dark ? '#e9d5ff' : '#6d28d9', hc = dark ? '#c084fc' : '#a855f7';
+          segs.forEach(([[x1, y1], [x2, y2]], i) => {
+            const k = clamp(prog - i); if (k <= 0) return;
+            const xe = lerp(x1, x2, k), ye = lerp(y1, y2, k), inner = i > 0 && i < ends.length ? .5 : 1; // les liens entre chiffres, sur la carte : plus discrets
+            line(co, hc, x1, y1, xe, ye, lw * 3.5, .25 * fadeG * inner);
+            line(co, lc, x1, y1, xe, ye, lw * 1.2, .8 * fadeG * inner);
+            if (k < 1) dot(co, '#ffffff', xe, ye, em * .16, .9 * fadeG);
+          });
+          g.anchors.forEach(([x, y], i) => { if (g.small && (i === 1 || i === 2)) return; const k = clamp(prog - (i === 0 ? 0 : i === 3 ? ends.length + 1 : ends.length + 4 - i)); if (k > 0) { dot(co, dark ? '#c4b5fd' : '#7c3aed', x, y, em * .5, .45 * k * fadeG); twinkle(co, dark ? '#ffffff' : '#4c1d95', x, y, em * (.16 + .04 * Math.sin(t * 3 + i)), k * fadeG, t * .2 + i); } });
+          co.globalCompositeOperation = 'lighter';
+        }
+        // ---- Divine+ : la supernova (une étoile au-dessus de la carte gonfle, éclate, l'onde de choc s'ouvre)
+        if (nova) {
+          // l'étoile de droite de la grande figure : elle gonfle, éclate à côté de la carte (jamais un disque blanc sur les chiffres)
+          const a = t - nova.t0, R = H * (.7 + .25 * asc);
+          co.globalCompositeOperation = add;
+          if (a < .5) { const k = a / .5; twk(co, nova.x, nova.y, em * (.06 + .14 * k * k), .6 + .4 * k, t * 2, '#ffffff', true); }
+          else {
+            const k = a - .5, flash = Math.exp(-k * 3.2);
+            dot(co, dark ? '#ffffff' : '#fbbf24', nova.x, nova.y, R * (.4 + .9 * flash), Math.min(1, flash * 1.1));
+            dot(co, dark ? '#f9a8d4' : '#db2777', nova.x, nova.y, R * (1 + k * .5), .5 * Math.exp(-k * .6));
+            dot(co, dark ? '#67e8f9' : '#0891b2', nova.x, nova.y, R * (.6 + k * .3), .45 * Math.exp(-k * .5));
+            for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + .3, L = R * (1.2 + 1.4 * flash); line(co, dark ? '#ffffff' : '#f59e0b', nova.x - Math.cos(an) * L, nova.y - Math.sin(an) * L, nova.x + Math.cos(an) * L, nova.y + Math.sin(an) * L, Math.max(1, em * .03), .7 * flash); }
+            for (let j = 0; j < (asc >= 3 ? 2 : 1); j++) { const kr = clamp((k - j * .25) / 1.4); if (kr > 0 && kr < 1) { co.globalAlpha = (1 - kr) * .55; co.strokeStyle = dark ? '#e0f2fe' : '#7c3aed'; co.lineWidth = Math.max(1.5, em * .05) * (1 - kr); co.beginPath(); co.arc(nova.x, nova.y, R * (.3 + 2.4 * outCubic(kr)), 0, TAU); co.stroke(); } }
+            twinkle(co, dark ? '#ffffff' : '#b45309', nova.x, nova.y, em * (.25 + .1 * Math.sin(t * 4)), .9, t * .3);
+          }
+        }
+        sparks.step(dt); sparks.each((s, k) => dot(co, s.c, s.x, s.y, s.r * (1 - k), (1 - k)));
+        co.globalCompositeOperation = 'source-over'; co.globalAlpha = 1;
+      },
+      lock(p, o) {
+        const pos = slotsA(env), z = S.reduce((b, s) => (!b || (pos[s.i] && Math.abs(pos[s.i].x - p.x) < Math.abs(pos[b.i].x - p.x)) ? s : b), null);
+        if (!z || !pos[z.i]) return;
+        if (o.last) { build = 0; driftTo = .25; }
+        if (o.ghost) { z.gone = 1; return; }
+        const s = z.s, ch = (s.textContent || '').trim();
+        if (!CSL_FIG[ch]) return;
+        const cs = getComputedStyle(s), font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, sh = cslShape(font, ch);
+        // origine du texte dans la case : centré (text-align), ligne de base au milieu de la hauteur de ligne
+        const x0 = -sh.adv / 2, yb = (s.offsetHeight - (sh.A + sh.D)) / 2 + sh.A - s.offsetHeight / 2;
+        const pts = sh.stars.map(([x, y]) => [x0 + x, yb + y]);
+        const from = pts.map((_, j) => { const l = z.loose[j % z.loose.length]; return [l.x * em + (j >= z.loose.length ? rnd(-.1, .1) * em : 0), l.y * em]; });
+        let top = 0; pts.forEach((pt, j) => { if (pt[1] < pts[top][1]) top = j; });
+        const mag = pts.map((_, j) => (j === top ? .085 : rnd(.045, .07)));
+        const named = S.filter(y => y.fig).length % 2 === 0; // la 1re, la 3e, la 5e constellation posée
+        z.fig = { t0: t, pts, from, path: sh.path, mag, top, die: [], named, name: CSL_NAMES[(nameAt + z.i) % CSL_NAMES.length] };
+        // l'éclat tinte sur l'étoile la plus brillante, quand le dernier trait arrive
+        later(.6, () => rings.add({ si: z.i, ox: pts[top][0], oy: pts[top][1], life: .7, a: 1, s: o.last ? 1.4 : 1 }));
+      },
+      build() { build = 1; driftTo = 2.5; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0; build = 0; driftTo = .2;
+        if (!p) { // Trash : les étoiles s'éteignent une à une
+          dying = true;
+          const all = []; S.forEach(z => { if (z.fig) z.fig.pts.forEach((_, j) => all.push([z, j])); });
+          all.sort(() => Math.random() - .5).forEach(([z, j], i) => { z.fig.die[j] = t + .5 + i * Math.min(.22, 3.2 / all.length); });
+          S.forEach(z => { if (z.fig) z.fig.fade = t + .5 + all.length * Math.min(.22, 3.2 / all.length) * .6; });
+          field.forEach((s, i) => later(.4 + i * .06, () => { s.on = .25; }));
+          return;
+        }
+        glowTo = 1 + (p >= .6 ? .9 + .3 * asc : p * .5);
+        // un dernier éclat sur chaque constellation, de gauche à droite
+        S.filter(z => z.fig).forEach((z, i) => later(.08 * i, () => rings.add({ si: z.i, ox: z.fig.pts[z.fig.top][0], oy: z.fig.pts[z.fig.top][1], life: .6, a: .5 + .5 * p, s: .8 + .6 * p })));
+        if (p >= 1) { nebulaTo = 1; later(.35, () => { great = makeGreat(); }); }
+        if (asc >= 2) later(1.6, () => { nova = { t0: t, x: card.x + card.w + room()[1], y: card.y + H * .4 }; for (let i = Math.round((14 + 6 * asc) * q); i > 0; i--) { const an = rnd(TAU), sp = H * rnd(.8, 2.2); sparks.add({ x: nova.x, y: nova.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, drag: 1.4, max: rnd(.8, 1.4), r: em * rnd(.08, .16), c: pick(dark ? ['#ffffff', '#f9a8d4', '#67e8f9', '#fde68a'] : ['#db2777', '#0891b2', '#d97706']) }); } });
+      },
+      miss() { this.reveal('trash'); },
+    };
+  };
 
   function mount(stage, card, skin, o = {}) {
     try {

@@ -29,7 +29,22 @@
   const puff = (x, y, cls, style) => `<g class="em ${cls}" style="${style}"><circle cx="${x}" cy="${y}" r="6" fill="#fff" ${S} stroke-width="2.4"/><circle cx="${x + 6}" cy="${y - 3}" r="4.5" fill="#fff" ${S} stroke-width="2.4"/><circle cx="${x + 2}" cy="${y - 1}" r="4.2" fill="#fff"/></g>`;
   // Un billet vertical, pivot en bas au milieu (pour l'éventail) : vert, cadre clair, « $ » au centre.
   const bill = (x, y, cls = '', style = '', k = 1) => `<g class="em ${cls}" style="${style}"><rect x="${x - 9 * k}" y="${y - 30 * k}" width="${18 * k}" height="${30 * k}" rx="${2.6 * k}" fill="#22c55e" ${S} stroke-width="2.6"/><rect x="${x - 6 * k}" y="${y - 27 * k}" width="${12 * k}" height="${24 * k}" rx="${1.6 * k}" fill="none" stroke="#bbf7d0" stroke-width="1.5"/><text x="${x}" y="${y - 10.5 * k}" text-anchor="middle" font-size="${12 * k}" font-weight="900" font-family="Inter, system-ui, sans-serif" fill="#14532d">$</text></g>`;
-  const wrap = body => `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${body}</svg>`;
+  // Chaussure de randonnée vue de côté, pointe vers la droite, talon vers x = 52 (Let's Go) : semelle crantée sombre,
+  // semelle intermédiaire claire, tige en cuir, col rembourré, pare-pierres au bout et lacets rouges.
+  const boot = leather => `
+    <path d="M55 92 v2.2 h3.4 v-2.2 M61.5 92 v2.2 h3.4 v-2.2 M68 92 v2.2 h3.4 v-2.2 M74.5 92 v2.2 h3.4 v-2.2 M81 92 v1.6 h3 v-1.6" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M50 86 H84 Q87.5 86 87.5 89 Q87.5 92 84 92 H53 Q50 92 50 89 Z" fill="#2b211b" ${S} stroke-width="2.6"/>
+    <path d="M50.5 82.5 H84.5 Q87 82.5 87 86 H50.5 Z" fill="#f1dfbd" ${S} stroke-width="2.4"/>
+    <path d="M52 82.5 V55 Q52 50.5 56.5 50.5 H64 Q68.5 50.5 68.5 55 L69 63 Q80.5 64 85 73.5 Q86.6 77.5 85.6 82.5 Z" fill="${leather}" ${S} stroke-width="2.8"/>
+    <path d="M75.5 66.5 Q83 69 85 73.5 Q86.6 77.5 85.6 82.5 H75.5 Z" fill="#5c3412" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M51.5 56 Q51.5 49.5 56.5 49.5 H64 Q69 49.5 69 56 Z" fill="#c2410c" ${S} stroke-width="2.6"/>
+    <path d="M62.5 58.5 l6.5 1.4 M63 62.5 l6.5 1.6 M65 66.2 l6.2 2.4 M68.5 69.6 l5.5 3" stroke="#ef4444" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M56 59 V79" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".3"/>`;
+  // Nuage de poussière de chemin (Let's Go) : trois boules beiges.
+  const dust = (x, y, cls) => `<g class="em ${cls}"><circle cx="${x}" cy="${y}" r="5.6" fill="#ecd9b4" ${S} stroke-width="2.4"/><circle cx="${x - 6}" cy="${y + 2}" r="4.2" fill="#ecd9b4" ${S} stroke-width="2.4"/><circle cx="${x + 5.5}" cy="${y + 2.2}" r="3.6" fill="#ecd9b4" ${S} stroke-width="2.4"/><circle cx="${x - 1}" cy="${y + 1.5}" r="4.4" fill="#ecd9b4"/><circle cx="${x + 3}" cy="${y + 1.8}" r="3" fill="#ecd9b4"/></g>`;
+  // Bouffée de neige (Summit Flag) : trois boules blanches, un peu bleutées dessous.
+  const snowPuff = (x, y, cls) => `<g class="em ${cls}"><circle cx="${x}" cy="${y}" r="4.6" fill="#fff" ${S} stroke-width="2.2"/><circle cx="${x - 5}" cy="${y + 1.8}" r="3.4" fill="#fff" ${S} stroke-width="2.2"/><circle cx="${x + 4.6}" cy="${y + 2}" r="3" fill="#fff" ${S} stroke-width="2.2"/><circle cx="${x - .5}" cy="${y + 1.4}" r="3.6" fill="#fff"/><circle cx="${x + 2.6}" cy="${y + 1.8}" r="2.4" fill="#e0f2fe"/></g>`;
+  const wrap = body =>`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${body}</svg>`;
 
   const DRAW = {
     // Supporter (cadeau aux joueurs qui ont contribué à la cagnotte, 2026-11-08) : écusson or rose comme le skin, le dé
@@ -135,6 +150,41 @@
         <path d="M33 37 L45 33" fill="none" ${S} stroke-width="3.2"/><path d="M67 37 L55 33" fill="none" ${S} stroke-width="3.2"/>
         <path d="M42 64 Q50 58 58 64" fill="none" ${S} stroke-width="3.4"/></g>
       ${puff(68, 66, 'em-steam', 'animation-duration:2.4s !important;animation-delay:.9s')}`),
+    // Let's Go (récompense exclusive de la route XP, niveau 3, Sacha, 2026-11-11) : le dé, l'air décidé, se tient sur
+    // deux chaussures de randonnée ; la droite se lève (la pointe d'abord), frappe le sol, un petit nuage de poussière
+    // part des deux côtés, le dé rebondit et la pancarte en bois « GO! » sursaute. Au repos : les deux pieds posés.
+    letsgo: () => wrap(`${badge('#4d7c0f', '#d9f99d')}
+      <ellipse cx="50" cy="92" rx="36" ry="3.6" fill="#000" opacity=".25"/>
+      <g transform="translate(100 0) scale(-1 1)">${boot('#9a5b1f')}</g>
+      <g class="em em-go-boot">${boot('#b4691f')}</g>
+      <g class="em em-go-body"><g transform="translate(10 -9.5) scale(.8)">${cube()}${arcEyes(45, true)}${smile(15)}
+        <path d="M33 34 L45 37" fill="none" ${S} stroke-width="3.2"/><path d="M67 34 L55 37" fill="none" ${S} stroke-width="3.2"/></g></g>
+      ${dust(46, 88, 'em-go-dust em-go-dust-l')}${dust(91, 87, 'em-go-dust')}
+      <g class="em em-go-sign">
+        <path d="M3 5 H29 L37.5 13.5 L29 22 H3 Z" fill="#d6a35c" ${S} stroke-width="3"/>
+        <path d="M6 9 Q17 7.5 27 9.5 M6 18 Q16 19.5 26 17.5" fill="none" stroke="#9a6a32" stroke-width="1.2" stroke-linecap="round"/>
+        <text x="18" y="18" text-anchor="middle" font-size="12" font-weight="900" font-family="Inter, system-ui, sans-serif" fill="#4a2a10">GO!</text></g>`),
+    // Summit Flag (récompense exclusive de la route XP, niveau 40, Sacha, 2026-11-11, phase 2) : écusson bleu ciel, un pic
+    // enneigé devant une montagne lointaine ; le dé, bonnet de laine et joues rougies par le froid, se tient au sommet.
+    // Le drapeau se lève (replié), se plante dans la neige d'un coup sec (bouffée de neige des deux côtés, le dé
+    // s'écrase puis saute de joie), puis se déroule et claque au vent avant de se poser. Au repos : planté et déployé.
+    summitflag: () => wrap(`${badge('#0284c7', '#bae6fd')}
+      <path d="M62 76 L79 47 L92 66 L87 76 Z" fill="#bfdbfe" ${S} stroke-width="2.4"/><path d="M79 47 L84.6 55.4 L81.5 54 L78.6 57 L75.6 53.6 Z" fill="#fff" ${S} stroke-width="2"/>
+      <path d="M26 89 L43 60 Q52 50 64 57 L84 79 L76 89 Z" fill="#94a3b8" ${S} stroke-width="3"/>
+      <path d="M64 57 L84 79 L76 89 H64 Q69 72 61 60 Z" fill="#475569" opacity=".35"/>
+      <path d="M43 60 Q52 50 64 57 L71 64.5 L67 67.4 L63 63.6 L58.4 68 L54 63.6 L48.6 67.6 L44.6 63 L39 65.5 Z" fill="#f8fafc" ${S} stroke-width="2.6"/>
+      <path d="M24 89 Q32 82 41 86.5 Q51 80.5 61 85.5 Q70 81 78 88 L71 95 H29 Z" fill="#f8fafc" ${S} stroke-width="2.6"/>
+      ${[[20, 30, 0], [33, 22, .5], [86, 44, 1]].map(([x, y, d]) => `<circle class="em em-fall" style="animation-delay:${d}s;animation-duration:2.2s !important" cx="${x}" cy="${y}" r="1.8" fill="#fff" stroke="${INK}" stroke-width="1"/>`).join('')}
+      <g class="em em-sf-body"><g transform="translate(20 10.5) scale(.6)">${cube()}${arcEyes(48, true)}${smile(13)}
+        <ellipse cx="32" cy="55" rx="5" ry="3" fill="#ff8fa3" opacity=".8"/><ellipse cx="68" cy="55" rx="5" ry="3" fill="#ff8fa3" opacity=".8"/>
+        <path d="M27 33 Q50 2 73 33 Z" fill="#ef4444" ${S} stroke-width="3.4"/><rect x="25" y="28" width="50" height="10" rx="4.5" fill="#fca5a5" ${S} stroke-width="3.2"/>
+        <path d="M33 29 v8 M41 29 v8 M50 29 v8 M59 29 v8 M67 29 v8" stroke="#ef4444" stroke-width="2" opacity=".6"/><circle cx="50" cy="12" r="6" fill="#fff" ${S} stroke-width="3"/></g></g>
+      <g class="em em-sf-pole">
+        <rect x="67" y="18" width="3" height="45" rx="1.2" fill="#e5e7eb" ${S} stroke-width="2"/>
+        <g class="em em-sf-flag"><path d="M69.5 20.5 Q74 18 78.5 20.5 T87.5 20.5 V33.5 Q83 36 78.5 33.5 T69.5 33.5 Z" fill="#f97316" ${S} stroke-width="2.4"/>
+          <path d="M78.5 22.6 l1.2 2.6 2.8 .3 -2.1 1.9 .6 2.8 -2.5 -1.4 -2.5 1.4 .6 -2.8 -2.1 -1.9 2.8 -.3 Z" fill="#fff" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/></g>
+        <circle cx="68.5" cy="17" r="2.6" fill="#fbbf24" ${S} stroke-width="1.8"/></g>
+      ${snowPuff(63, 65, 'em-sf-puff em-sf-puff-l')}${snowPuff(76, 63, 'em-sf-puff')}`),
   };
 
   const cache = new Map();

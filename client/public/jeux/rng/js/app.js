@@ -190,6 +190,12 @@
       const p = Store.player;
       return this.request('/api/title', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, title }) });
     },
+    // Nombre montré sur son profil (api/_show.js par /api/title) : n null = retour au meilleur tirage ; t aide le serveur
+    // à le retrouver dans l'historique, qu'il vérifie toujours.
+    showcase(n, mode, t) {
+      const p = Store.player;
+      return this.request('/api/title', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action: 'show', n, ...(mode === 'hard' ? { mode: 'hard' } : {}), ...(Number.isInteger(t) ? { t } : {}) }) });
+    },
     room(code, fresh = false) {
       return this.request(`/api/room?code=${encodeURIComponent(code)}&me=${Store.player.id}${fresh ? '&fresh=1' : ''}`);
     },
@@ -282,9 +288,10 @@
     // Sans "add" : renvoie tout l'historique du compte (ou, avec since, les tirages faits après). Avec "add" : y verse ces tirages.
     // Historique complet : jusqu'à 100 000 tirages (près de 2 Mo) ; 6 s ne suffisaient pas sur un réseau lent, la lecture
     // était coupée sans rien dire et l'appareil restait à 0 tirage à chaque connexion (CrazyMiner22, 2026-11-05).
-    history(add, fetchAll = true, since) {
-      const p = Store.player;
-      return this.request('/api/history', { method: 'POST', timeout: !add && fetchAll && !since ? 45000 : 6000, body: JSON.stringify({ playerId: p.id, secret: p.secret, add, fetch: fetchAll, ...(since ? { since } : {}), ...(Mode.hard ? { mode: 'hard' } : {}) }) });
+    // archive : heure (0 = tout), voir api/history.js ; lecture complète du mode normal seulement.
+    history(add, fetchAll = true, since, archive) {
+      const p = Store.player, arch = !Mode.hard && !since && Number.isFinite(archive);
+      return this.request('/api/history', { method: 'POST', timeout: !add && fetchAll && !since ? (arch && !archive ? 90000 : 45000) : 6000, body: JSON.stringify({ playerId: p.id, secret: p.secret, add, fetch: fetchAll, ...(since ? { since } : {}), ...(arch ? { archive } : {}), ...(Mode.hard ? { mode: 'hard' } : {}) }) });
     },
   };
 
@@ -441,6 +448,9 @@
   // Temps de jeu du profil (Sacha, 2026-11-10 : « on peut voir notre temps sur le jeu, actif et AFK, dans deux temps
   // différents ») : minutes comptées par le serveur depuis le 2026-11-10 (api/_staff.js), montrées en heures et minutes.
   const playTime = min => { const m = Math.max(0, Math.round(Number(min) || 0)), h = Math.floor(m / 60); return h ? `${fmt(h)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
+  // Messages du chat global (Sacha, 2026-11-11 : voir qui parle vraiment avant de nommer un modérateur, et pouvoir s'en
+  // vanter). Le serveur ne compte que le chat global, jamais les messages privés ; même pastille que le temps de jeu.
+  const chatCountHTML = n => (n > 0 ? `<div class="pf-time pf-chat" title="Messages sent in the global chat. Short messages (under 10 letters or digits) and messages sent less than 20 seconds after your last counted one are not counted, nor are private messages."><span class="pf-time-l">💬 Global chat</span><span class="pf-time-v"><b>${fmt(n)}</b> ${n === 1 ? 'message' : 'messages'}</span></div>` : '');
   const playTimeHTML = t => (t && (t.active || t.afk) ? `<div class="pf-time" title="Counted live since November 10, 2026; the time before that is an estimate from your roll history. Active: the page is open and you clicked or typed in the last 5 minutes. AFK: the page is open with no action, auto-roll included."><span class="pf-time-l">⏱️ Time played</span><span class="pf-time-v pf-time-act">🟢 Active <b data-no-i18n>${playTime(t.active)}</b></span><span class="pf-time-v pf-time-afk">💤 AFK <b data-no-i18n>${playTime(t.afk)}</b></span></div>` : '');
   const precisePct = v => (v > 0 && v < .001 ? '<0.001' : v <= 0 ? '<0.001' : RNGEngine.formatPct(v));
   const pctStr = p => {
@@ -568,6 +578,23 @@
     b.style.setProperty('--pop-y', i >= 8 ? '72%' : '30%');
     b.classList.remove('bw-pop'); void b.offsetWidth; b.classList.add('bw-pop');
     if (b.hasAttribute('data-gen-try')) Sound.play('click', { look: 'bubblewrap', k: i % 5 });
+  });
+  // Bouton Signpost (route XP, niveau 5, Sacha, 2026-11-11) : à chaque appui, la pancarte pivote sur son clou et se
+  // retourne pour pointer en avant (css/buttons.css, .gsp-flip), aperçu de la boutique compris (qui joue aussi son grincement).
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('.btn-roll.gen-signpost');
+    if (!b || b.disabled) return;
+    b.classList.remove('gsp-flip'); void b.offsetWidth; b.classList.add('gsp-flip');
+    if (b.hasAttribute('data-gen-try')) Sound.play('click', { look: 'signpost' });
+  });
+  // Boutons Altimeter (route XP, niveau 60) et Halo (2e renaissance), Sacha, 2026-11-11, phase 2 : à chaque appui,
+  // l'aiguille fait un tour (gal-spin) ou l'auréole s'embrase et une onde de lumière part du bord (ghl-flare)
+  // (css/buttons.css), aperçu de la boutique compris.
+  document.addEventListener('pointerdown', e => {
+    const b = e.target.closest && e.target.closest('.btn-roll.gen-altimeter, .btn-roll.gen-halo');
+    if (!b || b.disabled) return;
+    const cls = b.classList.contains('gen-altimeter') ? 'gal-spin' : 'ghl-flare';
+    b.classList.remove(cls); void b.offsetWidth; b.classList.add(cls);
   });
   // État de la boutique reçu du serveur : skin équipé et bouton de tirage, retenus sur l'appareil.
   function applyShop(state) {
@@ -747,28 +774,38 @@
   // js/quests.js) ; quand une quête semble atteinte, le serveur confirme avant l'annonce. Chaque quête n'est annoncée
   // qu'une fois par jour et par appareil (settings.questSeen), et jamais au chargement : pas d'avalanche d'annonces.
   const QuestWatch = {
-    state: null, busy: false,
+    state: null, busy: false, lvSeen: null,
     seen() { const s = Store.settings.questSeen; return s && this.state && s.day === this.state.day ? s.ids : []; },
     ready(q) { return q.progress >= q.target && !q.claimed; },
     // Reçoit un état frais du serveur. quiet : ce qui est déjà terminé est noté sans être annoncé.
     take(state, quiet) {
       if (!state || !Array.isArray(state.quests)) return;
+      const now = state.level;
       this.state = state;
+      xpDot(state.level);
+      // Attend son tour si une autre annonce (succès débloqué, quête finie) est encore à l'écran.
+      const show = (msg, go, tries = 0) => {
+        if (!$('#toast').hidden && tries < 12) { setTimeout(() => show(msg, go, tries + 1), 700); return; }
+        toast(msg, 6500, 'achv', go);
+        Sound.play('lock', { i: 5 });
+      };
+      // Section XP (Sacha, 2026-11-11) : la carte Niveau n'est plus sur la page Roll ; un niveau passé ou une renaissance
+      // prête s'annoncent (un clic ouvre la route XP), en plus du point rouge de la bulle XP. Comparé au dernier état vu
+      // (lvSeen), même quand il arrive « quiet » (l'accueil relit les quêtes) ; le tout premier sert seulement de repère.
+      if (now) {
+        const was = this.lvSeen, rbReady = !!(now.rebirth && now.rebirth.ready);
+        if (was && now.level > was.level) setTimeout(() => show(`⭐ Level ${fmt(now.level)}! Claim your reward on the XP Road`, () => openRoadFromShop()), 400);
+        else if (was && rbReady && !was.rb) setTimeout(() => show(`🔥 Rebirth ${now.rebirth.count + 1} is ready! Open the Star Path`, () => openRoadFromShop('star')), 400);
+        this.lvSeen = { level: now.level, rb: rbReady };
+      }
       const seen = this.seen(), fresh = state.quests.filter(q => this.ready(q) && !seen.includes(q.id));
       const done = state.quests.filter(q => q.progress >= q.target).map(q => q.id);
       Store.setSetting('questSeen', { day: state.day, ids: [...new Set([...seen, ...done])] });
       if (quiet || !fresh.length) return;
       const total = fresh.reduce((x, q) => x + q.reward, 0);
-      const msg = fresh.length === 1
+      show(fresh.length === 1
         ? `✅ Quest complete: ${fresh[0].emoji} ${fresh[0].text} · +${fresh[0].reward} 🪙 to claim on the home page`
-        : `✅ ${fresh.length} quests complete · +${total} 🪙 to claim on the home page`;
-      // Attend son tour si une autre annonce (succès débloqué) est encore à l'écran.
-      const show = tries => {
-        if (!$('#toast').hidden && tries < 12) { setTimeout(() => show(tries + 1), 700); return; }
-        toast(msg, 6500, 'achv', () => { location.hash = '#/'; });
-        Sound.play('lock', { i: 5 });
-      };
-      show(0);
+        : `✅ ${fresh.length} quests complete · +${total} 🪙 to claim on the home page`, () => { location.hash = '#/'; });
     },
     async sync(quiet) {
       if (this.busy || !Store.player.name) return;
@@ -781,6 +818,14 @@
       const today = new Date(serverNow()).toISOString().slice(0, 10);
       if (!this.state || this.state.day !== today) { this.sync(!this.state); return; }
       if (!delta) { this.sync(false); return; }
+      // Niveau et renaissance avancés sur place ; le serveur confirme dès qu'un palier semble franchi (annonce dans take).
+      const lv = this.state.level, rb = lv && lv.rebirth;
+      if (lv && delta.xp > 0) {
+        lv.xp += delta.xp;
+        const rbOpen = rb && !rb.ready && rb.count < rb.max;
+        if (rbOpen) rb.gained += delta.xp;
+        if (lv.xp >= lv.to || (rbOpen && rb.gained >= rb.need)) { this.sync(false); return; }
+      }
       const seen = this.seen();
       let crossed = false;
       for (const q of this.state.quests) {
@@ -1506,10 +1551,18 @@
         <div class="ep-big">${fmt(a.total)} XP</div>
         ${tierShortHTML(a, false)}
         ${occ.length > 1 ? `<p class="repeat-note">Rolled ${occ.length}× in your history: ${occ.map(i => `<a href="javascript:void 0" data-roll="${i}">#${fmt(i + 1)}</a>`).join(', ')}</p>` : ''}
-        <div class="result-actions"><button class="btn" data-share>${shareIcon()} Share</button><button class="btn" data-rewatch>▶ Rewatch</button></div>
+        <div class="result-actions"><button class="btn" data-share>${shareIcon()} Share</button><button class="btn" data-rewatch>▶ Rewatch</button>${Store.player.name && !r[3] ? '<button class="btn" data-showcase>📌 Show on my profile</button>' : ''}</div>
         ${breakdownHTML(r[0], a)}
       </div>`, m => {
       m.querySelector('[data-share]').addEventListener('click', () => share(a));
+      // N'importe quel tirage de son historique, même mauvais, en tête de son profil (idée de fwm alt infinite, 2026-11-11).
+      // Seulement un tirage fait par le serveur (r[3] : fait hors ligne) ; le serveur vérifie qu'il est dans l'historique.
+      { const b = m.querySelector('[data-showcase]'); if (b) b.addEventListener('click', async () => {
+        b.disabled = true;
+        try { await Online.showcase(r[0], Mode.name, r[2]); toast(`📌 Your profile now shows ${a.str}`, 3500, 'achv'); }
+        catch (err) { toast([400, 422].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
+        b.disabled = false;
+      }); }
       m.querySelector('[data-rewatch]').addEventListener('click', () => rewatch(r[0], `Your roll #${fmt(index + 1)}`, Store.player.name || ''));
       animateDigits(m, { stagger: 120 });
     });
@@ -1648,6 +1701,7 @@
       <div class="field"><label>Sound volume</label>${seg('loud', ['normal', 'loud'], s.loud === 'loud' ? 'loud' : 'normal', { normal: 'Normal', loud: 'Loud' })}<span class="panel-note" style="display:block;margin-top:.25rem">Loud: for quiet speakers (idea by Kag)</span></div>
       <div class="field"><label>Music</label>${seg('music', ['on', 'off'], Store.settings.music === 'off' ? 'off' : 'on')}<span class="panel-note" style="display:block;margin-top:.25rem">🎵 “Distant Odds” by Phong67</span></div>
       <div class="field"><label>Performance mode</label>${seg('perf', ['on', 'off'], s.perf === 'on' || (osReducedMotion && s.perf !== 'off') ? 'on' : 'off')}${osReducedMotion && s.perf !== 'off' ? '<span class="panel-note" style="display:block;margin-top:.25rem">Your device asks for less motion, so animations are reduced. Choose Off to show them anyway.</span>' : ''}<span class="panel-note" style="display:block;margin-top:.25rem">Fewer animations and effects, for tablets and devices that lag. Your rolls stay the same.</span></div>
+      <div class="field"><label>Global chat</label>${seg('gchat', ['show', 'hide'], chatOff() ? 'hide' : 'show', { show: 'Show', hide: 'Hide' })}<span class="panel-note" style="display:block;margin-top:.25rem">Hide: no chat button, red dot or chat alerts. Private messages from friends still arrive.</span></div>
       <div class="field"><label>Theme</label>${seg('theme', ['light', 'system', 'dark'], s.theme)}</div>
       ${Store.player.name ? `<div class="field"><label>Friend alerts</label>${seg('friendAlerts', ['on', 'off'], s.friendAlerts === 'off' ? 'off' : 'on')}<span class="panel-note" style="display:block;margin-top:.25rem">A message when a friend rolls Celestial or better.</span></div>` : ''}
       ${Store.player.name ? `<div class="field"><label for="set-code">Redeem a code</label><form class="code-form" id="set-code-form"><input class="input" id="set-code" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"><button class="btn" type="submit">Redeem</button></form><span class="panel-note">Got a code? Enter it to get its prize. Each code works once.</span></div>` : ''}
@@ -1700,6 +1754,7 @@
           if (group.dataset.seg === 'theme') applyTheme();
           if (group.dataset.seg === 'sound') { applySound(true); Music.sync(); }
           if (group.dataset.seg === 'music') Music.sync();
+          if (group.dataset.seg === 'gchat') applyChatOff();
           if (group.dataset.seg === 'perf') { applyPerf(); if (window.RNGWallFX) RNGWallFX.mount(null); paintWallpaper(); } // les fonds en JS décident au montage
           if (group.dataset.seg === 'loud' && Sound.setLoud) { Sound.setLoud(btn.dataset.v === 'loud'); Sound.play('lock', { i: 3 }); }
         });
@@ -2092,6 +2147,8 @@
     const left = Math.max(0, state.resetAt - Date.now());
     const resetIn = left > 3600000 ? `${Math.floor(left / 3600000)} h` : `${Math.max(1, Math.ceil(left / 60000))} min`;
     const d = state.daily;
+    // Niveau et renaissance (Sacha, 2026-11-11) : plus sur la page Roll, ils vivent dans la section XP (bulle XP, tuile
+    // Niveau de la page Me : openLevelRoad) ; la bulle a un point rouge quand une récompense ou une renaissance attend.
     slot.innerHTML = `
       <div class="quests-card">
         <div class="quests-head"><span class="eyebrow">Daily quests</span><span class="coins mono">🪙 ${fmt(state.coins)}</span></div>
@@ -2108,17 +2165,6 @@
             <a class="event-lb-link" href="#/leaderboard" data-event-lb>🏆 See the event leaderboard</a></span>
           ${ev.claimed ? '<span class="quest-state">✓ Claimed</span>' : done ? `<button class="btn-roll small" data-event>+${fmt(ev.reward)} 🪙</button>` : `<span class="quest-reward mono">${fmt(ev.reward)} 🪙</span>`}
         </div>`; })() : ''}
-        ${state.level ? (() => { const lv = state.level, pct = Math.min(100, ((lv.xp - lv.from) / Math.max(1, lv.to - lv.from)) * 100), KEY = { starter: '📦', premium: '🎁', elite: '💎' };
-          const nextTxt = `next level: +${fmt(lv.next.coins)} 🪙${lv.next.key ? ` and a ${KEY[lv.next.key]} key` : ''}`;
-          return `<div class="quest level${lv.pending ? '' : ' done'}" data-level-road title="See the level rewards road">
-          <span class="quest-emoji">⭐</span>
-          <span class="quest-text"><b>Level ${fmt(lv.level)}</b>
-            <span class="quest-bar"><span style="width:${pct}%"></span></span>
-            <span class="panel-note">${compact(lv.xp)} / ${compact(lv.to)} XP · ${nextTxt}</span>
-            <span class="level-road-link">🛣️ See all rewards</span></span>
-          ${lv.pending ? `<button class="btn-roll small" data-level>+${fmt(lv.coins)} 🪙${lv.keys.length ? ` ${lv.keys.map(k => KEY[k]).join('')}` : ''}</button>` : ''}
-        </div>`; })() : ''}
-        ${rebirthCardHTML(state)}
         <div class="quest daily${d.claimed ? ' done' : ''}">
           <span class="quest-emoji">🔥</span>
           <span class="quest-text"><b>Daily bonus</b><span class="panel-note">${d.streak ? `${plural(d.streak, 'day')} streak` : 'Start a streak'}${d.claimed ? ` · tomorrow: ${d.next} coins` : ''}</span></span>
@@ -2152,7 +2198,6 @@
     { const side = $('#event-side'), ev = slot.querySelector('.event-quest');
       if (side) { side.innerHTML = ''; if (ev && matchMedia('(min-width: 1180px)').matches) { side.appendChild(ev); side.onclick = e => slot.onclick(e); } } }
     slot.onclick = async e => {
-      if (!e.target.closest('[data-level]') && e.target.closest('[data-level-road]')) { openLevelRoad(state.level); return; }
       if (e.target.closest('[data-event-lb]')) { lbState.period = 'event'; lbState.tab = 'event'; lbState.scroll = true; return; } // le lien mène au classement, sur l'onglet Event, liste à l'écran
       // Relance d'une quête (idée de Mace_67, 2026-11-03) : demandée une fois (elles sont comptées), le serveur tire la nouvelle.
       const rr = e.target.closest('[data-reroll]');
@@ -2167,8 +2212,7 @@
         } catch (err) { rr.disabled = false; toast([400, 422, 429].includes(err.status) ? err.message : 'Quests unavailable right now, try again'); }
         return;
       }
-      if (e.target.closest('[data-rebirth]')) { openRebirth(state.rebirth, slot); return; }
-      const btn = e.target.closest('[data-quest], [data-daily], [data-level], [data-event], [data-wquest], [data-chest]');
+      const btn = e.target.closest('[data-quest], [data-daily], [data-event], [data-wquest], [data-chest]');
       if (!btn || btn.disabled) return;
       btn.disabled = true;
       // Quête de la semaine ou coffre des quêtes (idées de Tumored et Sean, 2026-10-27).
@@ -2187,15 +2231,6 @@
           const next = await Online.questAction('event');
           toast(`🎯 Event complete! +${fmt(next.gained)} coins`, 4500, 'achv');
           FX.celebrate('epic', slot); Sound.play('reveal', { small: 1 });
-          loadQuests(slot, next);
-        } catch (err) { btn.disabled = false; toast([422, 429].includes(err.status) ? err.message : 'Quests unavailable right now, try again'); }
-        return;
-      }
-      if (btn.dataset.level !== undefined) {
-        try {
-          const next = await Online.questAction('level');
-          toast(`⭐ Level ${next.level.level}! +${fmt(next.gained)} coins${next.keys.length ? ` and ${next.keys.length} case key${next.keys.length > 1 ? 's' : ''} (Shop, Cases tab)` : ''}`, 4500, 'achv');
-          FX.celebrate(next.keys.length ? 'epic' : 'uncommon', slot); Sound.play('reveal', { small: 1 });
           loadQuests(slot, next);
         } catch (err) { btn.disabled = false; toast([422, 429].includes(err.status) ? err.message : 'Quests unavailable right now, try again'); }
         return;
@@ -2244,29 +2279,19 @@
           </div>`;
   }
 
-  // Route des récompenses de niveau (2026-10-16) : du niveau d'avant jusqu'au prochain palier de 25, chaque niveau avec
-  // ses pièces et sa clé de caisse ; les niveaux à clé ressortent, ceux déjà payés sont cochés.
   // ---------------------------------------------------------------- renaissance (idée de JUAN SEBASTIAN, 2026-11-07)
   // Prestige seul (Sacha : pas de vitesse ni de pièces) : la barre compte l'XP depuis la dernière renaissance
   // (js/quests.js REBIRTHS : 1 milliard d'XP à vie pour la première, puis 1,5, 2,5, 4 et 6 milliards de plus) ; une fois
   // pleine, le joueur renaît : une étoile de plus à côté de son pseudo, des titres (Angel, Phoenix, Guardian Angel), et la
-  // barre repart. Niveau, XP, pièces et récompenses de niveau ne bougent pas. Montrée dès 100 millions d'XP.
+  // barre repart. Niveau, XP, pièces et récompenses de niveau ne bougent pas. Depuis le 2026-11-11, la barre et le
+  // bouton vivent dans le Star Path de la route XP (xrStarHero).
   const RB_TITLES = { 1: ['🪽', 'Angel'], 3: ['🔥', 'Phoenix'], 5: ['😇', 'Guardian Angel'] };
-  function rebirthCardHTML(state) {
-    const rb = state.rebirth;
-    if (!rb || (!rb.count && !(state.level && state.level.xp >= 1e8))) return '';
-    const max = rb.count >= rb.max, pct = max ? 100 : Math.min(100, (rb.gained / Math.max(1, rb.need)) * 100);
-    return `<div class="quest rebirth${rb.ready ? ' ready' : ''}${max ? ' done' : ''}">
-      <span class="quest-emoji${max || rb.ready ? '' : ' rb-ghost'}">${rbHTML(Math.min(rb.max, rb.count + 1))}</span>
-      <span class="quest-text"><b>${max ? 'Rebirth · all 5 stars' : `Rebirth ${rb.count + 1} of ${rb.max}`}</b>
-        <span class="quest-bar"><span style="width:${pct}%"></span></span>
-        <span class="panel-note">${max ? 'You reached the last rebirth. Guardian Angel!' : rb.ready ? 'Ready! A new star, and you keep everything.' : `${compact(rb.gained)} / ${compact(rb.need)} XP ${rb.count ? 'since your last rebirth' : 'in total'}`}</span></span>
-      ${rb.ready ? '<button class="btn-roll small" type="button" data-rebirth>Rebirth</button>' : ''}
-    </div>`;
-  }
-  function openRebirth(rb, slot) {
+  // Section XP (Sacha, 2026-11-11) : la carte Renaissance de la page Roll a disparu ; on renaît depuis le Star Path de la
+  // route XP. lv = l'état « level » du serveur (avec lv.rebirth) : « Not now » et la fin de la cérémonie y ramènent.
+  function openRebirth(rb, lv) {
     if (!rb || !rb.ready) return;
     const n = rb.count + 1, t = RB_TITLES[n], after = Quests.REBIRTHS[n];
+    const gift = lv && (lv.starPath || []).find(x => x.rb === n), gi = gift && xrItem(gift);
     openModal(`
       <div class="rb-modal">
         <div class="rb-preview">${rbHTML(n, true)}</div>
@@ -2275,24 +2300,26 @@
           <li>✅ You keep everything: level, XP, coins, skins, titles and history.</li>
           <li>${rbHTML(n)}<span>Your ${RB_NAMES[n].toLowerCase()} star shows next to your name in the chat, the leaderboards and on your profile.</span></li>
           ${t ? `<li>${t[0]} New title: ${t[1]}</li>` : ''}
+          ${gi ? `<li>🎁 <span>Exclusive reward:</span> <b>${esc(gi.emoji || '')} ${esc(gi.name || gift.id)}</b></li>` : ''}
           <li>${after ? `🔁 The rebirth bar starts again: the next star needs ${compact(after)} XP.` : '🔁 This is the last rebirth.'}</li>
           <li>🍀 Your luck, speed and coins stay exactly the same.</li>
         </ul>
         <div class="actions"><button class="btn" type="button" data-rb-no>Not now</button><button class="btn-roll small" type="button" data-rb-go>🔥 Rebirth</button></div>
       </div>`, m => {
-      m.querySelector('[data-rb-no]').addEventListener('click', closeModal);
+      m.querySelector('[data-rb-no]').addEventListener('click', () => (lv ? openLevelRoad(lv, 'star') : closeModal()));
       m.querySelector('[data-rb-go]').addEventListener('click', async e => {
         const go = e.currentTarget; go.disabled = true;
         try {
           const next = await Online.questAction('rebirth');
-          rebirthCeremony(m, next.reborn || n);
-          if (slot && slot.isConnected) loadQuests(slot, next);
+          levelSync(next);
+          rebirthCeremony(m, next.reborn || n, next);
         } catch (err) { go.disabled = false; toast([422, 429].includes(err.status) ? err.message : 'Rebirth unavailable right now, try again'); }
       });
     });
   }
-  // La cérémonie : l'étoile naît (anticipation, éclat, repos), les rayons tournent derrière, puis le titre.
-  function rebirthCeremony(m, n) {
+  // La cérémonie : l'étoile naît (anticipation, éclat, repos), les rayons tournent derrière, puis le titre. « Awesome! »
+  // ramène au Star Path, avec la nouvelle étoile et la barre repartie de zéro.
+  function rebirthCeremony(m, n, next) {
     const t = RB_TITLES[n], box = m.querySelector('.rb-modal');
     if (!box) return;
     box.innerHTML = `
@@ -2300,49 +2327,462 @@
       <h2 class="rb-born-title"><span>Reborn!</span>${rbHTML(n)}</h2>
       <p class="panel-note rb-born-note">${t ? `${t[0]} New title: ${t[1]}. Equip it from your profile.` : `Your ${RB_NAMES[n].toLowerCase()} star now shows next to your name.`}</p>
       <div class="actions"><button class="btn-roll small" type="button" data-rb-done>Awesome!</button></div>`;
-    box.querySelector('[data-rb-done]').addEventListener('click', closeModal);
+    box.querySelector('[data-rb-done]').addEventListener('click', () => (next && next.level ? openLevelRoad(next.level, 'star') : closeModal()));
     Sound.play('riser');
     setTimeout(() => { Sound.play('tier', { tier: n >= 5 ? 'infinite' : n >= 3 ? 'divine' : 'mythic' }); if (box.isConnected) FX.celebrate(n >= 5 ? 'godlike' : n >= 3 ? 'divine' : 'mythic', box.querySelector('.rb-born')); }, reducedMotion ? 0 : 650);
   }
-  function openLevelRoad(lv) {
+  // ---------------------------------------------------------------- XP Road (Sacha, 2026-11-11, « The Ascent »)
+  // La route des niveaux devient un vrai chemin, de bas en haut : un sentier au sol, la forêt, les montagnes, au-dessus
+  // des nuages, puis l'orbite et les étoiles. Un nœud par niveau (pièces, 📦, 🎁, titres de niveau), une grande étape
+  // pour chaque objet exclusif (js/quests.js ROAD_ITEMS, avec un aperçu vivant), « toi » sur le chemin, et le Star Path
+  // des renaissances (REBIRTH_ITEMS). Le serveur décide de tout (api/quests.js : level.road, level.starPath) ; ici on
+  // dessine, et « Claim all » réclame (action « level »), puis une cérémonie ouvre chaque objet gagné, un par un.
+  const XR_ZONES = [
+    { from: 1, id: 'ground', emoji: '🌱', name: 'The Trail' },
+    { from: 25, id: 'forest', emoji: '🌲', name: 'The Forest' },
+    { from: 60, id: 'mountain', emoji: '🏔️', name: 'The Mountains' },
+    { from: 110, id: 'clouds', emoji: '☁️', name: 'Above the Clouds' },
+    { from: 180, id: 'space', emoji: '🌌', name: 'Orbit and Stars' },
+  ];
+  const XR_KIND = { skins: 'Skin', walls: 'Wallpaper', buttons: 'Button', sounds: 'Sound pack', emotes: 'Emote' };
+  // Paliers de la phase 2 (plan validé par Sacha, HANDOFF « XP Road, phase 1 ») : pas encore construits, on montre une
+  // silhouette « Coming soon » avec le genre seulement (pas de nom : rien n'est promis tant que l'objet n'existe pas).
+  // Un palier qui a son vrai objet dans Quests.roadItems passe devant (la silhouette disparaît d'elle-même).
+  const XR_SOON = [[40, 'emotes'], [50, 'skins'], [60, 'buttons'], [75, 'walls'], [100, 'skins'], [125, 'sounds'], [150, 'skins'], [200, 'walls'], [250, 'skins'], [300, 'skins']];
+  const XR_SOON_RB = { 2: 'buttons', 3: 'skins', 4: 'sounds', 5: 'skins' };
+  // Hauteurs (px) : un niveau, une station à objet, une silhouette « bientôt », l'écart d'une bannière de zone, haut et bas.
+  const XR_ROW = 52, XR_BIG = 250, XR_SOONH = 200, XR_GAP = 130, XR_TOP = 190, XR_BOTTOM = 170;
+  const xrX = L => (L ? 50 + 23 * Math.sin(L * 0.6) : 50); // le sentier serpente entre 27 % et 73 % de la largeur
+  // Couleur de « rareté » d'une station (lueur, cadre) : plus haut sur la route, plus précieux.
+  const xrTier = at => (at >= 200 ? 'divine' : at >= 100 ? 'mythic' : at >= 30 ? 'epic' : at >= 10 ? 'rare' : 'uncommon');
+  const xrItem = r => Shop.kindItem(r.kind, r.id) || {};
+  const xrRand = seed => () => ((seed = (seed * 9301 + 49297) % 233280) / 233280); // même décor à chaque ouverture
+  // Objets exclusifs dans la boutique : à la place du prix, où les gagner (jamais en vente ni en caisse).
+  const roadTag = x => (x && x.rebirth ? `⭐ Rebirth ${x.rebirth}` : x && x.road ? `🛣️ XP Road · level ${x.road}` : '');
+  const roadHow = x => (x.rebirth ? `Exclusive: it comes with rebirth ${x.rebirth}, on the Star Path of the XP Road. It cannot be bought, won in a case or gifted.`
+    : `Exclusive: reach level ${x.road} (${compact(Quests.xpForLevel(x.road))} XP) and claim it on the XP Road. It cannot be bought, won in a case or gifted.`);
+  // Aperçu d'un objet exclusif : petit sur la route, grand dans la cérémonie.
+  function xrPreview(r, big) {
+    const it = xrItem(r);
+    if (r.kind === 'skins') return withLever(`<div class="num-card ${big ? 'lg' : 'sm'}${skinClass(r.id)}" data-tier="${big ? 'mythic' : 'rare'}">${slotsHTML(big ? '235711' : '777')}</div>`, r.id);
+    if (r.kind === 'walls') return `<span class="wall-preview wp wp-${r.id} xr-wall${big ? ' big' : ''}" aria-hidden="true"></span>`;
+    if (r.kind === 'buttons') return `<span class="btn-roll small${genClass(r.id)} xr-gen" aria-hidden="true">Generate</span>`;
+    if (r.kind === 'emotes') return `<span class="xr-emo${big ? ' big' : ''}">${emoteReady(r.id) ? emoteHTML(r.id) : esc(it.emoji || '😀')}</span>`;
+    return `<span class="xr-snd${big ? ' big' : ''}" aria-hidden="true">${esc(it.emoji || '🔊')}</span>`; // pack de sons : ▶ à côté
+  }
+  // ---- Décor (Sacha, 2026-11-11 : « la carte fait vide et pas pro ») : des bandes de paysage en couches, loin → près
+  // (la plus proche se fond dans le sol de la zone), dessinées en SVG (viewBox de 800 de large, coupée au milieu sur les
+  // téléphones), et des accessoires en CSS dans les marges. Tout est tiré d'un hasard à graine fixe : même décor à
+  // chaque ouverture. Aucun filtre CSS (coûteux au défilement) ; les seules animations sont des transform/opacity.
+  const xrN = v => Math.round(v);
+  // Courbe douce passant par des points (milieux en quadratique), fermée jusqu'au bas de la bande.
+  const xrSoft = (pts, yb) => {
+    let d = `M${xrN(pts[0][0])} ${yb}L${xrN(pts[0][0])} ${xrN(pts[0][1])}`;
+    for (let i = 1; i < pts.length - 1; i++) d += `Q${xrN(pts[i][0])} ${xrN(pts[i][1])} ${xrN((pts[i][0] + pts[i + 1][0]) / 2)} ${xrN((pts[i][1] + pts[i + 1][1]) / 2)}`;
+    const l = pts[pts.length - 1];
+    return `${d}L${xrN(l[0])} ${xrN(l[1])}L${xrN(l[0])} ${yb}Z`;
+  };
+  const xrHills = (rnd, y, amp, n, yb) => xrSoft(Array.from({ length: n + 1 }, (_, i) => [-20 + i * 840 / n, y - amp * (.25 + .75 * rnd())]), yb);
+  // Chaîne de montagnes : pics et cols en ligne brisée ; la neige couvre le haut de chaque pic (bord en dents de scie).
+  function xrPeaks(rnd, y, amp, yb, capF) {
+    const pts = []; let x = -40, up = rnd() < .5;
+    while (x < 860) { pts.push([x, up ? y - amp * (.55 + .45 * rnd()) : y - amp * (.05 + .2 * rnd())]); x += 55 + rnd() * 85; up = !up; }
+    let d = `M${pts[0][0]} ${yb}`; for (const [px, py] of pts) d += `L${xrN(px)} ${xrN(py)}`; d += `L${xrN(pts[pts.length - 1][0])} ${yb}Z`;
+    let snow = '';
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [px, py] = pts[i], [ax, ay] = pts[i - 1], [bx, by] = pts[i + 1];
+      if (py > ay || py > by) continue; // un col, pas un pic
+      const f = capF * (.8 + .4 * rnd()), L = [px + (ax - px) * f, py + (ay - py) * f], R = [px + (bx - px) * f, py + (by - py) * f];
+      const m1 = [L[0] + (R[0] - L[0]) * .3, L[1] - (L[1] - py) * .25], m2 = [L[0] + (R[0] - L[0]) * .55, Math.max(L[1], R[1]) + 3], m3 = [L[0] + (R[0] - L[0]) * .78, R[1] - (R[1] - py) * .3];
+      snow += `M${xrN(px)} ${xrN(py)}L${xrN(L[0])} ${xrN(L[1])}L${xrN(m1[0])} ${xrN(m1[1])}L${xrN(m2[0])} ${xrN(m2[1])}L${xrN(m3[0])} ${xrN(m3[1])}L${xrN(R[0])} ${xrN(R[1])}Z`;
+    }
+    return { d, snow };
+  }
+  // Rangée de sapins (trois étages chacun), soudés à une bande de sol.
+  function xrPines(rnd, y, hMin, hMax, yb) {
+    let d = `M-20 ${yb}L-20 ${y}L820 ${y}L820 ${yb}Z`;
+    for (let x = -10; x < 820; x += 14 + rnd() * 22) {
+      const h = hMin + rnd() * (hMax - hMin), w = h * (.36 + rnd() * .08), b = y + 4 - rnd() * 6;
+      for (let k = 0; k < 3; k++) {
+        const top = b - h + k * h * .26, bot = b - h * (.42 - k * .2), ww = w * (.55 + k * .25);
+        d += `M${xrN(x)} ${xrN(top)}L${xrN(x + ww / 2)} ${xrN(bot)}L${xrN(x - ww / 2)} ${xrN(bot)}Z`;
+      }
+    }
+    return d;
+  }
+  // Banc de nuages : des bosses en arcs le long d'une ligne.
+  function xrPuffs(rnd, y, rMin, rMax, yb) {
+    let x = -30, d = `M-30 ${yb}L-30 ${y}`;
+    while (x < 830) { const r = rMin + rnd() * (rMax - rMin), yy = y + (rnd() * 10 - 5); d += `L${xrN(x)} ${xrN(yy)}A${xrN(r)} ${xrN(r * (.7 + rnd() * .3))} 0 0 1 ${xrN(x + r * 1.7)} ${xrN(yy)}`; x += r * 1.5; }
+    return `${d}L${xrN(x + 30)} ${yb}Z`;
+  }
+  // Une bande de paysage dont le bas est à y (px depuis le haut du monde).
+  function xrBand(z, y, rnd) {
+    const h = { ground: 190, forest: 210, mountain: 250, clouds: 260 }[z];
+    let s = '';
+    if (z === 'ground') {
+      const fl = Array.from({ length: 9 }, () => `<circle class="fl f${1 + (rnd() * 3 | 0)}" cx="${xrN(140 + rnd() * 520)}" cy="${xrN(150 + rnd() * 30)}" r="${(2.2 + rnd() * 1.6).toFixed(1)}"/>`).join('');
+      const bush = Array.from({ length: 3 }, () => { const x = 120 + rnd() * 560, yy = 128 + rnd() * 10, r = 10 + rnd() * 8; return `<circle cx="${xrN(x)}" cy="${xrN(yy)}" r="${xrN(r)}"/><circle cx="${xrN(x + r * .9)}" cy="${xrN(yy + 3)}" r="${xrN(r * .75)}"/><circle cx="${xrN(x - r * .85)}" cy="${xrN(yy + 4)}" r="${xrN(r * .65)}"/>`; }).join('');
+      s = `<path class="l1" d="${xrHills(rnd, 70, 45, 4, 150)}"/><path class="l2" d="${xrHills(rnd, 112, 34, 6, 160)}"/><g class="bush">${bush}</g><path class="l3" d="${xrHills(rnd, 148, 18, 7, h)}"/>${fl}`;
+    } else if (z === 'forest') {
+      s = `<path class="l1" d="${xrPines(rnd, 92, 40, 70, 150)}"/><path class="l2" d="${xrPines(rnd, 132, 46, 84, 182)}"/><path class="l3" d="${xrPines(rnd, 172, 50, 92, h)}"/>`;
+    } else if (z === 'mountain') {
+      const far = xrPeaks(rnd, 120, 105, 190, .3), mid = xrPeaks(rnd, 175, 80, 210, .22);
+      s = `<path class="l1" d="${far.d}"/><path class="snow s1" d="${far.snow}"/><path class="l2" d="${mid.d}"/><path class="snow s2" d="${mid.snow}"/><path class="l3" d="${xrHills(rnd, 215, 22, 6, h)}"/>`;
+    } else {
+      s = `<path class="l1" d="${xrPuffs(rnd, 92, 22, 46, 190)}"/><path class="l2" d="${xrPuffs(rnd, 130, 26, 54, 190)}"/><path class="l3" d="${xrPuffs(rnd, 166, 30, 60, h)}"/>`;
+    }
+    return `<svg class="xr-band b-${z}" viewBox="0 0 800 ${h}" preserveAspectRatio="xMidYMax slice" style="top:${xrN(y - h)}px;height:${h}px">${s}</svg>`;
+  }
+  // Accessoires posés dans les marges (le chemin reste au milieu), par zone. far : plus loin (parallaxe, si le navigateur
+  // sait animer au défilement).
+  function xrProps(z, top, bottom, rnd) {
+    const out = [], H = bottom - top, at = (x, y, extra = '') => `left:${x.toFixed(1)}%;top:${xrN(y)}px;--s:${(.8 + rnd() * .45).toFixed(2)}${extra}`;
+    const side = i => (i % 2 ? 80 + rnd() * 16 : 4 + rnd() * 16);
+    if (z === 'ground') {
+      for (let i = 0, n = Math.max(3, H / 150 | 0); i < n; i++) { const y = top + (i + .5) / n * H; out.push(`<i class="xr-p ${['xr-tree', 'xr-bush', 'xr-rock', 'xr-tree', 'xr-flowers'][i % 5]}" style="${at(side(i), y)}"></i>`); }
+      out.push(`<i class="xr-p xr-fence" style="${at(8, bottom - 70)}"></i>`);
+    } else if (z === 'forest') {
+      for (let i = 0, n = Math.max(4, H / 95 | 0); i < n; i++) { const y = top + (i + .5) / n * H; out.push(`<i class="xr-p ${i % 6 === 4 ? 'xr-shroom' : i % 6 === 1 ? 'xr-log' : 'xr-pine'}" style="${at(side(i), y)}"></i>`); }
+      for (let i = 0, n = Math.max(2, H / 520 | 0); i < n; i++) out.push(`<i class="xr-p xr-shaft" style="${at(i % 2 ? 66 : 22, top + (i + .5) / n * H)}"></i>`);
+      for (let i = 0, n = Math.max(4, H / 160 | 0); i < n; i++) out.push(`<i class="xr-p xr-fly" style="${at(6 + rnd() * 88, top + rnd() * H, `;animation-delay:${(-rnd() * 5).toFixed(1)}s`)}"></i>`);
+    } else if (z === 'mountain') {
+      for (let i = 0, n = Math.max(3, H / 260 | 0); i < n; i++) out.push(`<i class="xr-p xr-mist" style="${at(i % 2 ? 70 : 30, top + (i + .5) / n * H, `;--dx:${(rnd() * 30 - 15).toFixed(0)}px`)}"></i>`);
+      for (let i = 0, n = Math.max(3, H / 170 | 0); i < n; i++) { const y = top + (i + .5) / n * H; out.push(`<i class="xr-p ${i % 3 === 2 ? 'xr-rock big' : 'xr-pine snowy'}" style="${at(side(i), y)}"></i>`); }
+      out.push(`<i class="xr-p xr-flag" style="${at(84, top + 70)}"></i>`);
+    } else if (z === 'clouds') {
+      out.push(`<i class="xr-p xr-sun far" style="${at(78, top + H * .3)}"></i>`);
+      for (let i = 0, n = Math.max(4, H / 230 | 0); i < n; i++) out.push(`<i class="xr-p xr-cloud${i % 3 === 0 ? ' far' : ''}" style="${at(side(i), top + (i + .5) / n * H, `;--dx:${(rnd() * 16 - 8).toFixed(0)}px`)}"></i>`);
+      out.push(`<i class="xr-p xr-balloon far" style="${at(16, top + H * .62)}"></i>`, `<i class="xr-p xr-birds" style="${at(74, top + H * .8)}"></i>`, `<i class="xr-p xr-birds" style="${at(20, top + H * .18)}"></i>`);
+    } else {
+      const big = ['xr-planet ringed', 'xr-planet red', 'xr-moon', 'xr-planet ice'];
+      for (let i = 0, n = Math.max(3, H / 560 | 0); i < n; i++) out.push(`<i class="xr-p xr-nebula n${i % 3} far" style="${at(i % 2 ? 72 : 28, top + (i + .5) / n * H)}"></i>`);
+      for (let i = 0, n = Math.max(4, H / 620 | 0); i < n; i++) out.push(`<i class="xr-p ${big[i % 4]} far" style="${at(i % 2 ? 86 : 12, top + (i + .3) / n * H)}"></i>`);
+      for (let i = 0, n = Math.max(8, H / 120 | 0); i < n; i++) out.push(`<i class="xr-p xr-twinkle" style="${at(3 + rnd() * 94, top + rnd() * H, `;animation-delay:${(-rnd() * 4).toFixed(1)}s`)}"></i>`);
+      for (let i = 0, n = Math.max(1, H / 1800 | 0); i < n; i++) out.push(`<i class="xr-p xr-comet" style="${at(20 + rnd() * 50, top + (i + .5) / n * H, `;animation-delay:${(-rnd() * 9).toFixed(1)}s`)}"></i>`);
+    }
+    return out.join('');
+  }
+  // ---- Star Path (Sacha, 2026-11-11 : « dans le Star Path on doit voir à combien de % on est de la renaissance ») :
+  // ouvert à tous (avant : dès 500 M d'XP), c'est la maison de la renaissance. En haut, l'étoile de la prochaine
+  // renaissance se remplit de bas en haut avec la barre ; le %, l'XP, ce que donne la prochaine, et le bouton Rebirth.
+  // Pourcentage lisible : jamais 100 % avant d'être prêt, une décimale sous 10 %, « <0.1% » tout au début.
+  const xrPct = (a, b) => { const p = Math.max(0, Math.min(100, (a / Math.max(1, b)) * 100)); return p >= 100 ? '100%' : p >= 10 ? `${Math.floor(p)}%` : !p ? '0%' : p < .1 ? '<0.1%' : `${(Math.floor(p * 10) / 10).toFixed(1)}%`; };
+  // Une petite étoile dans la matière d'une renaissance (sans chiffre) : pastilles et récompense « prochaine étoile ».
+  const xrPip = (k, cls = '') => `<span class="rb-mark rb-${k} xr-pip${cls}" aria-hidden="true"><i class="rb-star"></i></span>`;
+  function xrStarHero(lv, rb) {
+    const max = rb.count >= rb.max, n = Math.min(rb.max, rb.count + 1), fill = max || rb.ready ? 100 : Math.min(100, (rb.gained / Math.max(1, rb.need)) * 100);
+    // « locked » : encore loin de la toute première (moins de la moitié) → étoile grisée et cadenas, un avant-goût.
+    const st = max ? 'max' : rb.ready ? 'ready' : rb.count || fill >= 50 ? 'progress' : 'locked';
+    const gift = (lv.starPath || []).find(x => x.rb === n), gi = gift && xrItem(gift), soon = XR_SOON_RB[n];
+    const pips = Array.from({ length: rb.max }, (_, k) => xrPip(k + 1, k < rb.count ? ' got' : k === rb.count && rb.ready ? ' due' : ' off')).join('');
+    const title = max ? 'All 5 stars · Guardian Angel' : rb.ready ? `Rebirth ${n} is ready!` : rb.count ? `Rebirth ${n} of ${rb.max}` : 'First rebirth at 1B lifetime XP';
+    return `<section class="xr-sp-hero s-${st}" aria-label="Rebirth">
+      <div class="xr-sp-top">
+        <span class="xr-sp-big rb-${max ? 5 : n}" aria-hidden="true">${st === 'ready' || st === 'max' ? '<i class="xr-sp-rays"></i>' : ''}<i class="rb-star xr-sp-ghost"></i><i class="rb-star xr-sp-fill" style="clip-path:inset(${(100 - fill).toFixed(1)}% 0 0 0)"></i>${st === 'locked' ? '<b class="xr-sp-lock">🔒</b>' : ''}</span>
+        <div class="xr-sp-id">
+          <span class="eyebrow">${rb.count ? `Your stars · ${rb.count} of ${rb.max}` : 'Star Path'}</span>
+          <h3>${title}</h3>
+          <span class="xr-sp-pips" role="img" aria-label="${rb.count} of ${rb.max} stars">${pips}</span>
+        </div>
+      </div>
+      ${max ? `<p class="xr-sp-done">😇 <span>You reached the last rebirth. Guardian Angel!</span></p>` : `
+      <div class="xr-sp-meter">
+        <div class="xr-sp-pct"><b class="mono">${xrPct(rb.gained, rb.need)}</b><span>towards rebirth ${n}</span></div>
+        <span class="quest-bar xr-sp-bar" role="progressbar" aria-label="Rebirth ${n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor(fill)}"><span style="width:${fill.toFixed(1)}%"></span></span>
+        <span class="xr-sp-xp mono">${compact(rb.gained)} / ${compact(rb.need)} XP ${rb.count ? 'since your last rebirth' : 'in total'}</span>
+      </div>
+      <div class="xr-sp-next">
+        <span class="eyebrow">Rebirth ${n} gives</span>
+        <div class="xr-sp-gifts">
+          <span class="xr-sp-gift">${xrPip(n)}<span><b>${RB_NAMES[n]} star</b><small>next to your name</small></span></span>
+          <span class="xr-sp-gift">${gi ? `<span class="xr-sp-thumb" aria-hidden="true">${esc(gi.emoji || '🎁')}</span><span><b>${esc(gi.name || gift.id)}</b><small>${XR_KIND[gift.kind]} · Exclusive</small></span>` : `<span class="xr-sp-thumb tbd" aria-hidden="true">?</span><span><b>Coming soon</b><small>${XR_KIND[soon || 'skins']} · Exclusive</small></span>`}</span>
+          ${RB_TITLES[n] ? `<span class="xr-sp-gift"><span class="xr-sp-thumb" aria-hidden="true">${RB_TITLES[n][0]}</span><span><b>${RB_TITLES[n][1]}</b><small>Title</small></span></span>` : ''}
+        </div>
+      </div>
+      ${rb.ready ? '<button type="button" class="btn-roll small xr-sp-go" data-rb-open>🔥 <span>Rebirth now</span></button>' : ''}`}
+      <p class="panel-note xr-sp-fine">Prestige only: you keep everything, and your luck never changes.</p>
+    </section>`;
+  }
+  // Silhouette d'un objet pas encore construit, selon son genre (carte, fond, bouton, disque, émote).
+  const xrSil = kind => `<span class="xr-sil xr-sil-${kind}" aria-hidden="true"><i>?</i></span>`;
+  // L'état d'un objet en bas de sa station : réclamer, à toi, ou dans combien de niveaux.
+  const xrCta = (state, left, sound) => `${state === 'ready' ? '<button type="button" class="btn-roll small xr-st-claim" data-road-claim>🎁 <span>Claim</span></button>'
+    : state === 'owned' ? '<span class="xr-st-tag owned">✓ <span>Yours</span></span>' : `<span class="xr-st-tag locked">🔒 <span>${left > 1 ? `In ${fmt(left)} levels` : 'In 1 level'}</span></span>`}${sound ? `<button type="button" class="btn small xr-play" data-xr-play="${esc(sound)}" aria-label="Listen">▶</button>` : ''}`;
+  function openLevelRoad(lv, tab) {
     if (!lv) return;
     const KEY = { starter: ['📦', 'Starter Case key'], premium: ['🎁', 'Premium Case key'] };
-    const paidUpTo = lv.level - lv.pending, from = Math.max(1, lv.level - 2), to = Math.max(lv.level + 12, Math.ceil((lv.level + 1) / 25) * 25);
-    const rows = [];
-    for (let L = from; L <= to; L++) {
-      const r = Quests.levelReward(L), state = L <= paidUpTo ? 'paid' : L <= lv.level ? 'ready' : 'locked';
-      const ttl = Ach.byId.get(`lvl${L}`); // titre de niveau (idée de shadow2 Jr, 2026-11-01)
-      rows.push(`<div class="road-step ${state}${r.key ? ` key-${r.key}` : ''}${L === lv.level + 1 ? ' next' : ''}">
-        <span class="road-n">${fmt(L)}</span>
-        <span class="road-r">+${fmt(r.coins)} 🪙${r.key ? ` <b>${KEY[r.key][0]} ${KEY[r.key][1]}</b>` : ''}${ttl ? ` <b class="road-ttl">${ttl.emoji} ${ttl.title} title</b>` : ''}</span>
-        <span class="road-x mono">${compact(Quests.xpForLevel(L))} XP</span>
-        <span class="road-s">${state === 'paid' ? '✓' : state === 'ready' ? '🎁' : '🔒'}</span>
-      </div>`);
+    const road = lv.road || [], star = lv.starPath || [], items = new Map();
+    for (const r of road) { if (!items.has(r.at)) items.set(r.at, []); items.get(r.at).push(r); }
+    const soon = new Map(XR_SOON.filter(([at]) => !items.has(at)));
+    const top = Math.max(300, lv.level + 20, ...road.map(r => r.at + 5));
+    const paid = lv.paid != null ? lv.paid : lv.level - (lv.due != null ? lv.due : lv.pending);
+    // Positions, comptées depuis le bas (niveau 1 au sol) : ys[L] = centre du niveau L ; une zone neuve laisse la place
+    // de sa bannière. Y(L) = depuis le haut, pour le dessin. Les stations sont au milieu : le chemin passe dessous.
+    const starts = new Set(XR_ZONES.slice(1).map(z => z.from)), ys = [XR_BOTTOM / 2], gaps = {};
+    let acc = XR_BOTTOM;
+    for (let L = 1; L <= top; L++) {
+      if (starts.has(L)) { gaps[L] = acc + XR_GAP / 2; acc += XR_GAP; }
+      const h = items.has(L) ? XR_BIG : soon.has(L) ? XR_SOONH : XR_ROW;
+      ys[L] = acc + h / 2; acc += h;
     }
+    const H = Math.round(acc + XR_TOP), Y = L => H - ys[L], X = L => (items.has(L) || soon.has(L) ? 50 : xrX(L)), f = v => v.toFixed(1);
+    // Le sentier : une courbe par niveau, tangentes verticales (il serpente d'un nœud à l'autre).
+    const seg = (a, b) => { const ym = (Y(a) + Y(b)) / 2; return `C${f(X(a))} ${f(ym)} ${f(X(b))} ${f(ym)} ${f(X(b))} ${f(Y(b))}`; };
+    let path = `M50 ${f(Y(0))}`, done = path;
+    for (let L = 1; L <= top; L++) { path += seg(L - 1, L); if (L <= lv.level) done += seg(L - 1, L); }
+    // Parcouru : jusqu'au niveau actuel, puis la part faite du suivant (la courbe coupée en t, de Casteljau). La suite
+    // du chemin (ahead) part de là : elle est plus sombre, le parcouru brille en or.
+    const t = Math.max(0, Math.min(1, (lv.xp - lv.from) / Math.max(1, lv.to - lv.from)));
+    let you = [X(Math.min(lv.level, top)), Y(Math.min(lv.level, top))], ahead = '';
+    if (lv.level < top) {
+      const a = lv.level, ym = (Y(a) + Y(a + 1)) / 2, P = [[X(a), Y(a)], [X(a), ym], [X(a + 1), ym], [X(a + 1), Y(a + 1)]];
+      const mix = (p, q, u = t) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+      const p01 = mix(P[0], P[1]), p12 = mix(P[1], P[2]), p23 = mix(P[2], P[3]), q0 = mix(p01, p12), q1 = mix(p12, p23), end = mix(q0, q1);
+      done += `C${f(p01[0])} ${f(p01[1])} ${f(q0[0])} ${f(q0[1])} ${f(end[0])} ${f(end[1])}`;
+      ahead = `M${f(end[0])} ${f(end[1])}C${f(q1[0])} ${f(q1[1])} ${f(p23[0])} ${f(p23[1])} ${f(P[3][0])} ${f(P[3][1])}`;
+      for (let L = a + 2; L <= top; L++) ahead += seg(L - 1, L);
+      you = end;
+    }
+    // Zones : bord haut et bas de chacune (depuis le haut), le ciel en dégradé de l'une à l'autre (couleurs du thème).
+    const zb = XR_ZONES.map((z, i) => ({ z, i, bottom: i ? H - gaps[z.from] : H, top: i + 1 < XR_ZONES.length ? H - gaps[XR_ZONES[i + 1].from] : 0 }));
+    const sky = [...zb].reverse().map((o, i, a) => `var(--xr-${o.z.id}-a) ${i ? Math.round(o.top + 130) : 0}px, var(--xr-${o.z.id}-b) ${i < a.length - 1 ? Math.round(o.bottom - 130) : H}px`).join(', ');
+    const rnd = xrRand(7);
+    let scenery = '';
+    for (const o of zb) {
+      // le bas de chaque bande tombe là où le fond de la zone est uni (hors des 130 px de fondu entre deux zones) : pas de couture
+      if (o.z.id !== 'space') { const step = { ground: 300, forest: 250, mountain: 330, clouds: 340 }[o.z.id]; for (let y = o.i ? o.bottom - 135 : o.bottom - 20; y > o.top + 140; y -= step * (.85 + rnd() * .3)) scenery += xrBand(o.z.id, y, rnd); }
+      scenery += xrProps(o.z.id, o.top + 60, o.bottom - 40, rnd);
+    }
+    const space = zb[zb.length - 1];
+    const zones = zb.slice(1).map(o => {
+      const last = o.i === XR_ZONES.length - 1, to = last ? 0 : XR_ZONES[o.i + 1].from - 1;
+      return `<div class="xr-zone z-${o.z.id}" style="top:${Math.round(o.bottom)}px"><span class="xr-zone-med" aria-hidden="true">${o.z.emoji}</span><span class="xr-zone-txt"><b>${o.z.name}</b><small>${last ? `Levels ${fmt(o.z.from)}+` : `Levels ${fmt(o.z.from)}–${fmt(to)}`}</small></span></div>`;
+    }).join('');
+    // Récompenses d'un niveau en plus des objets : pièces (petites), clé et titre (en évidence).
+    const extras = (L, r, st) => {
+      const ttl = Ach.byId.get(`lvl${L}`); // titres de niveau (idée de shadow2 Jr, 2026-11-01)
+      return `<span class="xr-c mono${st === 'paid' ? ' got' : ''}">+${fmt(r.coins)}</span>${r.key ? `<b class="xr-key k-${r.key}">${KEY[r.key][0]} <span>${KEY[r.key][1]}</span></b>` : ''}${ttl ? `<b class="road-ttl xr-ttl">${ttl.emoji} ${ttl.title} title</b>` : ''}`;
+    };
+    const nodes = [];
+    for (let L = 1; L <= top; L++) {
+      const r = Quests.levelReward(L), st = L <= paid ? 'paid' : L <= lv.level ? 'ready' : 'locked', next = L === lv.level + 1;
+      if (items.has(L) || soon.has(L)) {
+        const its = items.get(L), tier = xrTier(L);
+        const mst = !its ? 'tbd' : its.every(i => i.state === 'owned') ? 'owned' : its.some(i => i.state === 'ready') ? 'ready' : 'locked';
+        const cards = its ? its.map(i => { const it = xrItem(i); return `<div class="xr-st-card">
+            <span class="xr-st-stage"><i class="xr-st-rays" aria-hidden="true"></i><i class="xr-st-base" aria-hidden="true"></i><span class="xr-st-pv">${xrPreview(i)}</span></span>
+            <span class="xr-st-info"><span class="xr-st-kind"><span>${XR_KIND[i.kind]}</span> · <span>Exclusive</span></span><b class="xr-st-name">${esc(it.emoji || '')} ${esc(it.name || i.id)}</b>
+              <span class="xr-st-cta">${xrCta(i.state, L - lv.level, i.kind === 'sounds' && i.id)}</span></span>
+          </div>`; }).join('')
+          : `<div class="xr-st-card"><span class="xr-st-stage"><i class="xr-st-base" aria-hidden="true"></i><span class="xr-st-pv">${xrSil(soon.get(L))}</span></span>
+            <span class="xr-st-info"><span class="xr-st-kind"><span>${XR_KIND[soon.get(L)]}</span> · <span>Exclusive</span></span><b class="xr-st-name">Coming soon</b><span class="xr-st-cta"><span class="xr-st-tag locked">🔭 <span>Level ${fmt(L)}</span></span></span></span></div>`;
+        nodes.push(`<div class="xr-st ${mst} t-${tier}${next ? ' next' : ''}" style="top:${Math.round(Y(L))}px" data-xr-at="${L}">
+          <span class="xr-st-lv s-${st}"><small>LV</small><b class="mono">${L}</b></span>${cards}
+          <div class="xr-st-extra">${extras(L, r, st)}</div>
+        </div>`);
+        continue;
+      }
+      // L'étiquette est posée dans le monde (pas dans le nœud) : sa largeur se borne à la place qui reste du bon côté.
+      const x = X(L), y = Math.round(Y(L)), side = x < 50 ? `left:calc(${f(x)}% + 24px);max-width:calc(${f(100 - x)}% - 30px)` : `right:calc(${f(100 - x)}% + 24px);max-width:calc(${f(x)}% - 30px)`;
+      nodes.push(`<div class="xr-node ${st}${next ? ' next' : ''}${r.key ? ` key-${r.key}` : ''}" style="left:${f(x)}%;top:${y}px"><span class="xr-dot mono">${L}</span>${r.key ? `<i class="xr-dot-key" aria-hidden="true">${KEY[r.key][0]}</i>` : ''}</div><span class="xr-lbl ${st}${next ? ' next' : ''}${r.key || Ach.byId.get(`lvl${L}`) ? ' big' : ''}" style="${side};top:${y}px">${extras(L, r, st)}</span>`);
+    }
+    const pct = Math.min(100, t * 100), nx = road.find(r => r.state === 'locked'), nxi = nx && xrItem(nx);
+    // Le drapeau « toi » se pose à côté du chemin, du côté où il ne couvre ni le prochain niveau ni une étiquette : on évite
+    // l'étiquette du niveau le plus proche (celle d'un niveau à gauche du milieu est à sa droite, et inversement).
+    const lblSide = L => (L < 1 || L > top || items.has(L) || soon.has(L) ? null : X(L) < 50 ? 'r' : 'l');
+    const near = lblSide(t < .5 ? lv.level : lv.level + 1), far = lblSide(t < .5 ? lv.level + 1 : lv.level);
+    const youSide = near ? (near === 'r' ? 'l' : 'r') : far ? (far === 'r' ? 'l' : 'r') : you[0] < 50 ? 'r' : 'l';
+    // Renaissance : l'état vient avec « level » (api/quests.js) ; sinon celui des quêtes en mémoire.
+    const rb = lv.rebirth || (QuestWatch.state && QuestWatch.state.rebirth) || Quests.rebirthOf({ xpLife: lv.xp, rb: lv.rb });
+    const starDot = rb.ready || star.some(s => s.state === 'ready');
+    // L'épingle « toi » : le skin équipé (son emoji) ou l'initiale du pseudo.
+    const sk = Shop.byId.get(Shop.resolve(Store.settings.skin) || 'classic'), av = sk && sk.id !== 'classic' && sk.emoji ? esc(sk.emoji) : esc(((Store.player.name || '?').match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase());
+    // Star Path : les 5 renaissances, chacune son autel (ceux pas encore construits : une silhouette « Coming soon »).
+    const starPane = Array.from({ length: Quests.REBIRTHS.length }, (_, k) => {
+      const n = k + 1, s = star.find(x => x.rb === n), it = s && xrItem(s), reborn = (lv.rb || 0) >= n;
+      const st = s ? s.state : 'tbd';
+      return `<div class="xr-alt ${st}${reborn ? ' reborn' : ''}">
+        <span class="xr-alt-star">${reborn ? rbHTML(n, true) : `<span class="xr-alt-num mono">${n}</span>`}</span>
+        <div class="xr-st-card">
+          <span class="xr-st-stage"><i class="xr-st-rays" aria-hidden="true"></i><i class="xr-st-base" aria-hidden="true"></i><span class="xr-st-pv">${s ? xrPreview(s) : xrSil(XR_SOON_RB[n] || 'skins')}</span></span>
+          <span class="xr-st-info"><span class="xr-st-kind"><span>Rebirth ${n}</span> · <span>${XR_KIND[s ? s.kind : XR_SOON_RB[n] || 'skins']}</span></span>
+            <b class="xr-st-name">${s ? `${esc(it.emoji || '')} ${esc(it.name || s.id)}` : 'Coming soon'}</b>
+            <span class="xr-st-cta">${!s ? `<span class="xr-st-tag locked">🔭 <span>Rebirth ${n}</span></span>` : s.state === 'locked' ? `<span class="xr-st-tag locked">🔒 <span>Rebirth ${n}</span></span>` : xrCta(s.state, 0, s.kind === 'sounds' && s.id)}</span></span>
+        </div>
+      </div>`;
+    }).join('');
+    const claimBits = `${lv.coins ? ` <span class="mono">+${fmt(lv.coins)} 🪙</span>` : ''}${(lv.keys || []).map(k => KEY[k][0]).join('')}${lv.items ? ` <span class="mono">+${lv.items}</span> ✨` : ''}`;
     openModal(`
-      <h2>⭐ Level ${fmt(lv.level)}</h2>
-      <p class="panel-note" style="margin:-.3rem 0 .8rem">Your level goes up with your lifetime XP (${compact(lv.xp)} XP). Every level gives coins, every 5 levels a 📦 Starter Case key, every 25 levels a 🎁 Premium Case key.${lv.pending ? ' You have rewards to claim on the home page!' : ''}</p>
-      ${lv.catchup ? `<div class="road-step ready road-catchup"><span class="road-n">🎁</span><span class="road-r"><b>Catch-up for your earlier levels:</b> +${fmt(lv.catchup.coins)} 🪙${lv.catchup.keys.length ? ` ${lv.catchup.keys.map(k => KEY[k][0]).join('')}` : ''}</span><span class="road-x"></span><span class="road-s">🎁</span></div>` : ''}
-      <div class="road">${rows.join('')}</div>
-      <div class="actions">${lv.pending ? `<button class="btn-roll small" data-road-claim>Claim +${fmt(lv.coins)} 🪙${lv.keys.length ? ` ${lv.keys.map(k => KEY[k][0]).join('')}` : ''}</button>` : ''}<button class="btn" data-close>Close</button></div>`, m => {
-      const b = m.querySelector('[data-close]'); if (b) b.onclick = closeModal;
-      const n = m.querySelector('.road-step.next'); if (n) n.scrollIntoView({ block: 'center' });
-      // Réclamer directement depuis la route (même action que le bouton des quêtes du jour).
-      const claim = m.querySelector('[data-road-claim]');
-      if (claim) claim.onclick = async () => {
-        claim.disabled = true;
-        try {
-          const next = await Online.questAction('level');
-          toast(`⭐ Level ${next.level.level}! +${fmt(next.gained)} coins${next.keys.length ? ` and ${next.keys.length} case key${next.keys.length > 1 ? 's' : ''} (Shop, Cases tab)` : ''}`, 4500, 'achv');
-          FX.celebrate(next.keys.length ? 'epic' : 'uncommon', m); Sound.play('reveal', { small: 1 });
-          LevelWatch.state = next.level; document.dispatchEvent(new CustomEvent('rng:level', { detail: next }));
-          if ($('#quests-slot')) loadQuests($('#quests-slot'), next); // la carte des quêtes de l'accueil suit
-          openLevelRoad(next.level);
-        } catch (err) { claim.disabled = false; toast([422, 429].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
+      <div class="xr">
+        <div class="xr-head">
+          <h2 class="xr-title"><span>XP Road</span>${rbHTML(lv.rb)}</h2>
+          <div class="xr-sum">
+            <div class="xr-lvl">
+              <span class="xr-lvl-num"><small>Level</small><b class="mono">${fmt(lv.level)}</b></span>
+              <div class="xr-lvl-main">
+                <span class="quest-bar xr-bar" role="progressbar" aria-label="Level ${fmt(lv.level + 1)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><span style="width:${pct.toFixed(1)}%"></span></span>
+                <span class="xr-bar-txt"><span class="mono">${compact(lv.xp)} / ${compact(lv.to)} XP</span><span class="xr-bar-next"><b class="mono">${compact(Math.max(0, lv.to - lv.xp))}</b> <span>to go</span></span></span>
+              </div>
+            </div>
+            ${nx ? `<button type="button" class="xr-chip" data-xr-goto="${nx.at}"><span class="xr-chip-pv" aria-hidden="true">${esc(nxi.emoji || '🎁')}</span><span class="xr-chip-txt"><small>Next exclusive</small><b>${esc(nxi.name || nx.id)}</b></span><span class="xr-chip-lv"><span>Level ${fmt(nx.at)}</span> ›</span></button>`
+              : `<p class="xr-chip static"><span class="xr-chip-pv" aria-hidden="true">🏁</span><span class="xr-chip-txt"><small>XP Road</small><b>Every exclusive reached</b></span></p>`}
+          </div>
+          ${lv.catchup ? `<p class="panel-note xr-next">🎁 <span>Catch-up for your earlier levels:</span> <span class="mono">+${fmt(lv.catchup.coins)} 🪙</span> ${lv.catchup.keys.map(k => KEY[k][0]).join('')}</p>` : ''}
+          <div class="seg wrap xr-tabs" role="group" aria-label="Show"><button type="button" data-xr-tab="road">🛣️ <span>Road</span></button><button type="button" data-xr-tab="star">⭐ <span>Star Path</span>${starDot ? ' <i class="xr-dotnew" aria-hidden="true"></i>' : ''}</button></div>
+        </div>
+        <div class="xr-scroll" data-xr-pane="road" tabindex="0" aria-label="XP Road">
+          <div class="xr-world" style="height:${H}px;background:linear-gradient(180deg, ${sky})">
+            <i class="xr-stars" style="height:${Math.round(space.bottom - 60)}px" aria-hidden="true"></i>
+            <svg class="xr-defs" aria-hidden="true" focusable="false"><defs>${'<linearGradient id="xr-fade-clouds" x1="0" y1="0" x2="0" y2="1"><stop offset=".6" class="xr-s-clouds"/><stop offset="1" class="xr-s-clouds" stop-opacity="0"/></linearGradient>'}</defs></svg>
+            <div class="xr-scenery" aria-hidden="true">${scenery}</div>
+            <svg class="xr-svg" viewBox="0 0 100 ${H}" preserveAspectRatio="none" style="height:${H}px" aria-hidden="true">
+              <defs><linearGradient id="xr-road-grad" gradientUnits="userSpaceOnUse" x1="0" y1="${H}" x2="0" y2="0">${zb.map(o => `<stop offset="${((H - o.bottom) / H).toFixed(4)}" style="stop-color:var(--xr-road-${o.z.id})"/><stop offset="${((H - o.top) / H).toFixed(4)}" style="stop-color:var(--xr-road-${o.z.id})"/>`).join('')}</linearGradient></defs>
+              <path class="xr-road-edge" d="${path}"/><path class="xr-road-rim" d="${path}"/><path class="xr-road" d="${path}" stroke="url(#xr-road-grad)"/>
+              ${ahead ? `<path class="xr-ahead" d="${ahead}"/><path class="xr-lane" d="${ahead}"/>` : ''}
+              <path class="xr-glow" d="${done}"/><path class="xr-done" d="${done}"/><path class="xr-done-hl" d="${done}"/>
+            </svg>
+            ${zones}
+            <div class="xr-summit" style="top:${Math.round(XR_TOP / 2)}px"><span class="xr-zone-med" aria-hidden="true">✨</span><span class="xr-zone-txt"><b>The road goes on</b><small>Levels ${fmt(top + 1)}+</small></span></div>
+            <div class="xr-start" style="top:${Math.round(Y(0) + 6)}px"><i class="xr-sign" aria-hidden="true"></i><span>🚩 <span>Trailhead</span></span></div>
+            ${nodes.join('')}
+            <div class="xr-you ${youSide}" style="left:${f(you[0])}%;top:${Math.round(you[1])}px"><i class="xr-you-ring" aria-hidden="true"></i><span class="xr-you-flag"><b class="xr-you-av" aria-hidden="true">${av}</b><span>You</span></span></div>
+          </div>
+        </div>
+        <div class="xr-starpane" data-xr-pane="star" hidden>${xrStarHero(lv, rb)}<div class="xr-sp-intro"><span class="eyebrow">Star rewards</span><p class="panel-note">One exclusive reward for each rebirth star.</p></div><div class="xr-alts">${starPane}</div></div>
+        <button type="button" class="xr-me" data-xr-me title="Back to my level" aria-label="Back to my level"><b aria-hidden="true">📍</b></button>
+        ${lv.pending ? `<div class="xr-foot"><button type="button" class="btn-roll small xr-claim" data-road-claim>🎁 <span>Claim all</span>${claimBits}</button></div>` : ''}
+      </div>`, m => {
+      m.classList.add('xr-modal');
+      // Sans le flou derrière la fenêtre : mesuré au défilement (Firefox, 1280 px), il faisait passer une image de 17 à 50 ms.
+      m.parentElement.classList.add('xr-backdrop');
+      const scroller = m.querySelector('.xr-scroll');
+      // Le drapeau « toi » ne doit pas sortir de la carte (téléphone de 320 px, chemin près du bord) : sinon, de l'autre côté.
+      // (mesuré en offsets : la fenêtre s'ouvre avec un zoom, les rectangles à l'écran seraient faussés)
+      const yo = m.querySelector('.xr-you'), yf = yo && yo.querySelector('.xr-you-flag');
+      if (yf) { const x0 = yo.offsetLeft + yf.offsetLeft; if (x0 < 4 || x0 + yf.offsetWidth > yo.parentElement.clientWidth - 4) { yo.classList.toggle('l'); yo.classList.toggle('r'); } }
+      // Juste après un niveau à objet exclusif, le drapeau cachait le haut de la vitrine (« SKIN · EXCLUSIVE », 2026-11-11) :
+      // il passe alors juste au-dessus de la carte de la vitrine. Les vitrines sont placées par transform : on compare les
+      // rectangles à l'écran, ramenés à l'échelle de la fenêtre (elle s'ouvre avec un zoom).
+      if (yf) {
+        const lift = () => {
+          const fr = yf.getBoundingClientRect(), k = fr.height / (yf.offsetHeight || 1) || 1;
+          const hit = [...m.querySelectorAll('.xr-st-card')].map(c => c.getBoundingClientRect()).find(c => fr.right > c.left && fr.left < c.right && fr.bottom > c.top - 6 && fr.top < c.bottom);
+          if (hit) yf.style.top = `${yf.offsetTop + (hit.top - fr.bottom - 10) / k}px`; // top et pas transform : l'animation xr-nudge tient transform
+        };
+        lift(); setTimeout(lift, 450); // après le zoom d'ouverture, au cas où la mesure du début était faussée
+      }
+      const center = smooth => scroller.scrollTo({ top: Math.max(0, you[1] - scroller.clientHeight * .55), behavior: smooth && !reducedMotion ? 'smooth' : 'auto' });
+      center(false);
+      const setTab = id => {
+        m.querySelectorAll('[data-xr-pane]').forEach(p => { p.hidden = p.dataset.xrPane !== id; });
+        m.querySelectorAll('[data-xr-tab]').forEach(b => { b.classList.toggle('on', b.dataset.xrTab === id); b.setAttribute('aria-pressed', String(b.dataset.xrTab === id)); });
+        const me = m.querySelector('[data-xr-me]'); if (me) me.hidden = id !== 'road';
+        if (id === 'road') center(false);
       };
+      // Une renaissance prête et rien à réclamer sur la route : on ouvre directement sur le Star Path.
+      setTab(tab === 'star' || (!tab && rb.ready && !(lv.pending - star.filter(x => x.state === 'ready').length)) ? 'star' : 'road');
+      m.addEventListener('click', e => {
+        if (e.target.closest('[data-close]')) { closeModal(); return; }
+        if (e.target.closest('[data-xr-me]')) { center(true); return; }
+        const tb = e.target.closest('[data-xr-tab]'); if (tb) { setTab(tb.dataset.xrTab); return; }
+        // « Next exclusive » : la route défile jusqu'à la station de l'objet.
+        const go = e.target.closest('[data-xr-goto]');
+        if (go) { setTab('road'); const st = m.querySelector(`.xr-st[data-xr-at="${go.dataset.xrGoto}"]`); if (st) scroller.scrollTo({ top: Math.max(0, st.offsetTop - scroller.clientHeight * .5), behavior: reducedMotion ? 'auto' : 'smooth' }); return; }
+        const play = e.target.closest('[data-xr-play]'); if (play) { previewSound(play.dataset.xrPlay); return; }
+        if (e.target.closest('[data-rb-open]')) { openRebirth(rb, lv); return; }
+        const claim = e.target.closest('[data-road-claim]'); if (claim && !claim.disabled) xrClaim(claim);
+      });
+    });
+  }
+  // Réclamer (carte Niveau de l'accueil ou « Claim all » de la route) : pièces et clés comme avant, et les objets
+  // exclusifs prêts. Avec un objet ou une clé : la cérémonie ; seulement des pièces : l'annonce habituelle.
+  async function xrClaim(btn) {
+    btn.disabled = true;
+    let next;
+    try { next = await Online.questAction('level'); } catch (err) { btn.disabled = false; toast([422, 429].includes(err.status) ? err.message : 'Unavailable right now, try again'); return; }
+    const big = (next.granted || []).length > 0 || next.keys.length > 0, onRoad = !!btn.closest('.xr');
+    if (!big) {
+      toast(`⭐ Level ${next.level.level}! +${fmt(next.gained)} coins`, 4500, 'achv');
+      FX.celebrate('uncommon', btn.closest('.modal') || btn); Sound.play('reveal', { small: 1 });
+    }
+    levelSync(next);
+    if (big) xrCeremony(next); else if (onRoad) openLevelRoad(next.level);
+  }
+  // Cérémonie : chaque récompense s'ouvre à son tour. Anticipation (la caisse tremble, montée du son), impact (éclat,
+  // la caisse saute), repos (l'objet se pose en grand). Avec « réduire les animations » : l'objet tout de suite.
+  function xrCeremony(next) {
+    const KEYI = { starter: '📦', premium: '🎁' }, steps = [];
+    if (next.gained || next.keys.length) steps.push({ coins: next.gained, keys: next.keys });
+    for (const g of next.granted || []) steps.push({ item: g });
+    if (!steps.length) return;
+    let i = 0;
+    openModal('<div class="xr-cer" data-xr-cer></div>', m => {
+      m.classList.add('xr-cer-modal');
+      const box = m.querySelector('[data-xr-cer]');
+      const show = () => {
+        const s = steps[i], last = i === steps.length - 1, it = s.item ? xrItem(s.item) : null;
+        const tier = s.item ? (s.item.rb ? 'divine' : s.item.at >= 100 ? 'mythic' : 'epic') : s.keys.includes('premium') ? 'epic' : 'uncommon';
+        const kind = s.item && s.item.kind;
+        // Section XP (2026-11-11) : habillée comme la fiche d'un objet de la boutique (titre, pastilles, rangée d'actions) ;
+        // la caisse est l'emoji des caisses du jeu (🎁, ⭐ pour une renaissance), qui tremble puis éclate.
+        box.innerHTML = `
+          <p class="eyebrow xr-cer-count">${steps.length > 1 ? `<span>Reward</span> <span class="mono">${i + 1} / ${steps.length}</span>` : '<span>Reward</span>'}</p>
+          <div class="xr-cer-stage${reducedMotion ? ' still' : ''}" data-tier="${tier}">
+            <span class="xr-cer-rays" aria-hidden="true"></span>
+            ${reducedMotion ? '' : `<span class="xr-cer-crate" aria-hidden="true">${s.item && s.item.rb ? '⭐' : '🎁'}</span>`}
+            <div class="xr-cer-item">${s.item ? xrPreview(s.item, true) : `<span class="xr-cer-coins" aria-hidden="true">🪙</span>`}</div>
+          </div>
+          ${s.item ? `<h2 class="xr-cer-name">${esc(it.emoji || '')} ${esc(it.name || s.item.id)}</h2>
+            <div class="shp-meta xr-cer-meta" data-tier="${tier}"><span class="shp-rar">${s.item.rb ? `Rebirth ${s.item.rb} exclusive` : `Level ${s.item.at} exclusive`}</span><span>${XR_KIND[kind]}</span></div>
+            ${kind === 'emotes' ? '<p class="panel-note xr-cer-note">It joins your reaction bar in every duel.</p>' : ''}`
+          : `<h2 class="xr-cer-name mono">+${fmt(s.coins)} 🪙</h2>
+            <div class="shp-meta xr-cer-meta" data-tier="${tier}"><span class="shp-rar">Level rewards</span>${s.keys.length ? `<span>${s.keys.map(k => KEYI[k]).join(' ')} <span>${plural(s.keys.length, 'case key')}</span></span>` : ''}</div>`}
+          <div class="shp-actions xr-cer-actions">${kind === 'sounds' ? '<button type="button" class="btn ghost" data-xr-play>▶ <span>Listen</span></button>' : ''}${kind && kind !== 'emotes' ? `<button type="button" class="btn" data-xr-equip>${kind === 'skins' || kind === 'buttons' ? 'Equip' : 'Use it'}</button>` : ''}<button type="button" class="btn-roll small" data-xr-next>${last ? 'Awesome!' : 'Next ›'}</button></div>`;
+        const stage = box.querySelector('.xr-cer-stage');
+        if (reducedMotion) { stage.classList.add('done'); Sound.play('reveal', { small: 1 }); }
+        else {
+          requestAnimationFrame(() => stage.classList.add('go'));
+          Sound.play('riser');
+          setTimeout(() => { if (!stage.isConnected) return; stage.classList.add('done'); Sound.play('tier', { tier }); FX.celebrate(tier, stage); }, 760);
+        }
+        box.querySelector('[data-xr-next]').focus({ preventScroll: true });
+      };
+      box.addEventListener('click', async e => {
+        const s = steps[i];
+        if (e.target.closest('[data-xr-next]')) { if (i < steps.length - 1) { i++; show(); } else openLevelRoad(next.level, steps.some(x => x.item && x.item.rb) ? 'star' : 'road'); return; }
+        if (e.target.closest('[data-xr-play]')) { previewSound(s.item.id); return; }
+        const eq = e.target.closest('[data-xr-equip]');
+        if (!eq || eq.disabled) return;
+        eq.disabled = true;
+        const k = s.item.kind, id = s.item.id, it = xrItem(s.item), field = { walls: 'wall', buttons: 'button', sounds: 'sound' }[k];
+        try {
+          const st = k === 'skins' ? await Online.shopAction('equip', id) : await Online.shopAction(field, undefined, { [field]: id });
+          applyShop(st);
+          eq.textContent = '✓ Done';
+          toast(`${it.emoji || ''} ${it.name || id} equipped`);
+        } catch (err) { eq.disabled = false; toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
+      });
+      show();
     });
   }
   const LevelWatch = { state: null };
+  // Après une réclamation ou une renaissance (réponse = tout l'état des quêtes) : la bulle XP, la tuile Niveau de la page
+  // Me et les quêtes de l'accueil suivent.
+  function levelSync(next) {
+    LevelWatch.state = next.level; QuestWatch.take(next, true);
+    document.dispatchEvent(new CustomEvent('rng:level', { detail: next }));
+    if ($('#quests-slot')) loadQuests($('#quests-slot'), next);
+  }
+  // Bulle XP en bas à gauche (2026-11-11) : point rouge dès qu'une récompense attend (pièces, clés ou objet exclusif) ou
+  // qu'une renaissance est prête. Section XP (Sacha, 2026-11-11) : la page Roll ne les montre plus, la bulle prévient.
+  const xpReady = lv => !!(lv && (lv.pending > 0 || (lv.rebirth && lv.rebirth.ready)));
+  function xpDot(lv) { const b = document.querySelector('.xp-corner'); if (b) b.classList.toggle('unread', xpReady(lv)); }
+  // Depuis la boutique (étiquette d'un objet exclusif) : la route, avec l'état du serveur.
+  function openRoadFromShop(tab) {
+    if (!Store.player.name) { closeModal(); toast('Roll once to start your level'); return; }
+    Online.quests().then(q => { if (q && q.level) { QuestWatch.take(q, true); openLevelRoad(q.level, tab); } }).catch(() => toast('Unavailable right now, try again'));
+  }
 
   function featureCardHTML(i) {
     const r = Store.rolls[i];
@@ -2499,6 +2939,14 @@
   // à l'appareil. « since » était l'heure du dernier tirage de l'appareil, donc un tirage fait avant sur un autre appareil
   // ou dans un autre onglet (qui écrase l'enregistrement) n'arrivait qu'à la relecture complète, 24 h plus tard.
   const toKey = (id = Store.player.id) => `histTo:${id}${Mode.hard ? ":hard" : ""}`;
+  const archKey = (id = Store.player.id) => `histArch:${id}`;
+  // Heure à partir de laquelle demander l'archive : le plus récent tirage d'archive déjà reçu, s'il est encore sur
+  // l'appareil (son plus vieux tirage est au moins aussi vieux) ; sinon 0, toute l'archive.
+  function archiveFrom(id) {
+    let got = 0; try { got = Number(localStorage.getItem(archKey(id))) || 0; } catch (e) { got = 0; }
+    return got && Store.rolls.length && Store.rolls[0][2] <= got ? got : 0;
+  }
+  const oldestOf = (...lists) => lists.reduce((x, l) => l.reduce((y, r) => Math.min(y, r[1]), x), Infinity);
   let syncing = null;
   function syncHistory() {
     if (!Store.player.google && !Store.player.name) return Promise.resolve(0);
@@ -2518,15 +2966,24 @@
             if (to > 0) since = Math.min(since || to, to);
           }
           const mode = Mode.name;
-          const server = await Online.history(undefined, true, since || undefined);
+          // Archive du serveur (2026-11-12, Sacha : « rends les tirages qui ont été volés », signalé par jonahfr) : les
+          // tirages plus vieux que les 100 000 derniers, que l'appareil avait perdus (« storage is full » vers 175 000).
+          // Demandée à chaque lecture complète, à partir du plus récent déjà reçu (histArch:<id>) ; tout si l'appareil
+          // n'a aucun tirage aussi vieux (appareil neuf, historique effacé).
+          const archSince = since ? undefined : archiveFrom(id);
+          const server = await Online.history(undefined, true, since || undefined, archSince);
           if (Mode.name !== mode || Store.player.id !== id) return 0; // mode ou joueur changé pendant la lecture
           const part = !!(since && server.since === since); // un ancien serveur renvoie tout : traité comme une lecture complète
-          const onServer = Store.rollSet(server.rolls);
+          const archive = !part && Array.isArray(server.archive) ? server.archive : [];
+          const onServer = Store.rollSet(archive.length ? server.rolls.concat(archive) : server.rolls);
           // Lecture partielle : on ne juge que les tirages nettement plus récents (une minute de marge, voir rollSet).
-          const after = part ? since + 60000 : -Infinity;
+          // Historique plafonné (capped) : un tirage plus vieux que tout ce qui est arrivé n'est pas jugé non plus. Avant,
+          // les tirages des gros joueurs sortis des 100 000 derniers passaient « hors ligne » à chaque lecture complète.
+          const after = part ? since + 60000 : server.capped ? oldestOf(server.rolls, archive) - 1 : -Infinity;
           // Les tirages déjà marqués hors ligne ont été proposés au serveur, qui ne les prend plus : inutile d'y revenir.
           const localOnly = Store.rolls.filter(r => r[2] > after && !r[3] && !onServer.has(r[0], r[2])).map(r => [r[0], r[2]]);
-          const added = Store.mergeRolls(server.rolls, n => Engine.scoreOf(n));
+          const added = Store.mergeRolls(archive.length ? archive.concat(server.rolls) : server.rolls, n => Engine.scoreOf(n));
+          if (archive.length) try { localStorage.setItem(archKey(id), String(archive.reduce((x, r) => Math.max(x, r[1]), 0))); } catch (e) { /* tout redemander la prochaine fois */ }
           const newest = server.rolls.reduce((x, r) => Math.max(x, r[1]), 0);
           if (newest) try { localStorage.setItem(toKey(id), String(Math.max(part ? since : 0, newest - 600000))); } catch (e) { /* tout relire la prochaine fois */ }
           if (mode !== 'hard') for (let i = 0; i < localOnly.length; i += 2000) await Online.history(localOnly.slice(i, i + 2000), false);
@@ -2607,10 +3064,13 @@
     closeModal();
     try {
       await syncHistory();
-      const server = await Online.history();
-      const onServer = Store.rollSet(server.rolls);
+      const server = await Online.history(undefined, true, undefined, 0);
+      const arch = Array.isArray(server.archive) ? server.archive : [];
+      const onServer = Store.rollSet(server.rolls.concat(arch));
       // Le serveur n'accepte plus les tirages faits hors ligne (anti-triche) : on prévient avant de les retirer d'ici.
-      const localOnly = Store.rolls.filter(r => !onServer.has(r[0], r[2])).length;
+      // Historique plafonné : les tirages plus vieux que tout ce que garde le serveur ne sont pas comptés comme hors ligne.
+      const floor = server.capped ? oldestOf(server.rolls, arch) : -Infinity;
+      const localOnly = Store.rolls.filter(r => r[2] >= floor && !onServer.has(r[0], r[2])).length;
       if (localOnly && !confirm(window.RNGI18n.t(`${plural(localOnly, 'roll')} on this device could not be saved to your account (made offline). Sign out anyway and remove ${localOnly === 1 ? 'it' : 'them'} from this device?`))) return;
     } catch (err) {
       toast('Could not reach your account, try signing out again');
@@ -2714,9 +3174,39 @@
   // Journal des mises à jour : un rond en bas à gauche, au-dessus du lien GitHub, avec une pastille tant que la
   // dernière entrée n'a pas été lue sur cet appareil. Les textes sont écrits dans les deux langues (pas traduits au vol).
   const UPDATES = [
+    // Tirages perdus rendus (Sacha, 2026-11-12 : « checke pour tous les comptes, rends les tirages qui ont été volés »)
+    { id: '2026-11-12-lostrolls', date: 'Nov 12, 2026', en: ['💾 Lost rolls are back: if your device lost rolls from your history (the old "storage is full" bug near 175,000 rolls), they come back on their own the next time your history syncs, recovered from the server\'s daily backups. Your roll numbers and "Numbers rolled more than once" catch up too (reported by jonahfr)', '🗄️ The server now keeps up to 350,000 of your rolls for your devices, instead of only the last 100,000, and your oldest rolls no longer show as "offline"'],
+      fr: ['💾 Tirages perdus rendus : si ton appareil avait perdu des tirages de ton historique (l\'ancien bug « stockage plein » vers 175 000 tirages), ils reviennent tout seuls à la prochaine synchronisation, récupérés dans les sauvegardes quotidiennes du serveur. Tes numéros de tirage et « Nombres tirés plus d\'une fois » se remettent à jour (signalé par jonahfr)', '🗄️ Le serveur garde maintenant jusqu\'à 350 000 de tes tirages pour tes appareils, au lieu des 100 000 derniers seulement, et tes plus vieux tirages ne sont plus marqués « hors ligne »'] },
+    // XP Road, phase 2 (Sacha, 2026-11-11 : « Oui, lance la phase 2 »)
+    { id: '2026-11-12-xproad2', date: 'Nov 12, 2026', en: ['🛣️ XP Road, part 2: 14 new exclusive rewards all the way to level 300 and the 5th rebirth', '🏔️ Level 40: the Summit Flag emote, your die plants a flag on a snowy peak · 🗺️ Level 50: the Atlas skin, digits inked on an old explorer\'s map, a red X stamps Mythic rolls · ⏱️ Level 60: the Altimeter button, a brass gauge that climbs while you roll', '☁️ Level 75: the Above the Clouds wallpaper, a sunrise above a sea of clouds with a circular rainbow on Mythic+ · 🏔️ Level 100: the Glacier Peak skin, digits carved in glacier ice and struck into place with an ice axe', '🌬️ Level 125: the Stratosphere sound pack, high-altitude wind and crystal pings · 🌌 Level 150: the Aurora Road skin, digits woven from northern lights · 🌠 Level 200: the Starway wallpaper, a road of starlight across the galaxy', '✨ Level 250: the Constellation skin, every digit drawn star by star, Divine rolls end in a supernova · ♾️ Level 300: the Endless Road skin, the road of your whole journey loops into a glowing ∞ around your number', '⭐ Rebirths: the Halo button (2nd), the Phoenix skin rising from its ashes (3rd), the Choir of Stars sound pack (4th) and the Seraph skin with six wings of light (5th)'], fr: ['🛣️ Route XP, partie 2 : 14 nouvelles récompenses exclusives jusqu\'au niveau 300 et à la 5e renaissance', '🏔️ Niveau 40 : l\'émote Summit Flag, ton dé plante un drapeau sur un pic enneigé · 🗺️ Niveau 50 : le skin Atlas, des chiffres à l\'encre sur une vieille carte d\'explorateur, un X rouge sur les Mythic · ⏱️ Niveau 60 : le bouton Altimeter, un altimètre en laiton qui grimpe pendant le tirage', '☁️ Niveau 75 : le fond Above the Clouds, un lever de soleil au-dessus d\'une mer de nuages avec un arc-en-ciel en cercle en Mythic+ · 🏔️ Niveau 100 : le skin Glacier Peak, des chiffres taillés dans la glace et posés d\'un coup de piolet', '🌬️ Niveau 125 : le pack de sons Stratosphere, le vent des hauteurs et des tintements de cristal · 🌌 Niveau 150 : le skin Aurora Road, des chiffres tissés d\'aurore boréale · 🌠 Niveau 200 : le fond Starway, une route de lumière à travers la galaxie', '✨ Niveau 250 : le skin Constellation, chaque chiffre tracé étoile par étoile, les Divine finissent en supernova · ♾️ Niveau 300 : le skin Endless Road, la route de tout ton voyage se referme en ∞ lumineux autour de ton nombre', '⭐ Renaissances : le bouton Halo (2e), le skin Phoenix qui renaît de ses cendres (3e), le pack de sons Choir of Stars (4e) et le skin Seraph aux six ailes de lumière (5e)'] },
+    // Section XP (Sacha, 2026-11-11 : niveau et renaissance quittent la page Roll, % de la renaissance dans le Star Path)
+    { id: '2026-11-11-xpsection', date: 'Nov 11, 2026', en: ['⭐ XP section: your Level and Rebirth moved from the Roll page into the XP Road (tap the XP bubble). The Star Path now shows how close you are to your next rebirth in %, what it gives, and the Rebirth button. The XP bubble gets a red dot when a reward or a rebirth is waiting'], fr: ['⭐ Section XP : ton niveau et ta renaissance quittent la page Roll pour la route XP (touche la bulle XP). Le chemin des étoiles montre où tu en es de ta prochaine renaissance en %, ce qu\'elle donne, et le bouton Renaître. La bulle XP a un point rouge quand une récompense ou une renaissance t\'attend'] },
+    // XP Road, phase 1 (Sacha, 2026-11-11 : « une sorte de trophy road, mais une XP road », avec des objets qu'on ne peut pas avoir ailleurs)
+    { id: '2026-11-11-xproad', date: 'Nov 11, 2026', en: ['🛣️ The XP Road: your level road is now a real climb from the trail to the stars, with exclusive rewards you can only earn by leveling up, and a ⭐ Star Path for rebirths. Already past some levels? Open the road and claim their items (coins and keys you already got are not given twice)', '🥾 Level 3: the Let\'s Go emote, a hiking boot that stomps and kicks up dust', '🪧 Level 5: the Signpost button, a wooden trail sign that creaks and flips to point the way', '🛣️ Level 10: the Milestone skin, your digits ride on highway mile markers through the night; Epic rolls flash the high beams, Mythic rolls crest the hill into a sunrise, Trash rolls get a flat tire', '🔊 Level 15: the Gravel sound pack, footsteps on gravel, a stick tap on every digit and hiking-bell chimes', '🌃 Level 20: the Night Highway wallpaper, light trails flow toward a far city that lights up in your roll\'s rarity colour', '🧭 Level 30: the Compass skin, an antique brass compass under every digit; Mythic+ rolls turn every needle north under an aurora', '🌅 First Rebirth: the Second Dawn wallpaper, a golden dawn over a sea of clouds; Mythic+ rolls unfold a pair of shining wings', '🔭 More road rewards are coming, up to level 300 and the 5th rebirth'], fr: ['🛣️ La route XP : ta route des niveaux devient une vraie ascension, du sentier jusqu\'aux étoiles, avec des récompenses exclusives qu\'on ne gagne qu\'en montant de niveau, et un ⭐ chemin des étoiles pour les renaissances. Déjà passé certains niveaux ? Ouvre la route et réclame leurs objets (les pièces et clés déjà reçues ne sont pas redonnées)', '🥾 Niveau 3 : l\'émote Let\'s Go, une chaussure de randonnée qui frappe le sol et soulève la poussière', '🪧 Niveau 5 : le bouton Signpost, une pancarte en bois qui grince et se retourne pour montrer le chemin', '🛣️ Niveau 10 : le skin Milestone, tes chiffres défilent sur des bornes kilométriques dans la nuit ; les Epic font un appel de phares, les Mythic passent la côte au lever du soleil, les Trash crèvent un pneu', '🔊 Niveau 15 : le pack de sons Gravel, des pas sur le gravier, un coup de bâton à chaque chiffre et des clochettes de randonnée', '🌃 Niveau 20 : le fond Night Highway, des traînées de lumière filent vers une ville qui s\'allume de la couleur de la rareté de ton tirage', '🧭 Niveau 30 : le skin Compass, une boussole ancienne en laiton sous chaque chiffre ; les Mythic+ tournent toutes les aiguilles vers le nord sous une aurore boréale', '🌅 Première renaissance : le fond Second Dawn, une aube dorée sur une mer de nuages ; les Mythic+ déploient une paire d\'ailes lumineuses', '🔭 D\'autres récompenses arrivent sur la route, jusqu\'au niveau 300 et à la 5e renaissance'] },
+    // Feuille de route refaite (Sacha, 2026-11-11 : « make the roadmap look way more better, it's kind of blank »)
+    { id: '2026-11-11-roadmap', date: 'Nov 11, 2026', en: ['🗺️ A brand-new Roadmap: see how an idea gets into the game, live counters, search and topic filters, planned and recently added ideas side by side, and a 🔥 on the most wanted ones'], fr: ['🗺️ Une toute nouvelle feuille de route : le chemin d\'une idée jusqu\'au jeu, des compteurs en direct, une recherche et des filtres par thème, les idées prévues et ajoutées côte à côte, et un 🔥 sur les plus demandées'] },
+    // XP à vie sans le mode difficile depuis le recalcul du 2026-11-11 (Sacha : « le Rebirth 2 était reset à 0 »)
+    { id: '2026-11-11-xplife', date: 'Nov 11, 2026', en: ['⭐ Fixed: since this afternoon, your lifetime XP had lost the XP you earned in Hard mode, so some levels went down and some rebirth bars fell back to 0. Everything is back, nothing to do on your side, and level rewards you already got stay yours'], fr: ['⭐ Corrigé : depuis cet après-midi, ton XP à vie avait perdu l\'XP gagnée en mode difficile, donc certains niveaux avaient baissé et des barres de renaissance étaient retombées à 0. Tout est revenu, tu n\'as rien à faire, et les récompenses de niveau déjà reçues restent à toi'] },
+    // Lot A du 2026-11-11 (Sacha : « lot a plus choisir nombre affiché » + le fond feu d'artifice de la feuille de route)
+    { id: '2026-11-11-batch', date: 'Nov 11, 2026', en: ['🎇 New legendary wallpaper Fireworks Night (4,500 coins): every roll launches a firework show in its rarity colour, bigger the rarer it is, up to a grand finale on Divine+ and rainbow shells on Infinite, and bad rolls fizzle out like a wet firecracker (idea by Big S.)', '📌 Pick any number you rolled, Normal or Hard, even a bad one, to show on your profile and next to your name in the chat (idea by fwm alt infinite)', '🏆 Auto-roll can now stop on a new best roll (idea by Paul), and Normal and Hard each remember their own "stop on" choice (idea by ElectroX)', '🎨 Change your skin in one tap from your profile or the Me page (idea by Jacksonw)', '💡 New titles: Idea Machine and Mastermind for 5 and 10 ideas added to the game (idea by Jacksonw), Clan Supporter, Loyal Donator and Coin Patron for 5,000, 15,000 and 25,000 coins donated to a clan (idea by sodacan), and Absolute Infinite for an Infinite in Hard mode (idea by Big S.)', '💬 Settings: a new Global chat Show / Hide option; friends\' messages still arrive (idea by Liamlong). Only real messages count toward your chat total now: at least 10 letters or digits, 20 seconds apart. What you already have stays (reported by hazelfox)', '♟️ Chess: cancel a pawn promotion with ✕, Escape or a click on the board (idea by We luv u bee)', '✨ Skin finishes (Foil, Gold, Prismatic) now stay on your card in duels for every round (reported by Kalamy)', '🛰️ Orbital Cannon: the satellite flies in front of its beams, glides smoothly from digit to digit and fires the giant beam from its lens (reported by deadshot44474)'], fr: ['🎇 Nouveau fond légendaire Nuit de feux d\'artifice (4 500 pièces) : chaque tirage lance un feu d\'artifice de la couleur de sa rareté, plus grand selon la rareté, jusqu\'au bouquet final pour Divine+ et des bombes arc-en-ciel pour Infinite, et les mauvais tirages font pschitt comme un pétard mouillé (idée de Big S.)', '📌 Choisis n\'importe quel nombre que tu as tiré, normal ou difficile, même un mauvais, pour l\'afficher sur ton profil et à côté de ton pseudo dans le chat (idée de fwm alt infinite)', '🏆 Le tirage auto peut s\'arrêter sur un nouveau record (idée de Paul), et les modes Normal et Difficile retiennent chacun leur choix « arrêter sur » (idée d\'ElectroX)', '🎨 Change de skin en un clic depuis ton profil ou la page Moi (idée de Jacksonw)', '💡 Nouveaux titres : Machine à idées et Cerveau pour 5 et 10 idées ajoutées au jeu (idée de Jacksonw), Soutien du clan, Donateur fidèle et Mécène en or pour 5 000, 15 000 et 25 000 pièces versées à un clan (idée de sodacan), et Infini absolu pour un Infinite en mode difficile (idée de Big S.)', '💬 Réglages : nouvelle option Chat global Afficher / Masquer ; les messages de tes amis arrivent toujours (idée de Liamlong). Seuls les vrais messages comptent maintenant pour ton total du chat : au moins 10 lettres ou chiffres, à 20 secondes d\'écart. Ce que tu as déjà reste (signalé par hazelfox)', '♟️ Échecs : annule la promotion d\'un pion avec ✕, Échap ou un clic sur l\'échiquier (idée de We luv u bee)', '✨ Les finitions de skin (Holo, Or, Prismatique) restent sur ta carte en duel à chaque manche (signalé par Kalamy)', '🛰️ Orbital Cannon : le satellite passe devant ses rayons, glisse en douceur d\'un chiffre à l\'autre et tire le rayon géant depuis sa lentille (signalé par deadshot44474)'] },
     // Boîte à idées du 2026-11-11 (Sacha : « check all of the inbox … fix them and add new ideas »)
-    { id: '2026-11-11-inbox', date: 'Nov 11, 2026', en: ['⏱️ New leaderboard: Time played, in the Most rolls tab. Only active time counts, not AFK (idea by Paul and Luckyblock)', '🔥 Profiles: a Normal / Hard switch shows anyone\'s Normal or Hard stats, whatever mode you are in (idea by 123, Gieb and Paulindustry)', '🏆 New titles: Bracket Master and Undisputed, for 5 and 10 daily tournament wins (idea by Alt)', '👥 Shop: every skin and wallpaper shows how many players own it (idea by Gray)', '💬 Chat: a pop-up tells you when someone mentions you, even with the sound off (idea by KMC). A deleted message now leaves a small "deleted a message" line instead of vanishing (Jacksonw). New 📜 Rules button (hazelfox), and 🥀 in the emojis (Trial)', '😞 New duel emote: Disappointed (idea by Arlo)', '👫 Friends are sorted: unread messages first, then online, AFK and offline (idea by korbinluck)', '🏷️ Clan tags can use accented letters like Å or É (idea by hazelfox)', '⚡ Roll speed can also be upgraded from ⚙️ Settings (idea by MIles I and Williamwise3). ← Back on a profile returns to the page you came from, even after opening several profiles (reported by Paulindustry)', '🧩 Fixes: signing out and back in brings back your whole roll history and achievements (reported by Big Sexy). Writing pi in the chat is no longer taken for a phone number (Liamlong). The global chat follows new messages again (HayesLovesGames). Your coins update after a clan vault donation (hazelfox). Crash cashes out as soon as you press (MSLight). Tapping the "Auto-roll keeps rolling" message no longer stops auto-roll (korbinluck). Two titles had the same name: the 10 and 250 hour titles are now Hooked and Tireless (HayesLovesGames)'],
-      fr: ['⏱️ Nouveau classement : Temps de jeu, dans l\'onglet Le plus de tirages. Seul le temps actif compte, pas l\'AFK (idée de Paul et Luckyblock)', '🔥 Profils : un bouton Normal / Hard montre les stats normales ou difficiles de n\'importe qui, quel que soit ton mode (idée de 123, Gieb et Paulindustry)', '🏆 Nouveaux titres : Maître du tableau et Incontesté, pour 5 et 10 victoires au tournoi du jour (idée d\'Alt)', '👥 Boutique : chaque skin et chaque fond affiche combien de joueurs l\'ont (idée de Gray)', '💬 Chat : un message te prévient quand quelqu\'un te mentionne, même sans le son (idée de KMC). Un message supprimé laisse une petite ligne « a supprimé un message » au lieu de disparaître (Jacksonw). Nouveau bouton 📜 Règles (hazelfox), et 🥀 dans les emojis (Trial)', '😞 Nouvelle émote de duel : Déçu (idée d\'Arlo)', '👫 Les amis sont triés : messages non lus d\'abord, puis en ligne, AFK et hors ligne (idée de korbinluck)', '🏷️ Les tags de clan acceptent les lettres accentuées comme Å ou É (idée de hazelfox)', '⚡ La vitesse de tirage s\'améliore aussi depuis ⚙️ Réglages (idée de MIles I et Williamwise3). ← Retour sur un profil ramène à la page d\'où tu viens, même après plusieurs profils (signalé par Paulindustry)', '🧩 Corrections : se déconnecter puis se reconnecter ramène tout ton historique et tes succès (signalé par Big Sexy). Écrire pi dans le chat n\'est plus pris pour un numéro de téléphone (Liamlong). Le chat global suit de nouveau les nouveaux messages (HayesLovesGames). Tes pièces se mettent à jour après un don au coffre du clan (hazelfox). Le Crash encaisse dès l\'appui (MSLight). Toucher le message « Le tirage auto continue » n\'arrête plus le tirage auto (korbinluck). Deux titres avaient le même nom : ceux de 10 et 250 heures s\'appellent maintenant Accro et Infatigable (HayesLovesGames)'] },
+    // Signalé par un joueur (2026-11-11) : le filtre de son école bloquait la page Badges et « What's new »
+    { id: '2026-11-11-clean', date: 'Nov 11, 2026', en: ['🧼 A few badges have cleaner names and descriptions (8008, 58008, 80085 and Double Afternoon), and What\'s new opens on the latest updates, with a button for older ones'],
+      fr: ['🧼 Quelques badges ont des noms et descriptions plus propres (8008, 58008, 80085 et Double Afternoon), et les Nouveautés s\'ouvrent sur les dernières mises à jour, avec un bouton pour les plus anciennes'] },
+    // Sacha, 2026-11-11 : succès et titres rangés par catégorie
+    { id: '2026-11-11-achievements', date: 'Nov 11, 2026', en: ['🏆 Achievements & titles are sorted into 10 categories (Rolling, Luck, Hard mode, Collection, Level & XP, Duels, Coins & shop, Clans, Dedication, Community), from easiest to hardest, with your progress in each one', '🔎 Search an achievement or a title, show only the ones you unlocked or still have to unlock, and see the title you wear at the top with a one-tap Unequip'],
+      fr: ['🏆 Les succès et titres sont rangés en 10 catégories (Tirages, Chance, Mode Hard, Collection, Niveau et XP, Duels, Pièces et boutique, Clans, Assiduité, Communauté), du plus facile au plus dur, avec ta progression dans chacune', '🔎 Cherche un succès ou un titre, n\'affiche que ceux que tu as débloqués ou qu\'il te reste à débloquer, et vois en haut le titre que tu portes, à retirer en un clic'] },
+    // Sacha, 2026-11-11 : messages du chat global sur les profils, avec des titres
+    { id: '2026-11-11-chat', date: 'Nov 11, 2026', en: ['💬 Profiles now show how many messages a player sent in the global chat, under Time played. Private messages to friends don\'t count. Counted from today: the chat only kept its latest messages before that', '🏅 5 new titles for chatting: Chatty, Chatterbox, Social Butterfly, Town Crier and Voice of the Server (10, 100, 500, 1,000 and 5,000 messages). Spam is still hidden and gets you muted'],
+      fr: ['💬 Les profils montrent maintenant combien de messages un joueur a envoyés dans le chat global, sous le temps de jeu. Les messages privés aux amis ne comptent pas. Compté à partir d\'aujourd\'hui : avant, le chat ne gardait que ses derniers messages', '🏅 5 nouveaux titres pour le chat : Bavard, Moulin à paroles, Papillon social, Crieur public et Voix du serveur (10, 100, 500, 1 000 et 5 000 messages). Le spam est toujours masqué et rend muet'] },
+    // Boîte du 2026-11-11 (2e passage) : les bugs signalés dans la journée
+    { id: '2026-11-11-bugs', date: 'Nov 11, 2026', en: ['🔘 Skin and button: when you change skin, a button that came with your old skin now follows the new one. If your button and skin don\'t match, the Buttons tab says so and fixes it in one tap (reported by JJJelly)', '🛒 Shop: each rarity shows a "Show more" button under its first two rows, so every skin is easy to find on a phone (reported by Gray alt)', '✨ Badges: "new badges since your last visit" no longer lists every badge you own, the list is sorted by rarity, and the NEW tag no longer covers long badge names (reported by CoderGenius72)', '💬 Chat: big numbers like 10000000 are no longer taken for phone numbers, and they never lead to a mute (reported by Arlo). Codes spelled out with spaces are hidden too (Idkwhatnamemyself). The "New version available" bar no longer covers the chat box (OliverTr33)', '👥 Removing a friend or a clan member works on the first tap: the list no longer moves under your finger, and the × is bigger (reported by 123)', '🛡️ Clan: the page shows how many of today\'s rolls count for the clan, and tells you when you reach the 2,000-roll daily limit (reported by Ratlord65)', '⚡ No more "Too fast" when you roll and play the casino at the same time (reported by NeospartanOnYT)'],
+      fr: ['🔘 Skin et bouton : quand tu changes de skin, un bouton venu avec l\'ancien skin suit maintenant le nouveau. Si ton bouton et ton skin ne vont pas ensemble, l\'onglet Boutons le dit et le règle en un clic (signalé par JJJelly)', '🛒 Boutique : chaque rareté a un bouton « Voir plus » sous ses deux premières rangées, pour trouver tous les skins sur téléphone (signalé par Gray alt)', '✨ Badges : « nouveaux badges depuis ta dernière visite » ne liste plus tous tes badges, la liste est triée par rareté, et l\'étiquette NEW ne cache plus les noms longs (signalé par CoderGenius72)', '💬 Chat : les grands nombres comme 10000000 ne sont plus pris pour des numéros de téléphone, et ne donnent jamais de mute (signalé par Arlo). Les codes écrits avec des espaces sont aussi cachés (Idkwhatnamemyself). La barre « Nouvelle version disponible » ne cache plus la zone du chat (OliverTr33)', '👥 Retirer un ami ou un membre du clan marche du premier coup : la liste ne bouge plus sous ton doigt, et le × est plus grand (signalé par 123)', '🛡️ Clan : la page montre combien de tes tirages du jour comptent pour le clan, et te prévient quand tu atteins la limite de 2 000 par jour (signalé par Ratlord65)', '⚡ Plus de « Too fast » quand tu tires et joues au casino en même temps (signalé par NeospartanOnYT)'] },
+    // signalé par Sacha (2026-11-11) : des Divine+ devenus après coup ne comptaient pas (tools/backfill-top-tiers.js)
+    { id: '2026-11-11-hard', date: 'Nov 11, 2026', en: ['🔓 Fix: some players who had rolled a Divine, Godlike or Infinite could not unlock Hard mode. Numbers that became rarer after a badge update (like 24, 97 or 727) were still counted in their old rarity. They now count: Hard mode and the Divine and Godlike achievements unlock'],
+      fr: ['🔓 Correctif : certains joueurs qui avaient tiré un Divine, Godlike ou Infinite ne pouvaient pas débloquer le mode Hard. Les nombres devenus plus rares après une mise à jour des badges (comme 24, 97 ou 727) restaient comptés dans leur ancienne rareté. Ils comptent maintenant : le mode Hard et les succès Divine et Godlike se débloquent'] },
+    { id: '2026-11-11-inbox', date: 'Nov 11, 2026', en: ['⏱️ New leaderboard: Time played, in the Most rolls tab. Only active time counts, not AFK (idea by Paul and Luckyblock)', '🔥 Profiles: a Normal / Hard switch shows anyone\'s Normal or Hard stats, whatever mode you are in (idea by 123, Gieb and Paulindustry)', '🏆 New titles: Bracket Master and Undisputed, for 5 and 10 daily tournament wins (idea by Alt)', '👥 Shop: every skin and wallpaper shows how many players own it (idea by Gray)', '💬 Chat: a pop-up tells you when someone mentions you, even with the sound off (idea by KMC). A deleted message now leaves a small "deleted a message" line instead of vanishing (Jacksonw). New 📜 Rules button (hazelfox), and 🥀 in the emojis (Trial)', '😞 New duel emote: Disappointed (idea by Arlo)', '👫 Friends are sorted: unread messages first, then online, AFK and offline (idea by korbinluck)', '🏷️ Clan tags can use accented letters like Å or É (idea by hazelfox)', '⚡ Roll speed can also be upgraded from ⚙️ Settings (idea by MIles I and Williamwise3). ← Back on a profile returns to the page you came from, even after opening several profiles (reported by Paulindustry)', '🧩 Fixes: signing out and back in brings back your whole roll history and achievements (reported by Big S.). Writing pi in the chat is no longer taken for a phone number (Liamlong). The global chat follows new messages again (HayesLovesGames). Your coins update after a clan vault donation (hazelfox). Crash cashes out as soon as you press (MSLight). Tapping the "Auto-roll keeps rolling" message no longer stops auto-roll (korbinluck). Two titles had the same name: the 10 and 250 hour titles are now Hooked and Tireless (HayesLovesGames)'],
+      fr: ['⏱️ Nouveau classement : Temps de jeu, dans l\'onglet Le plus de tirages. Seul le temps actif compte, pas l\'AFK (idée de Paul et Luckyblock)', '🔥 Profils : un bouton Normal / Hard montre les stats normales ou difficiles de n\'importe qui, quel que soit ton mode (idée de 123, Gieb et Paulindustry)', '🏆 Nouveaux titres : Maître du tableau et Incontesté, pour 5 et 10 victoires au tournoi du jour (idée d\'Alt)', '👥 Boutique : chaque skin et chaque fond affiche combien de joueurs l\'ont (idée de Gray)', '💬 Chat : un message te prévient quand quelqu\'un te mentionne, même sans le son (idée de KMC). Un message supprimé laisse une petite ligne « a supprimé un message » au lieu de disparaître (Jacksonw). Nouveau bouton 📜 Règles (hazelfox), et 🥀 dans les emojis (Trial)', '😞 Nouvelle émote de duel : Déçu (idée d\'Arlo)', '👫 Les amis sont triés : messages non lus d\'abord, puis en ligne, AFK et hors ligne (idée de korbinluck)', '🏷️ Les tags de clan acceptent les lettres accentuées comme Å ou É (idée de hazelfox)', '⚡ La vitesse de tirage s\'améliore aussi depuis ⚙️ Réglages (idée de MIles I et Williamwise3). ← Retour sur un profil ramène à la page d\'où tu viens, même après plusieurs profils (signalé par Paulindustry)', '🧩 Corrections : se déconnecter puis se reconnecter ramène tout ton historique et tes succès (signalé par Big S.). Écrire pi dans le chat n\'est plus pris pour un numéro de téléphone (Liamlong). Le chat global suit de nouveau les nouveaux messages (HayesLovesGames). Tes pièces se mettent à jour après un don au coffre du clan (hazelfox). Le Crash encaisse dès l\'appui (MSLight). Toucher le message « Le tirage auto continue » n\'arrête plus le tirage auto (korbinluck). Deux titres avaient le même nom : ceux de 10 et 250 heures s\'appellent maintenant Accro et Infatigable (HayesLovesGames)'] },
     // Sacha, 2026-11-10 : temps de jeu d'avant retrouvé dans les historiques, titres jusqu'à 1 000 heures
     { id: '2026-11-10-playtime2', date: 'Nov 10, 2026', en: ['⏱️ Time played: your time from before today is back on your profile. The game did not count it then, so it is an estimate made from the time of each of your past rolls (time spent rolling only; auto-roll counts as AFK)', '🏅 7 more titles, up to 1,000 hours: Devoted, Tireless, Veteran and Thousand Hours (100, 250, 500 and 1,000 hours active), Night Shift, Statue and Eternal Sleeper (250, 500 and 1,000 hours AFK)'],
       fr: ['⏱️ Temps de jeu : ton temps d\'avant aujourd\'hui est de retour sur ton profil. Le jeu ne le comptait pas à l\'époque, c\'est donc une estimation faite à partir de l\'heure de chacun de tes anciens tirages (seulement le temps passé à tirer ; le tirage auto compte en AFK)', '🏅 7 titres de plus, jusqu\'à 1 000 heures : Dévoué, Infatigable, Vétéran et Mille heures (100, 250, 500 et 1 000 heures en actif), Équipe de nuit, Statue et Dormeur éternel (250, 500 et 1 000 heures AFK)'] },
@@ -2831,7 +3321,7 @@
     { id: '2026-11-05-delete-account', date: 'Nov 5, 2026', en: ['🗑️ You can now delete your account: ⚙️ Settings → Delete my account. Type your player name to confirm, and everything is erased from the server for good (rolls, coins, skins, friends, clan, leaderboards). Your name becomes free again and this device starts over as a new player'], fr: ['🗑️ Tu peux maintenant supprimer ton compte : ⚙️ Réglages → Supprimer mon compte. Tape ton pseudo pour confirmer, et tout est effacé du serveur pour de bon (tirages, pièces, skins, amis, clan, classements). Ton pseudo redevient libre et cet appareil repart avec un nouveau joueur'] },
     // Thanksgiving (2026-11-26) : idées d'Idkwhatnamemyself (skin), qwertyuiop (fond), R77 et Kj13.
     { id: '2026-11-05-thanksgiving', date: 'Nov 5, 2026', en: ['🦃 Thanksgiving is in the shop\'s Limited tab until November 27: the Turkey Roast skin (idea by Idkwhatnamemyself, with R77 and Kj13): your digits roast golden-brown in front of a turkey\'s fanned tail, autumn leaves fall, and rare rolls throw feathers everywhere', '🥧 And the Thanksgiving Dinner wallpaper (idea by qwertyuiop, with Kj13\'s autumn leaves): a table with a roast turkey, pie, corn and candles, leaves falling outside the windows'], fr: ['🦃 Thanksgiving est dans l\'onglet Limités de la boutique jusqu\'au 27 novembre : le skin Dinde rôtie (idée d\'Idkwhatnamemyself, avec R77 et Kj13) : tes chiffres dorent au four devant la queue en éventail d\'une dinde, des feuilles d\'automne tombent et les tirages rares font voler des plumes partout', '🥧 Et le fond Repas de Thanksgiving (idée de qwertyuiop, avec les feuilles d\'automne de Kj13) : une table avec une dinde rôtie, une tarte, du maïs et des bougies, et des feuilles qui tombent derrière les fenêtres'] },
-    { id: '2026-11-05-social-chat', date: 'Nov 5, 2026', en: ['💬 Global chat: your best roll shows next to your name, like "(999,999)" (ideas by Loliarlex1248 and MAYO), and Mythic or better rolls in Hard mode are announced too (Idkwhatnamemyself and Kag)', '😀 More emojis: 🥹 😒 😤 🥺 and other faces (idea by Jacksonw), 🎩 (Deadshot), 👌 (Jguz01), 🌮 🐳 🥦 🛡️ 🤴 🧀 🐄 🐴 (sennybex1). The emoji button now works in your clan chat too (Deadshot), and the new ones are clan icons as well', '🏆 Friends leaderboard: you and your friends ranked by XP, today\'s XP, best roll or rolls, on the Friends page (idea by Edward). Tap ☆ to pin a friend at the top of your list (Big Sexy)', '▲ Vote for the planned ideas you want first on the Roadmap, and sort them by most voted (idea by Trinity)', '⚔️ Duels: the score shows above each card with a 👑 on whoever is winning, and you can put the leader first in the scoreboard (idea by Jacksonw). Edit, delete, hide and report are now behind ⋯ in the duel chat, so messages stay on one line (Jacksonw)', '🛡️ Chat moderators see the messages around a reported one (idea by jsand) and can lift a mute that wasn\'t fair (pople)'], fr: ['💬 Chat global : ton meilleur tirage s\'affiche à côté de ton pseudo, comme « (999 999) » (idées de Loliarlex1248 et MAYO), et les tirages Mythic ou mieux du mode difficile sont annoncés aussi (Idkwhatnamemyself et Kag)', '😀 Plus d\'emojis : 🥹 😒 😤 🥺 et d\'autres visages (idée de Jacksonw), 🎩 (Deadshot), 👌 (Jguz01), 🌮 🐳 🥦 🛡️ 🤴 🧀 🐄 🐴 (sennybex1). Le bouton emoji marche aussi dans le chat de ton clan (Deadshot), et les nouveaux servent aussi d\'icônes de clan', '🏆 Classement entre amis : toi et tes amis classés par XP, XP du jour, meilleur tirage ou tirages, sur la page Amis (idée d\'Edward). Touche ☆ pour épingler un ami en haut de ta liste (Big Sexy)', '▲ Vote pour les idées prévues que tu veux en premier sur la feuille de route, et trie-les par votes (idée de Trinity)', '⚔️ Duels : le score s\'affiche au-dessus de chaque carte avec une 👑 sur celui qui mène, et tu peux mettre le meneur en premier dans le tableau (idée de Jacksonw). Modifier, supprimer, masquer et signaler sont maintenant derrière ⋯ dans le chat du duel, pour que les messages tiennent sur une ligne (Jacksonw)', '🛡️ Les modérateurs du chat voient les messages autour d\'un message signalé (idée de jsand) et peuvent lever un silence injuste (pople)'] },
+    { id: '2026-11-05-social-chat', date: 'Nov 5, 2026', en: ['💬 Global chat: your best roll shows next to your name, like "(999,999)" (ideas by Loliarlex1248 and MAYO), and Mythic or better rolls in Hard mode are announced too (Idkwhatnamemyself and Kag)', '😀 More emojis: 🥹 😒 😤 🥺 and other faces (idea by Jacksonw), 🎩 (Deadshot), 👌 (Jguz01), 🌮 🐳 🥦 🛡️ 🤴 🧀 🐄 🐴 (sennybex1). The emoji button now works in your clan chat too (Deadshot), and the new ones are clan icons as well', '🏆 Friends leaderboard: you and your friends ranked by XP, today\'s XP, best roll or rolls, on the Friends page (idea by Edward). Tap ☆ to pin a friend at the top of your list (Big S.)', '▲ Vote for the planned ideas you want first on the Roadmap, and sort them by most voted (idea by Trinity)', '⚔️ Duels: the score shows above each card with a 👑 on whoever is winning, and you can put the leader first in the scoreboard (idea by Jacksonw). Edit, delete, hide and report are now behind ⋯ in the duel chat, so messages stay on one line (Jacksonw)', '🛡️ Chat moderators see the messages around a reported one (idea by jsand) and can lift a mute that wasn\'t fair (pople)'], fr: ['💬 Chat global : ton meilleur tirage s\'affiche à côté de ton pseudo, comme « (999 999) » (idées de Loliarlex1248 et MAYO), et les tirages Mythic ou mieux du mode difficile sont annoncés aussi (Idkwhatnamemyself et Kag)', '😀 Plus d\'emojis : 🥹 😒 😤 🥺 et d\'autres visages (idée de Jacksonw), 🎩 (Deadshot), 👌 (Jguz01), 🌮 🐳 🥦 🛡️ 🤴 🧀 🐄 🐴 (sennybex1). Le bouton emoji marche aussi dans le chat de ton clan (Deadshot), et les nouveaux servent aussi d\'icônes de clan', '🏆 Classement entre amis : toi et tes amis classés par XP, XP du jour, meilleur tirage ou tirages, sur la page Amis (idée d\'Edward). Touche ☆ pour épingler un ami en haut de ta liste (Big S.)', '▲ Vote pour les idées prévues que tu veux en premier sur la feuille de route, et trie-les par votes (idée de Trinity)', '⚔️ Duels : le score s\'affiche au-dessus de chaque carte avec une 👑 sur celui qui mène, et tu peux mettre le meneur en premier dans le tableau (idée de Jacksonw). Modifier, supprimer, masquer et signaler sont maintenant derrière ⋯ dans le chat du duel, pour que les messages tiennent sur une ligne (Jacksonw)', '🛡️ Les modérateurs du chat voient les messages autour d\'un message signalé (idée de jsand) et peuvent lever un silence injuste (pople)'] },
     { id: '2026-11-05-skins-lot1', date: 'Nov 5, 2026', en: ['🎹 New skin: Overture (2,400 coins, idea by 0casmictechthing, with casmicgraything\'s music staff and 17black\'s floating notes). Gold digits on a grand piano: every digit plays its own piano note, notes float off the staff, and the rarity plays a chord. Mythic rolls drop instruments, Divine rolls raise a grand piano, and Infinite ends on A minor 7', '🧀 New skin: Cheese (1,500 coins, ideas by casmicgraything and casmictechthing). Blocks of Swiss cheese drop onto the board, a different cheese crowns each rarity, and Mythic rolls melt and flood the card', '🦴 New skin: Archaeology (2,000 coins, ideas by casmicgraything and Alt). A brush digs every bone digit out of the ground; on Mythic rolls the bones come alive and a raptor skeleton runs by', '🪽😈 New legendary skins: Angel (7,777 coins) and Demon (6,666 coins), ideas by qwertyuiop, with Roanono\'s fallen angel. Halos over every digit, and great rolls spread wings: white feathers for the Angel, torn black wings over a circle of runes for the Demon. Divine rolls bring three pairs'], fr: ['🎹 Nouveau skin : Overture (2 400 pièces, idée de 0casmictechthing, avec la portée de casmicgraything et les notes de 17black). Des chiffres d\'or sur un piano à queue : chaque chiffre joue sa note au piano, des notes s\'envolent de la portée et la rareté joue un accord. Les tirages Mythic font tomber des instruments, les Divine font monter un piano à queue, et Infinite finit sur un la mineur 7', '🧀 Nouveau skin : Cheese (1 500 pièces, idées de casmicgraything et casmictechthing). Des blocs d\'emmental tombent sur la planche, un fromage différent couronne chaque rareté, et les tirages Mythic fondent et inondent la carte', '🦴 Nouveau skin : Archaeology (2 000 pièces, idées de casmicgraything et Alt). Un pinceau déterre chaque chiffre en os ; sur les tirages Mythic, les os s\'animent et un squelette de raptor passe en courant', '🪽😈 Nouveaux skins légendaires : Angel (7 777 pièces) et Demon (6 666 pièces), idées de qwertyuiop, avec l\'ange déchu de Roanono. Une auréole sur chaque chiffre, et les grands tirages déploient des ailes : plumes blanches pour Angel, ailes noires arrachées sur un cercle de runes pour Demon. Les tirages Divine en déploient trois paires'] },
     { id: '2026-11-05-hard-titles', date: 'Nov 5, 2026', en: ['🔥 5 new Hard mode titles: 🔥 Forged in Fire for a Mythic or better in Hard mode (idea by PRISMA123), and 🍪 Tough Cookie, ⛓️ Hardened, ⛏️ Hardcore and 🗻 Unbreakable for 5,000, 10,000, 50,000 and 100,000 Hard mode rolls (ideas by PRISMA123 and Liam123456). Only your Hard mode rolls count for them'], fr: ['🔥 5 nouveaux titres du mode difficile : 🔥 Forgé dans le feu pour un Mythic ou mieux en mode difficile (idée de PRISMA123), et 🍪 Dur à cuire, ⛓️ Endurci, ⛏️ Hardcore et 🗻 Incassable pour 5 000, 10 000, 50 000 et 100 000 tirages en mode difficile (idées de PRISMA123 et Liam123456). Seuls tes tirages du mode difficile comptent'] },
     { id: '2026-11-05-ideas-1', date: 'Nov 5, 2026', en: ['⚙️ New settings: stop equipping what you buy (idea by infinity), hide the "contains your best roll" message (CococoC), and keep the screen on during auto-roll (Jacksonw)', '🎯 Auto-roll can now stop on a new badge (idea by Daiquan)', '🔥 Tap "rolls this session" to see the session\'s best rolls, worst rolls and rarities (idea by finnnnn)', '✨ The Badges page marks the badges you found since your last visit (idea by casmicgraything)', '🔁 Profiles show the number a player rolled the most (idea by Gray)', '🔢 Leaderboards show lifetime XP with 4 digits, like 1.956B (idea by jsand)', '🌈 Infinite rolls get a rainbow border in history and leaderboards (idea by KMC)'], fr: ['⚙️ Nouveaux réglages : ne plus équiper ce que tu achètes (idée d\'infinity), masquer le message « contient ton meilleur tirage » (CococoC), et garder l\'écran allumé pendant le tirage auto (Jacksonw)', '🎯 Le tirage auto peut s\'arrêter sur un nouveau badge (idée de Daiquan)', '🔥 Touche « tirages cette session » pour voir les meilleurs et pires tirages et les raretés de la session (idée de finnnnn)', '✨ La page Badges marque les badges trouvés depuis ta dernière visite (idée de casmicgraything)', '🔁 Les profils montrent le nombre le plus tiré par un joueur (idée de Gray)', '🔢 Les classements affichent l\'XP à vie avec 4 chiffres, comme 1.956B (idée de jsand)', '🌈 Les tirages Infinite ont un bord arc-en-ciel dans l\'historique et les classements (idée de KMC)'] },
@@ -2860,7 +3350,7 @@
     { id: '2026-10-30-storage', date: 'Oct 30, 2026', en: ['💾 Fixed "storage is full" for big histories: your device now keeps your rolls in a much smaller format, so about 400,000 rolls fit instead of 175,000. Every online roll always counted on your account anyway (reported by jonahfr)'], fr: ['💾 Corrigé : « stockage plein » pour les gros historiques. Ton appareil garde maintenant tes tirages dans un format bien plus petit : environ 400 000 tirages au lieu de 175 000. Chaque tirage en ligne a toujours compté sur ton compte (signalé par jonahfr)'] },
     { id: '2026-10-29-menu', date: 'Oct 29, 2026', en: ['🧭 A clearer menu, with names on every screen: Roll, Shop, Battle (duels and tournaments), Leaderboard, Casino, Social (friends, clan and the global chat) and Me (your profile, badges, stats and history). Every page is still there, only easier to find', '👤 Your name at the top right now opens your profile; ⚙️ opens the settings', '🗺️ The roadmap is now also in What\'s new'], fr: ['🧭 Un menu plus clair, avec les noms sur tous les écrans : Jouer, Boutique, Combat (duels et tournois), Classement, Casino, Social (amis, clan et chat global) et Moi (ton profil, tes badges, tes stats et ton historique). Toutes les pages sont toujours là, juste plus faciles à trouver', '👤 Ton nom en haut à droite ouvre maintenant ton profil ; ⚙️ ouvre les réglages', '🗺️ La feuille de route est aussi dans les Nouveautés'] },
     { id: '2026-10-28-ideas', date: 'Oct 28, 2026', en: ['🎨 16 new skins from your ideas: Lightbulb (idea by costoroll), Stonks, Chess and Weather (casmicgraything), Ninja (casmictechthing), Scroll of Alchemy (R77), Window Cleaner (Deadshot), Firework (HSI), Graffiti and Origami (JBearr12), Taco (sennybex1), Beach (furcoat0), Arcade Fighter and Battleship (17black), Cone of Destiny and The Observer (Gray alt)', '🖼️ 5 new wallpapers: The Fisher (idea by kingston), Condensation (ann joe), Your Last Rolls (G8_floppa), Spinning Bread (Cincent) and the limited Zombie Moon, until November 2 (17black)', '📐 New badges: Pythagorean (idea by Phong254), Prime Digits (idea by Kag) and So Close, exactly 97 (idea by MAYO). Some numbers changed rarity with them; the rolls you already made keep their value', '🔢 New titles for the number of different numbers you rolled, from 100 to 100,000 (idea by jsand)', '🤖 Auto-roll can now also stop on up to 5 badges you pick (idea by CococoC)', '📊 XP leaderboards for today, this week, this month and all time (ideas by qwertyuiop and spookiedookie), and a Median roll leaderboard for players with 200+ rolls (idea by Kag)', '🔎 The XP you were short of now also shows when you open an old roll (idea by Kag), and Common rolls or worse also show how far they were above the rarity below (idea by Starharvest)', '🤖 Bot duels now follow your roll speed (idea by Lewis6767)', '🍞 Bread emojis first in the chat emoji picker (ideas by Deadshot and G8_floppa)', '🖱️ New sound pack: Clicky (550 coins): mechanical key clacks, mouse clicks and soft pops (ideas by Niall and sennybex1)', '🔊 New Sound Case (365 coins): a random roll sound pack, with a refund for one you already own (idea by shadow2 Jr)', '🔮 New buttons: Power Core (idea by Sean) and Black Hole (idea by MattyFaux-Lucky). The Button Case now costs 350 coins', '🗂️ Shop filter: show All, Owned only or Not owned yet (idea by Applepi)', '👥 The shop now shows how many players own each item, and creators see their items and their 5% share (ideas by ann joe and YU CHUAN 23)', '💡 Creators now also get their 5% share when one of their skins comes out of a paid case (reported by finnnnn)', '🧈 Crunchier ASMR crunch (idea by cat)', '♾️ Smoother Infinity skin and button (reported by MAYO)', '🐋 Brighter water and sea animals on Open Ocean (idea by ann joe)'], fr: ['🎨 16 nouveaux skins tirés de vos idées : Lightbulb (idée de costoroll), Stonks, Chess et Weather (casmicgraything), Ninja (casmictechthing), Scroll of Alchemy (R77), Window Cleaner (Deadshot), Firework (HSI), Graffiti et Origami (JBearr12), Taco (sennybex1), Beach (furcoat0), Arcade Fighter et Battleship (17black), Cone of Destiny et The Observer (Gray alt)', '🖼️ 5 nouveaux fonds d\'écran : Le Pêcheur (idée de kingston), Buée (ann joe), Tes derniers tirages (G8_floppa), Pain qui tourne (Cincent) et Lune des zombies, en édition limitée jusqu\'au 2 novembre (17black)', '📐 Nouveaux badges : Pythagorean (idée de Phong254), Prime Digits (idée de Kag) et So Close, exactement 97 (idée de MAYO). Certains nombres changent de rareté avec eux ; tes anciens tirages gardent leur valeur', '🔢 Nouveaux titres pour le nombre de nombres différents que tu as tirés, de 100 à 100 000 (idée de jsand)', '🤖 Le tirage auto peut aussi s\'arrêter sur 5 badges au choix (idée de CococoC)', '📊 Classements d\'XP du jour, de la semaine, du mois et de tous les temps (idées de qwertyuiop et spookiedookie), et un classement du tirage médian pour les joueurs à 200 tirages ou plus (idée de Kag)', '🔎 L\'XP qui te manquait s\'affiche aussi quand tu ouvres un ancien tirage (idée de Kag), et les tirages Common ou moins montrent aussi leur marge au-dessus de la rareté du dessous (idée de Starharvest)', '🤖 Les duels contre les bots suivent ta vitesse de tirage (idée de Lewis6767)', '🍞 Les emojis pain en premier dans le chat (idées de Deadshot et G8_floppa)', '🖱️ Nouveau pack de sons : Clicky (550 pièces) : touches de clavier mécanique, clics de souris et petits pops (idées de Niall et sennybex1)', '🔊 Nouvelle caisse de sons (365 pièces) : un pack de sons au hasard, remboursé en partie si tu l\'as déjà (idée de shadow2 Jr)', '🔮 Nouveaux boutons : Power Core (idée de Sean) et Black Hole (idée de MattyFaux-Lucky). La caisse de boutons passe à 350 pièces', '🗂️ Filtre dans la boutique : tout, possédés ou pas encore possédés (idée d\'Applepi)', '👥 La boutique montre combien de joueurs possèdent chaque objet, et les créateurs voient leurs objets et leur part de 5 % (idées d\'ann joe et de YU CHUAN 23)', '💡 Les créateurs touchent aussi leur part de 5 % quand un de leurs skins sort d\'une caisse payée (signalé par finnnnn)', '🧈 Le craquement du skin ASMR est plus croquant (idée de cat)', '♾️ Le skin et le bouton Infinity sont plus fluides (signalé par MAYO)', '🐋 Eau et animaux plus lumineux sur Open Ocean (idée d\'ann joe)'] },
-    { id: '2026-10-27-ideas', date: 'Oct 27, 2026', en: ['🎨 14 new skins from your ideas: Fairy Lights, Ship Wake and Torn Paper (ideas by 17black), Elves\' Workshop (costoroll), Snow Reveal (G8_floppa), Graveyard (IXOLAF2), Stickman (Jguz01), Baseball (Kj13), Race Car (whywhywaylon, drift by logannn), Domino (kaz), Lily Pads and Ripple (casmicgraything), Bullet Train (yukitsunodaiscool) and the Legendary Orbital Cannon (LEVIATHAN).', '🖼️ 7 new wallpapers: Comic Book (idea by JBearr12), Black Hole (Big Sexy and jjcoolcid1) and Rain to Rainbow (sennybex1 and IXOLAF2) react to your rolls; plus City Heights (ichi and JBearr12), Crystal Cave (finnnnn), Jungle (ichi) and Lake (randomguy).', '🏅 New badges: Forever (224, 224224), 1987, 505, Beverly Hills (90210), 1738, Around the Clock (24), Jumbo Jet Set (747747), Summer Break (104), Narcissistic numbers, Silver Ratio (2414) and Quantum Chaos; Leap Day now also reads 2902YY and YY0229 (ideas by daddy finger, costoroll, Miguel1, hghgghgg, Jaboom, jaxoncool43, shadow2, pilot56, WpBejs, CococoC, Kag, Phong254 and qwertyuiop).', '↑ After a roll, see how much XP you were short of the next rarity (idea by daddy finger).', '🏆 New titles: Common Collector, Uncommon Admirer, Rare Enthusiast, Epic Obtainer and Anomaly Hunter (idea by kaz), Piggy Bank, Money Maker and Coin Machine (logannn), Sound Collector and Shopaholic (dailycb), Clan Benefactor and Clan Pillar (Yentizx), Decabillionaire for 10 billion XP (Big Sexy).', '💬 Global chat: reply to a message with ↩ (idea by Niall), an emoji button (Deadshot), Divine, Godlike and Infinite rolls announced in the chat (R77), and the creator can pin a message (Big Sexy).', '📝 About me: write a short line about yourself in ⚙️ settings; it shows on your profile (idea by Niall).', '🎲 New leaderboard: Most rolls (idea by CrazyMiner22 and WpBejs). Your Stats page and profile also show how many different numbers you\'ve rolled (jsand).', '🗓️ Weekly quests: 3 bigger quests every week, new on Monday (idea by Tumored). 🎁 Quest chest: finish all your daily quests on 4, 10, 25, 50… days to open chests of coins (Sean).', '🌟 Clans get a Co-leader rank between the leader and the officers (idea by Yentizx and JAKECisthebest), and a 🎖️ Clan MVP title for the top XP earner of the #1 clan each week (PRISMA123).', '🦆 New casino game: Duck Race (idea by Deadshot). Pick one of 6 rubber ducks: the favourite wins often, the long shot pays up to 19.40×. Every casino game now has a ? button with simple rules (Ann joe).', '🔘 Button Case (idea by shadow2), a 🥒 Pickle button that squishes (Edward and Dylanrulez123), and two new sound packs, Meme and Soft Taps (17black).'], fr: ['🎨 14 nouveaux skins tirés de vos idées : Fairy Lights, Ship Wake et Torn Paper (idées de 17black), Elves\' Workshop (costoroll), Snow Reveal (G8_floppa), Graveyard (IXOLAF2), Stickman (Jguz01), Baseball (Kj13), Race Car (whywhywaylon, dérapage de logannn), Domino (kaz), Lily Pads et Ripple (casmicgraything), Bullet Train (yukitsunodaiscool) et le Legendary Orbital Cannon (LEVIATHAN).', '🖼️ 7 nouveaux fonds d\'écran : Comic Book (idée de JBearr12), Trou noir (Big Sexy et jjcoolcid1) et De la pluie à l\'arc-en-ciel (sennybex1 et IXOLAF2) réagissent à tes tirages ; et aussi Sur les toits (ichi et JBearr12), Grotte de cristal (finnnnn), Jungle (ichi) et Lac (randomguy).', '🏅 Nouveaux badges : Forever (224, 224224), 1987, 505, Beverly Hills (90210), 1738, Around the Clock (24), Jumbo Jet Set (747747), Summer Break (104), nombres narcissiques, nombre d\'argent (2414) et Quantum Chaos ; Leap Day lit aussi 2902AA et AA0229 (idées de daddy finger, costoroll, Miguel1, hghgghgg, Jaboom, jaxoncool43, shadow2, pilot56, WpBejs, CococoC, Kag, Phong254 et qwertyuiop).', '↑ Après un tirage, tu vois combien d\'XP il manquait pour la rareté suivante (idée de daddy finger).', '🏆 Nouveaux titres : Collectionneur Common, Admirateur Uncommon, Passionné de Rare, Conquérant Epic et Chasseur d\'Anomaly (idée de kaz), Tirelire, Faiseur de pièces et Machine à pièces (logannn), Collectionneur de sons et Accro du shopping (dailycb), Bienfaiteur et Pilier de clan (Yentizx), Décamilliardaire pour 10 milliards d\'XP (Big Sexy).', '💬 Chat global : réponds à un message avec ↩ (idée de Niall), un bouton emoji (Deadshot), les tirages Divine, Godlike et Infinite annoncés dans le chat (R77), et le créateur peut épingler un message (Big Sexy).', '📝 À propos de moi : écris une petite phrase sur toi dans ⚙️ réglages ; elle s\'affiche sur ton profil (idée de Niall).', '🎲 Nouveau classement : le plus de tirages (idée de CrazyMiner22 et WpBejs). Tes stats et ton profil montrent aussi combien de nombres différents tu as tirés (jsand).', '🗓️ Quêtes de la semaine : 3 grosses quêtes chaque semaine, renouvelées le lundi (idée de Tumored). 🎁 Coffre des quêtes : finis toutes tes quêtes du jour sur 4, 10, 25, 50… jours pour ouvrir des coffres de pièces (Sean).', '🌟 Les clans ont un rang de co-chef entre le chef et les officiers (idée de Yentizx et JAKECisthebest), et un titre 🎖️ MVP du clan pour celui qui rapporte le plus d\'XP au clan n°1 chaque semaine (PRISMA123).', '🦆 Nouveau jeu au casino : la Course de canards (idée de Deadshot). Choisis un des 6 canards en plastique : le favori gagne souvent, l\'outsider paie jusqu\'à 19,40×. Chaque jeu du casino a maintenant un bouton ? avec des règles simples (Ann joe).', '🔘 Caisse de boutons (idée de shadow2), un bouton 🥒 Cornichon qui s\'écrase (Edward et Dylanrulez123), et deux nouveaux packs de sons, Meme et Soft Taps (17black).'] },
+    { id: '2026-10-27-ideas', date: 'Oct 27, 2026', en: ['🎨 14 new skins from your ideas: Fairy Lights, Ship Wake and Torn Paper (ideas by 17black), Elves\' Workshop (costoroll), Snow Reveal (G8_floppa), Graveyard (IXOLAF2), Stickman (Jguz01), Baseball (Kj13), Race Car (whywhywaylon, drift by logannn), Domino (kaz), Lily Pads and Ripple (casmicgraything), Bullet Train (yukitsunodaiscool) and the Legendary Orbital Cannon (LEVIATHAN).', '🖼️ 7 new wallpapers: Comic Book (idea by JBearr12), Black Hole (Big S. and jjcoolcid1) and Rain to Rainbow (sennybex1 and IXOLAF2) react to your rolls; plus City Heights (ichi and JBearr12), Crystal Cave (finnnnn), Jungle (ichi) and Lake (randomguy).', '🏅 New badges: Forever (224, 224224), 1987, 505, Beverly Hills (90210), 1738, Around the Clock (24), Jumbo Jet Set (747747), Summer Break (104), Narcissistic numbers, Silver Ratio (2414) and Quantum Chaos; Leap Day now also reads 2902YY and YY0229 (ideas by daddy finger, costoroll, Miguel1, hghgghgg, Jaboom, jaxoncool43, shadow2, pilot56, WpBejs, CococoC, Kag, Phong254 and qwertyuiop).', '↑ After a roll, see how much XP you were short of the next rarity (idea by daddy finger).', '🏆 New titles: Common Collector, Uncommon Admirer, Rare Enthusiast, Epic Obtainer and Anomaly Hunter (idea by kaz), Piggy Bank, Money Maker and Coin Machine (logannn), Sound Collector and Shopaholic (dailycb), Clan Benefactor and Clan Pillar (Yentizx), Decabillionaire for 10 billion XP (Big S.).', '💬 Global chat: reply to a message with ↩ (idea by Niall), an emoji button (Deadshot), Divine, Godlike and Infinite rolls announced in the chat (R77), and the creator can pin a message (Big S.).', '📝 About me: write a short line about yourself in ⚙️ settings; it shows on your profile (idea by Niall).', '🎲 New leaderboard: Most rolls (idea by CrazyMiner22 and WpBejs). Your Stats page and profile also show how many different numbers you\'ve rolled (jsand).', '🗓️ Weekly quests: 3 bigger quests every week, new on Monday (idea by Tumored). 🎁 Quest chest: finish all your daily quests on 4, 10, 25, 50… days to open chests of coins (Sean).', '🌟 Clans get a Co-leader rank between the leader and the officers (idea by Yentizx and JAKECisthebest), and a 🎖️ Clan MVP title for the top XP earner of the #1 clan each week (PRISMA123).', '🦆 New casino game: Duck Race (idea by Deadshot). Pick one of 6 rubber ducks: the favourite wins often, the long shot pays up to 19.40×. Every casino game now has a ? button with simple rules (Ann joe).', '🔘 Button Case (idea by shadow2), a 🥒 Pickle button that squishes (Edward and Dylanrulez123), and two new sound packs, Meme and Soft Taps (17black).'], fr: ['🎨 14 nouveaux skins tirés de vos idées : Fairy Lights, Ship Wake et Torn Paper (idées de 17black), Elves\' Workshop (costoroll), Snow Reveal (G8_floppa), Graveyard (IXOLAF2), Stickman (Jguz01), Baseball (Kj13), Race Car (whywhywaylon, dérapage de logannn), Domino (kaz), Lily Pads et Ripple (casmicgraything), Bullet Train (yukitsunodaiscool) et le Legendary Orbital Cannon (LEVIATHAN).', '🖼️ 7 nouveaux fonds d\'écran : Comic Book (idée de JBearr12), Trou noir (Big S. et jjcoolcid1) et De la pluie à l\'arc-en-ciel (sennybex1 et IXOLAF2) réagissent à tes tirages ; et aussi Sur les toits (ichi et JBearr12), Grotte de cristal (finnnnn), Jungle (ichi) et Lac (randomguy).', '🏅 Nouveaux badges : Forever (224, 224224), 1987, 505, Beverly Hills (90210), 1738, Around the Clock (24), Jumbo Jet Set (747747), Summer Break (104), nombres narcissiques, nombre d\'argent (2414) et Quantum Chaos ; Leap Day lit aussi 2902AA et AA0229 (idées de daddy finger, costoroll, Miguel1, hghgghgg, Jaboom, jaxoncool43, shadow2, pilot56, WpBejs, CococoC, Kag, Phong254 et qwertyuiop).', '↑ Après un tirage, tu vois combien d\'XP il manquait pour la rareté suivante (idée de daddy finger).', '🏆 Nouveaux titres : Collectionneur Common, Admirateur Uncommon, Passionné de Rare, Conquérant Epic et Chasseur d\'Anomaly (idée de kaz), Tirelire, Faiseur de pièces et Machine à pièces (logannn), Collectionneur de sons et Accro du shopping (dailycb), Bienfaiteur et Pilier de clan (Yentizx), Décamilliardaire pour 10 milliards d\'XP (Big S.).', '💬 Chat global : réponds à un message avec ↩ (idée de Niall), un bouton emoji (Deadshot), les tirages Divine, Godlike et Infinite annoncés dans le chat (R77), et le créateur peut épingler un message (Big S.).', '📝 À propos de moi : écris une petite phrase sur toi dans ⚙️ réglages ; elle s\'affiche sur ton profil (idée de Niall).', '🎲 Nouveau classement : le plus de tirages (idée de CrazyMiner22 et WpBejs). Tes stats et ton profil montrent aussi combien de nombres différents tu as tirés (jsand).', '🗓️ Quêtes de la semaine : 3 grosses quêtes chaque semaine, renouvelées le lundi (idée de Tumored). 🎁 Coffre des quêtes : finis toutes tes quêtes du jour sur 4, 10, 25, 50… jours pour ouvrir des coffres de pièces (Sean).', '🌟 Les clans ont un rang de co-chef entre le chef et les officiers (idée de Yentizx et JAKECisthebest), et un titre 🎖️ MVP du clan pour celui qui rapporte le plus d\'XP au clan n°1 chaque semaine (PRISMA123).', '🦆 Nouveau jeu au casino : la Course de canards (idée de Deadshot). Choisis un des 6 canards en plastique : le favori gagne souvent, l\'outsider paie jusqu\'à 19,40×. Chaque jeu du casino a maintenant un bouton ? avec des règles simples (Ann joe).', '🔘 Caisse de boutons (idée de shadow2), un bouton 🥒 Cornichon qui s\'écrase (Edward et Dylanrulez123), et deux nouveaux packs de sons, Meme et Soft Taps (17black).'] },
     { id: '2026-10-26-trailer-v2', date: 'Oct 26, 2026', en: ['🎬 New trailer (▶ Watch the trailer on the home page): the legendary skins, living wallpapers, clans and 5v5 wars, the global chat, the three daily tournaments, the casino, Prestige titles and the roadmap of player ideas, and it ends on an Infinite roll.'], fr: ['🎬 Nouvelle bande-annonce (▶ Voir la bande-annonce sur l\'accueil) : les skins légendaires, les fonds animés, les clans et les guerres à 5 contre 5, le chat global, les trois tournois du jour, le casino, les titres Prestige et la feuille de route des idées de joueurs, et elle finit sur un tirage Infinite.'] },
     { id: '2026-10-26-avatars', date: 'Oct 26, 2026', en: ['🖼️ Profile pictures: add one in ⚙️ Player & settings (after 30 rolls). The creator checks every picture before anyone else can see it, then it shows on your profile, the leaderboards, the global chat, your clan and your friends\' lists. Don\'t use photos of yourself or personal info (asked by kingston and JAKECisthebest).'], fr: ['🖼️ Photos de profil : ajoute la tienne dans ⚙️ Joueur et réglages (après 30 tirages). Le créateur vérifie chaque image avant que quiconque puisse la voir ; elle s\'affiche ensuite sur ton profil, les classements, le chat global, ton clan et la liste de tes amis. N\'utilise pas de photo de toi ni d\'infos personnelles (demandé par kingston et JAKECisthebest).'] },
     { id: '2026-10-26-roadmap', date: 'Oct 26, 2026', en: ['🗺️ Roadmap: a new page lists the player ideas that are planned and the ones added in the last 30 days. Open it from the 💡 ideas window or the About page (idea by Phong67).'], fr: ['🗺️ Feuille de route : une nouvelle page liste les idées de joueurs prévues et celles ajoutées ces 30 derniers jours. Ouvre-la depuis la fenêtre 💡 des idées ou la page À propos (idée de Phong67).'] },
@@ -3182,13 +3672,26 @@
   const newsUnread = () => Store.settings.newsSeen !== UPDATES[0].id || annUnread();
   function paintNewsDot() { const b = $('#news-btn'); if (b) b.classList.toggle('unread', newsUnread()); }
   const annHTML = (a, fresh) => `<div class="news-item ann-item${a.important ? ' ann-important' : ''}"><div class="eyebrow">📣 ${esc(fullDate(a.t))}${fresh ? ' <span class="new-tag">NEW</span>' : ''}</div><h3 class="ann-title" data-no-i18n>${esc(a.title)}</h3><p class="ann-text" data-no-i18n>${esc(a.text)}</p></div>`;
+  const NEWS_PAGE = 8, NEWS_MORE = 25; // à l'ouverture, puis à chaque clic sur « Show older updates »
   function openNews() {
     const fr = window.RNGI18n && window.RNGI18n.lang === 'fr';
     const seenAnn = Store.settings.annSeen, seenAt = announcements.findIndex(a => a.id === seenAnn);
     // NEW sur les annonces arrivées depuis la dernière ouverture (toutes si aucune n'a encore été vue).
     const anns = announcements.slice(0, 5).map((a, i) => annHTML(a, seenAt === -1 ? true : i < seenAt)).join('');
-    openModal(`<h2>${fr ? 'Nouveautés' : 'What\'s new'}</h2><p class="idea-roadmap"><a href="#/roadmap">🗺️ See the roadmap: planned and recently added ideas</a></p>${anns ? `<div class="news-list ann-list">${anns}</div>` : ''}<div class="news-list" data-no-i18n>${UPDATES.map((u, i) => `
-      <div class="news-item"><div class="eyebrow">${u.date}${i === 0 && Store.settings.newsSeen !== UPDATES[0].id ? ' <span class="new-tag">NEW</span>' : ''}</div><ul>${(fr ? u.fr : u.en).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>`);
+    // Par pages de NEWS_PAGE (signalé par un joueur, 2026-11-11 : le filtre Aristotle de son école bloquait « What's new »).
+    // Tout le journal d'un coup faisait plus de 200 Ko de texte, plein de mots du casino : un filtre qui lit la page la
+    // classait « jeux d'argent ». Les plus anciennes viennent à la demande.
+    const item = (u, i) => `
+      <div class="news-item"><div class="eyebrow">${u.date}${i === 0 && Store.settings.newsSeen !== UPDATES[0].id ? ' <span class="new-tag">NEW</span>' : ''}</div><ul>${(fr ? u.fr : u.en).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
+    const moreLabel = left => (fr ? `Voir les mises à jour plus anciennes (${left})` : `Show older updates (${left})`);
+    openModal(`<h2>${fr ? 'Nouveautés' : 'What\'s new'}</h2><p class="idea-roadmap"><a href="#/roadmap">🗺️ See the roadmap: planned and recently added ideas</a></p>${anns ? `<div class="news-list ann-list">${anns}</div>` : ''}<div class="news-list" id="news-updates" data-no-i18n>${UPDATES.slice(0, NEWS_PAGE).map(item).join('')}</div>${UPDATES.length > NEWS_PAGE ? `<button type="button" class="btn news-more" id="news-more" data-no-i18n>${moreLabel(UPDATES.length - NEWS_PAGE)}</button>` : ''}`);
+    const more = $('#news-more');
+    if (more) more.addEventListener('click', () => {
+      const box = $('#news-updates'), shown = box.children.length;
+      box.insertAdjacentHTML('beforeend', UPDATES.slice(shown, shown + NEWS_MORE).map((u, k) => item(u, shown + k)).join(''));
+      const left = UPDATES.length - box.children.length;
+      if (left > 0) more.textContent = moreLabel(left); else more.remove();
+    });
     Store.setSetting('newsSeen', UPDATES[0].id);
     if (announcements.length) Store.setSetting('annSeen', announcements[0].id);
     paintNewsDot();
@@ -3294,7 +3797,9 @@
   // (Angelicide9) ; un seuil d'XP libre « xp:<n> » se tape à la main (WpBejs).
   const AUTO_LOW = ['trash', 'garbage', 'landwaste'];
   // Nouveau badge (idée de Daiquan, 2026-11-05) : s'arrête sur le premier tirage qui donne un badge jamais eu.
-  const STOP_OK = v => AUTO_STOPS.includes(v) || v === 'never' || v === 'newbadge' || AUTO_LOW.map(t => `low:${t}`).includes(v) || /^xp:[1-9]\d{0,9}$/.test(v);
+  // Nouveau record (idée de Paul, 2026-11-07) : s'arrête sur un tirage qui bat le meilleur tirage du joueur dans ce mode
+  // (Normal ou Hard). Le serveur le dit (bestEver, comparé à lb:all / hlb:all avant ce tirage, voir api/_lib.js).
+  const STOP_OK = v => AUTO_STOPS.includes(v) || v === 'never' || v === 'newbadge' || v === 'newbest' || AUTO_LOW.map(t => `low:${t}`).includes(v) || /^xp:[1-9]\d{0,9}$/.test(v);
   // Badges qui arrêtent aussi le tirage auto (idée de CococoC, 2026-10-28) : 5 au plus, choisis dans une petite fenêtre
   // avec recherche, gardés sur l'appareil (Store.settings.autoBadges). En plus du choix « stop on » : le tirage s'arrête
   // sur la rareté / l'XP / le mauvais tirage choisi OU sur un de ces badges (même avec « Never stop »), jamais sur un
@@ -3302,20 +3807,28 @@
   const AUTO_BADGES_MAX = 5;
   const autoBadges = () => (Array.isArray(Store.settings.autoBadges) ? Store.settings.autoBadges.filter(id => Engine.byId.has(id)).slice(0, AUTO_BADGES_MAX) : []);
   const autoBadgeHit = a => autoBadges().find(id => a.earnedIds.includes(id)) || null;
-  // Le tirage arrête-t-il l'auto-roll ? fresh : il donne au moins un badge jamais eu.
-  const autoStops = (a, fresh = false) => {
+  // Le tirage arrête-t-il l'auto-roll ? fresh : il donne au moins un badge jamais eu ; record : il bat le meilleur
+  // tirage du joueur dans ce mode (null : le serveur ne l'a pas dit, tirage hors ligne : comparé aux tirages de l'appareil).
+  const autoStops = (a, fresh = false, record = null) => {
     if (autoBadgeHit(a)) return true;
     const st = autoStop();
     if (st === 'never') return false;
     if (st === 'newbadge') return fresh;
+    if (st === 'newbest') return typeof record === 'boolean' ? record : localRecord(a.total);
     if (st.startsWith('xp:')) return a.total >= Number(st.slice(3));
     if (st.startsWith('low:')) return TIER_RANK[a.tier] <= TIER_RANK[st.slice(4)];
     return TIER_RANK[a.tier] >= TIER_RANK[st];
   };
-  const stopToast = a => { const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit); if (b) return `🎯 Auto-roll stopped on ${b.emoji} ${b.label}: enjoy it!`; const st = autoStop(); if (st === 'newbadge') return '✨ Auto-roll stopped on a new badge: enjoy it!'; return st.startsWith('xp:') ? `✨ Auto-roll stopped on ${fmt(a.total)} XP: enjoy it!` : st.startsWith('low:') ? `🗑️ Auto-roll stopped on ${cap(a.tier)}: what a roll!` : `✨ Auto-roll stopped on ${cap(a.tier)}: enjoy it!`; };
-  const autoStop = () => (STOP_OK(Store.settings.autoStop) ? Store.settings.autoStop : 'mythic');
+  const stopToast = a => { const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit); if (b) return `🎯 Auto-roll stopped on ${b.emoji} ${b.label}: enjoy it!`; const st = autoStop(); if (st === 'newbadge') return '✨ Auto-roll stopped on a new badge: enjoy it!'; if (st === 'newbest') return `🏆 Auto-roll stopped on your new best roll: ${fmt(a.total)} XP!`; return st.startsWith('xp:') ? `✨ Auto-roll stopped on ${fmt(a.total)} XP: enjoy it!` : st.startsWith('low:') ? `🗑️ Auto-roll stopped on ${cap(a.tier)}: what a roll!` : `✨ Auto-roll stopped on ${cap(a.tier)}: enjoy it!`; };
+  // Un choix par mode (idée d'ElectroX, 2026-11-07) : autoStop pour Normal, hAutoStop pour Hard. Le premier passage en
+  // Hard reprend le choix du mode normal (l'ancien réglage reste valable tel quel).
+  const autoStopKey = () => (Mode.hard ? 'hAutoStop' : 'autoStop');
+  const autoStop = () => { const own = Store.settings[autoStopKey()], base = Store.settings.autoStop; return STOP_OK(own) ? own : STOP_OK(base) ? base : 'mythic'; };
+  // Record d'après les tirages de l'appareil (repli hors ligne) : le dernier tirage (celui-ci, déjà ajouté) bat-il tous
+  // les précédents de ce mode ?
+  const localRecord = total => { const rs = Store.rolls; let best = -1; for (let i = 0; i < rs.length - 1; i++) if (rs[i][1] > best) best = rs[i][1]; return total > best; };
   const kfmt = x => (x >= 1e6 ? `${x / 1e6}M` : `${x / 1e3}K`);
-  const soloAutoHTML = () => `<span class="solo-auto-box"><label class="room-auto solo-auto" title="Rolls again by itself after each reveal, until the rarity you chose"><input type="checkbox" id="solo-auto"${SoloAuto.on ? ' checked' : ''}><i aria-hidden="true"></i><span>Auto-roll</span></label><label class="solo-stop"><span>stop on</span><select id="solo-stop" aria-label="Rarity that stops auto-roll"><optgroup label="Rarity">${AUTO_STOPS.map(t => `<option value="${t}"${t === autoStop() ? ' selected' : ''} data-no-i18n>${cap(t)}${t === 'infinite' ? '' : '+'}</option>`).join('')}</optgroup><optgroup label="XP">${AUTO_XP.map(x => `<option value="xp:${x}"${`xp:${x}` === autoStop() ? ' selected' : ''} data-no-i18n>${kfmt(x)} XP+</option>`).join('')}${autoStop().startsWith('xp:') && !AUTO_XP.includes(Number(autoStop().slice(3))) ? `<option value="${autoStop()}" selected data-no-i18n>${fmt(Number(autoStop().slice(3)))} XP+</option>` : ''}<option value="xp:custom">Custom XP…</option></optgroup><optgroup label="Bad roll">${AUTO_LOW.map(t => `<option value="low:${t}"${`low:${t}` === autoStop() ? ' selected' : ''}>${cap(t)}${t === 'landwaste' ? '' : ' or worse'}</option>`).join('')}</optgroup><option value="newbadge"${autoStop() === 'newbadge' ? ' selected' : ''}>New badge</option><option value="never"${autoStop() === 'never' ? ' selected' : ''}>Never stop</option></select></label>${autoBadgesBtnHTML()}</span>`;
+  const soloAutoHTML = () => `<span class="solo-auto-box"><label class="room-auto solo-auto" title="Rolls again by itself after each reveal, until the rarity you chose"><input type="checkbox" id="solo-auto"${SoloAuto.on ? ' checked' : ''}><i aria-hidden="true"></i><span>Auto-roll</span></label><label class="solo-stop"><span>stop on</span><select id="solo-stop" aria-label="Rarity that stops auto-roll"><optgroup label="Rarity">${AUTO_STOPS.map(t => `<option value="${t}"${t === autoStop() ? ' selected' : ''} data-no-i18n>${cap(t)}${t === 'infinite' ? '' : '+'}</option>`).join('')}</optgroup><optgroup label="XP">${AUTO_XP.map(x => `<option value="xp:${x}"${`xp:${x}` === autoStop() ? ' selected' : ''} data-no-i18n>${kfmt(x)} XP+</option>`).join('')}${autoStop().startsWith('xp:') && !AUTO_XP.includes(Number(autoStop().slice(3))) ? `<option value="${autoStop()}" selected data-no-i18n>${fmt(Number(autoStop().slice(3)))} XP+</option>` : ''}<option value="xp:custom">Custom XP…</option></optgroup><optgroup label="Bad roll">${AUTO_LOW.map(t => `<option value="low:${t}"${`low:${t}` === autoStop() ? ' selected' : ''}>${cap(t)}${t === 'landwaste' ? '' : ' or worse'}</option>`).join('')}</optgroup><option value="newbadge"${autoStop() === 'newbadge' ? ' selected' : ''}>New badge</option><option value="newbest"${autoStop() === 'newbest' ? ' selected' : ''}>New best roll</option><option value="never"${autoStop() === 'never' ? ' selected' : ''}>Never stop</option></select></label>${autoBadgesBtnHTML()}</span>`;
   const autoBadgesBtnHTML = () => { const k = autoBadges().length; return `<button type="button" class="solo-badges${k ? ' on' : ''}" id="solo-badges" title="Also stop auto-roll on badges you pick">🎯 <span>${k ? plural(k, 'badge') : 'Badges'}</span></button>`; };
   // Fenêtre de choix des badges : recherche, 5 au plus, enregistré à chaque clic (le tirage auto attend tant qu'elle est ouverte).
   const AB_TIERS = ['celestial', 'mythic', 'anomaly', 'epic', 'rare', 'uncommon', 'common'];
@@ -3400,11 +3913,11 @@
       if (stop.value === 'xp:custom') {
         const raw = prompt(window.RNGI18n ? window.RNGI18n.t('Stop auto-roll on a roll worth at least how much XP?') : 'Stop auto-roll on a roll worth at least how much XP?', '');
         const v = Math.round(Number(String(raw || '').replace(/[^0-9]/g, '')));
-        if (v >= 1 && v <= 9999999999) Store.setSetting('autoStop', `xp:${v}`);
+        if (v >= 1 && v <= 9999999999) Store.setSetting(autoStopKey(), `xp:${v}`);
         const box = $('.solo-auto-box'); if (box) { box.outerHTML = soloAutoHTML(); bindSoloAuto(); }
         return;
       }
-      if (STOP_OK(stop.value)) Store.setSetting('autoStop', stop.value);
+      if (STOP_OK(stop.value)) Store.setSetting(autoStopKey(), stop.value);
     });
     box.addEventListener('change', () => {
       SoloAuto.on = box.checked;
@@ -3494,18 +4007,18 @@
     // Page visible (autre page du site) : succès et quêtes comme un tirage normal, et le fond réagit aussi au tirage
     // (Aether, Infinity… ; shadow2, 2026-11-05 : rien ne bougeait pendant le tirage auto depuis une autre page).
     if (!document.hidden) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); wallReact(a.tier, n); }
-    if (noteBgRoll(n, a, online.t, fresh)) return;
+    if (noteBgRoll(n, a, online.t, fresh, online.bestEver)) return;
     // Revenu sur l'écran de tirage pendant que ce tirage partait : il est montré dans le résumé, la suite reprend là.
     if (onRollPage() && !document.hidden) { flushAway(); scheduleSoloAuto(SOLO_PAUSE); return; }
     scheduleSoloAuto(1800);
   }
   // Compte un tirage fait sans révélation (onglet caché ou autre page) ; true si le tirage auto s'arrête dessus.
-  function noteBgRoll(n, a, t, fresh = false) {
+  function noteBgRoll(n, a, t, fresh = false, record = null) {
     if (!BgRolls.count) BgRolls.title = document.title;
     BgRolls.count++;
     if (!BgRolls.best || a.total > BgRolls.best.a.total) BgRolls.best = { n, a, t };
     if (document.hidden) document.title = `(${BgRolls.count}) ${BgRolls.title}`;
-    if (autoStops(a, fresh)) {
+    if (autoStops(a, fresh, record)) {
       stopSoloAuto(); BgRolls.stopped = { n, a, t };
       awaySave();
       if (document.hidden) document.title = `✨ ${cap(a.tier)}! ${BgRolls.title}`;
@@ -3735,7 +4248,7 @@
     Collection.add(Store.rolls[index], index);
     SessionRolls.bump();
     if (online) { noteAchievements(online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); HdrCoins.afterRoll(online); wallReact(a.tier, n); }
-    if (auto) { if (!noteBgRoll(n, a, online.t, fresh)) scheduleSoloAuto(SOLO_PAUSE); return; }
+    if (auto) { if (!noteBgRoll(n, a, online.t, fresh, online.bestEver)) scheduleSoloAuto(SOLO_PAUSE); return; }
     const big = TIER_RANK[a.tier] >= TIER_RANK.mythic;
     toast(`🎲 Roll saved: ${a.str} (${cap(a.tier)}, ${fmt(a.total)} XP) · tap to see it`, big ? 12000 : 5000, big ? 'achv' : '', () => openRollModal(index));
   }
@@ -3857,6 +4370,8 @@
     // Overture (promis à 0casmictechthing, 2026-10-30) : chaque chiffre joue sa note au piano et la rareté son accord.
     const pianoSkin = !owner && Shop.resolve(Store.settings.skin) === 'overture' ? 'overture' : undefined;
     Sound.warm([['tier', { tier: a.tier, pack, skin: pianoSkin }]]);
+    // Gravel (route XP, 2026-11-11) : le pack change aussi le cliquetis des rouleaux (des pas), préparés à l'avance.
+    if (pack && (Sound.TICKS || []).includes(pack)) Sound.warm([...Array.from({ length: 12 }, (_, k) => ['tick', { k, pack }]), ...Array.from({ length: 8 }, (_, j) => ['tick', { k: 0, last: j + 1, pack }])]);
     // La scène du skin : particules et lumière dans la carte et autour, calées sur les mêmes instants.
     const lockSkin = owner ? '' : Shop.resolve(Store.settings.skin);
     if (pianoSkin) Sound.warm(Array.from({ length: slotCount }, (_, i) => ['lock', { i, ...(i < lead ? { soft: 1 } : i === slotCount - 1 ? { final: 1 } : {}), d: Number(padded[i]), skin: pianoSkin }]));
@@ -3976,7 +4491,7 @@
       // Premier Divine ou mieux du mode normal : le mode difficile s'ouvre, annoncé une fois la révélation finie.
       if (ctx.online && !ctx.replay && !Mode.hard && ['divine', 'godlike', 'infinite'].includes(a.tier)) setHardOpen(true);
       if (SoloAuto.on && !ctx.replay) {
-        if (autoStops(a, !!(ctx.newIds && ctx.newIds.size))) { stopSoloAuto(); toast(stopToast(a), 5000, 'achv'); }
+        if (autoStops(a, !!(ctx.newIds && ctx.newIds.size), ctx.online && typeof ctx.online.bestEver === 'boolean' ? ctx.online.bestEver : null)) { stopSoloAuto(); toast(stopToast(a), 5000, 'achv'); }
         // Le résultat reste lisible au moins 1,8 s (0,9 s avant : un tirage pouvait défiler sans qu'on voie ses badges
         // ni son XP, surtout quand la page avait été ralentie et que la révélation se jouait d'un coup ; finnnnn, 2026-10-18).
         else scheduleSoloAuto(late ? 3000 : 1800);
@@ -4002,7 +4517,7 @@
     const spin = setInterval(() => {
       for (let i = revealed; i < slotCount; i++) slots[i].textContent = spinChar(card);
       // Cliquetis des rouleaux ; sur le dernier, il devient de plus en plus grave et fort jusqu'au chiffre.
-      if (revealed < slotCount) Sound.tick(revealed === slotCount - 1 ? { last: Math.min(8, 1 + Math.floor((8 * (performance.now() - lastFrom)) / lastWait)) } : {});
+      if (revealed < slotCount) Sound.tick(revealed === slotCount - 1 ? { last: Math.min(8, 1 + Math.floor((8 * (performance.now() - lastFrom)) / lastWait)), pack } : { pack }); // pack : Gravel a ses pas
     }, 55);
     // Filet (« ??? XP » qui ne part jamais, Idkwhatnamemyself, 2026-11-07) : 5 s après l'heure prévue de la fin, ce qui
     // n'a pas tourné se joue d'un coup, sans animation ni son. BgTimer : il sonne aussi onglet caché. Le tirage est déjà
@@ -4027,7 +4542,7 @@
         if (!rated) { wallReact(a.tier, n); noteAchievements(ctx.online.achievements); QuestWatch.bump(questDelta(a.total, a.tier)); }
         HdrCoins.afterRoll(ctx.online);
         if (!Mode.hard && ['divine', 'godlike', 'infinite'].includes(a.tier)) setHardOpen(true);
-        if (SoloAuto.on) { if (!noteBgRoll(n, a, ctx.online.t, !!(ctx.newIds && ctx.newIds.size))) scheduleSoloAuto(1800); } // compte, et arrêt sur la rareté
+        if (SoloAuto.on) { if (!noteBgRoll(n, a, ctx.online.t, !!(ctx.newIds && ctx.newIds.size), ctx.online.bestEver)) scheduleSoloAuto(1800); } // compte, et arrêt sur la rareté
         else if (!rated) toast(`🎲 Roll saved: ${a.str} (${cap(a.tier)}, ${fmt(a.total)} XP) · tap to see it`, 5000, '', () => openRollModal(ctx.index));
       },
     };
@@ -4473,15 +4988,24 @@
       </div>`;
     // Badges trouvés depuis la dernière visite de cette page (idée de casmicgraything, 2026-11-05) : marqués NEW une fois,
     // listés en haut de la collection. Gardés sur l'appareil, par mode ; la première visite ne marque rien.
-    const src = localCollection(), seenKey = Mode.hard ? 'hbadgesSeen' : 'badgesSeen', had = Store.settings[seenKey];
+    // signalé par CoderGenius72 (2026-11-11) : « 215 new badges since your last visit », soit tout ce qu'il possède. La
+    // base était réécrite avec les badges de l'appareil même quand son historique n'était pas encore là (appareil vidé
+    // par une connexion ou setIdentity, données effacées, page dessinée avant syncHistory) : base vide, puis tout
+    // redevenait NEW à l'arrivée des tirages. Maintenant : rien n'est comparé ni gardé tant qu'un compte n'a aucun tirage
+    // compté sur l'appareil (son historique est en route), la base ne fait que grandir (un badge ne se perd pas), et une
+    // base vide déjà gardée compte comme « pas de base » (première visite : rien n'est marqué).
+    const src = localCollection(), seenKey = Mode.hard ? 'hbadgesSeen' : 'badgesSeen', raw = Store.settings[seenKey];
+    const had = Array.isArray(raw) && raw.length ? raw : null, pending = !!(Store.player.google || Store.player.name) && !Store.rolls.some(r => !r[3]);
     const owned = Engine.badges.filter(b => src.get(b.id)).map(b => b.id);
     // La page se redessine (synchronisation de l'historique…) : les badges NEW de cette visite restent marqués une minute.
     const kept = collState.freshAt && Date.now() - collState.freshAt < 60000 && collState.freshMode === Mode.hard ? collState.fresh : new Set();
-    collState.fresh = new Set([...kept, ...(Array.isArray(had) ? owned.filter(id => !had.includes(id)) : [])]);
+    collState.fresh = new Set([...kept, ...(had && !pending ? owned.filter(id => !had.includes(id)) : [])]);
     collState.freshAt = Date.now(); collState.freshMode = Mode.hard;
-    Store.setSetting(seenKey, owned);
+    if (!pending && owned.length) Store.setSetting(seenKey, had ? [...new Set([...had, ...owned])] : owned);
     if (collState.fresh.size) {
-      const list = [...collState.fresh].map(id => Engine.byId.get(id)).sort((x, y) => y.score - x.score);
+      // Rangés par rareté, la plus rare d'abord (CoderGenius72, 2026-11-11 : ils suivaient l'XP, les couleurs se mêlaient).
+      const rank = b => Engine.TIER_ORDER.indexOf(collTier(b));
+      const list = [...collState.fresh].map(id => Engine.byId.get(id)).filter(Boolean).sort((x, y) => rank(y) - rank(x) || y.score - x.score || x.label.localeCompare(y.label));
       $('#c-fresh').innerHTML = `<p class="c-fresh">✨ ${plural(list.length, 'new badge')} since your last visit: ${list.map(b => `<span class="badge-pill" data-tier="${collTier(b)}" data-badge="${b.id}">${b.emoji} ${esc(b.label)}</span>`).join(' ')}</p>`;
     }
     mountCollection(src, collState);
@@ -4522,7 +5046,7 @@
     syncName(p);
     if (!slot.isConnected || currentView !== 'badges') return;
     noteAchievements(p.achievements);
-    slot.innerHTML = `${p.title ? `<p class="panel-note equipped-title">Equipped title: ${titleHTML(p.title)}</p>` : ''}${achievementsPanelHTML(p, true)}`;
+    slot.innerHTML = achievementsPanelHTML(p, true); // le titre porté est en tête du panneau (refonte du 2026-11-11)
     wireEquip(slot, loadMyAchievements);
   }
 
@@ -4650,6 +5174,10 @@
       return;
     }
     if (token !== profileToken || currentView !== 'profile') return;
+    // Nombre choisi du mode difficile (api/_show.js) : il se lit avec le barème Hard, chargé au besoin ; sans lui, le
+    // meilleur tirage reprend sa place.
+    if (p.show && p.show.mode === 'hard' && !Engines.hard) { try { await Mode.load(); } catch (e) { p.show = null; } }
+    if (token !== profileToken || currentView !== 'profile') return;
     inMode(vm, () => paintProfile(p, mine, vm));
   }
 
@@ -4666,6 +5194,11 @@
     // tirage dans son skin, 4 chiffres clés), puis des onglets au lieu de dix blocs empilés.
     $('#p-title').remove();
     const topRoll = top ? analysis(top.n) : null;
+    // Nombre choisi par le joueur (idée de fwm alt infinite, 2026-11-11) : en tête du profil à la place du meilleur tirage,
+    // lu avec le barème de son mode (Normal ou Hard), quel que soit le mode du profil regardé. Le meilleur tirage reste
+    // dit juste dessous, et partout où il est écrit « Best ».
+    const pick = p.show && Number.isInteger(p.show.n) && (p.show.mode !== 'hard' || Engines.hard) ? { ...p.show, a: inMode(p.show.mode === 'hard' ? 'hard' : 'normal', () => analysis(p.show.n)) } : null;
+    const heroSlots = (n, str) => { const lead = n ? str.search(/[1-9]/) : str.length - 1; return str.split('').map((c, i) => `<span class="slot${i < lead ? ' ghost' : ''}">${c}</span>`).join(''); };
     const tierCount = t => (p.tiers && p.tiers[t]) || 0;
     const rollRow = (x, k) => {
       const a = analysis(x.n);
@@ -4682,7 +5215,10 @@
     const inv = p.inventory || { skins: [], walls: [] };
     // Classic (gratuit, jamais acheté) en tête de son propre inventaire : sinon rien n'y permettait de revenir au skin
     // de base (signalé par Paul, 2026-11-08)
-    const invSkins = (me ? ['classic'] : []).concat(inv.skins.filter(k => k !== 'classic' && Shop.byId.has(k)).map(k => Shop.byId.get(k)).sort((x, y) => y.price - x.price)).map(k => (typeof k === 'string' ? Shop.byId.get(k) : k));
+    // Chez soi, aussi les skins donnés hors achat (Supporter, Fisherman, Owner : absents de skins:<id>), connus par l'état
+    // de la boutique (Store.settings.skinsOwned) : tous s'équipent d'un clic (idée de Jacksonw, 2026-11-09).
+    const ownSkins = me ? [...new Set([...inv.skins, ...(Store.settings.skinsOwned || [])])] : inv.skins;
+    const invSkins = (me ? ['classic'] : []).concat(ownSkins.filter(k => k !== 'classic' && Shop.byId.has(k)).map(k => Shop.byId.get(k)).sort((x, y) => y.price - x.price)).map(k => (typeof k === 'string' ? Shop.byId.get(k) : k));
     const invWalls = inv.walls.filter(k => Shop.wallById.has(k)).map(k => Shop.wallById.get(k));
     const achDone = (p.achievements || []).filter(id => Ach.byId.has(id) && !Ach.byId.get(id).hidden).length;
     const achTotal = Ach.LIST.filter(a => !a.hidden).length;
@@ -4712,9 +5248,14 @@
           <div class="pf-actions">${me ? '<a class="btn" href="#/me">⚙️ Edit my profile</a>' : `<button class="btn add-friend" id="p-friend">👥 Add friend</button>${Store.player.name && Avatars.tok(p.name) ? '<button class="btn ghost small" id="p-av-report" title="Report this profile picture">🚩 Report picture</button>' : ''}${Store.player.name && p.bio ? '<button class="btn ghost small" id="p-bio-report" title="Report this About me">🚩 Report About me</button>' : ''}`}</div>
         </div>
         <div class="pf-best">
-          ${topRoll ? `<div class="pf-best-label">Best roll ever</div>
-          <span class="num-card md skin-${esc(p.skin || 'classic')}" data-tier="${topRoll.tier}" data-number="${top.n}" data-owner="${esc(p.name)}" data-caption="${esc(caption(top))}" style="cursor:pointer">${(() => { const lead = top.n ? topRoll.str.search(/[1-9]/) : topRoll.str.length - 1; return topRoll.str.split('').map((c, i) => `<span class="slot${i < lead ? ' ghost' : ''}">${c}</span>`).join(''); })()}</span>
+          ${pick ? `<div class="pf-best-label">${pick.mode === 'hard' ? '🔥 Showcase · Hard mode' : 'Showcase'}</div>
+          <span class="num-card md skin-${esc(p.skin || 'classic')}" data-tier="${pick.a.tier}" data-number="${pick.n}" data-hard="${pick.mode === 'hard' ? 1 : 0}" data-owner="${esc(p.name)}" data-caption="${esc(`${p.name} · showcase`)}" style="cursor:pointer">${heroSlots(pick.n, pick.a.str)}</span>
+          <div class="pf-best-meta">${tierPill(pick.a.tier)}<b class="mono">${fmt(pick.s)} XP</b></div>
+          ${topRoll ? `<div class="pf-best-also"><span>Best roll ever:</span> <a href="javascript:void 0" class="mono" data-number="${top.n}" data-owner="${esc(p.name)}" data-caption="${esc(caption(top))}" data-no-i18n>${topRoll.str}</a> <span class="mono">· ${compact(top.s)} XP</span></div>` : ''}`
+          : topRoll ? `<div class="pf-best-label">Best roll ever</div>
+          <span class="num-card md skin-${esc(p.skin || 'classic')}" data-tier="${topRoll.tier}" data-number="${top.n}" data-owner="${esc(p.name)}" data-caption="${esc(caption(top))}" style="cursor:pointer">${heroSlots(top.n, topRoll.str)}</span>
           <div class="pf-best-meta">${tierPill(topRoll.tier)}<b class="mono">${fmt(top.s)} XP</b></div>` : '<div class="empty">No rolls yet</div>'}
+          ${me ? `<div class="pf-best-tools"><button type="button" class="btn ghost small" id="p-skin">🎨 Change skin</button>${p.rolls ? '<button type="button" class="btn ghost small" id="p-show">📌 Choose number</button>' : ''}</div>` : ''}
         </div>
         <div class="pf-stats">
           <div class="pf-stat"><span>Level</span><b>${p.level != null ? `⭐ ${fmt(p.level)}` : '–'}</b></div>
@@ -4722,7 +5263,7 @@
           <div class="pf-stat"><span>All-time rank</span><b>${p.rank ? '#' + fmt(p.rank) : '–'}</b></div>
           <div class="pf-stat"><span>Badges</span><b>${found}<small>/${total}</small></b></div>
         </div>
-        <div class="pf-more">🎲 ${plural(p.rolls, 'roll')}${p.rolls ? ` · ${fmt(p.lifetime / p.rolls)} XP per roll` : ''}${me && p.spent ? ` · 🪙 ${fmt(p.spent)} coins spent${p.cases ? ` (${plural(p.cases, 'case')} opened)` : ''}` : ''}${p.uniq ? ` · 🔢 ${plural(p.uniq, 'different number')}` : ''}${p.most ? ` · 🔁 most rolled <a href="javascript:void 0" class="mono" data-number="${p.most.n}" data-no-i18n>${esc(analysis(p.most.n).str)}</a> ×${fmt(p.most.c)}` : ''}${p.questBest ? ` · 🔥 best quest streak ${plural(p.questBest, 'day')}` : ''}${d.played ? ` · ⚔️ ${fmt(d.won)} / ${fmt(d.played)} duels won` : ''}${p.clanMvp ? ` · 🎖️ Clan MVP ×${fmt(p.clanMvp)}` : ''}${playTimeHTML(p.time)}</div>
+        <div class="pf-more">🎲 ${plural(p.rolls, 'roll')}${p.rolls ? ` · ${fmt(p.lifetime / p.rolls)} XP per roll` : ''}${me && p.spent ? ` · 🪙 ${fmt(p.spent)} coins spent${p.cases ? ` (${plural(p.cases, 'case')} opened)` : ''}` : ''}${p.uniq ? ` · 🔢 ${plural(p.uniq, 'different number')}` : ''}${p.most ? ` · 🔁 most rolled <a href="javascript:void 0" class="mono" data-number="${p.most.n}" data-no-i18n>${esc(analysis(p.most.n).str)}</a> ×${fmt(p.most.c)}` : ''}${p.questBest ? ` · 🔥 best quest streak ${plural(p.questBest, 'day')}` : ''}${d.played ? ` · ⚔️ ${fmt(d.won)} / ${fmt(d.played)} duels won` : ''}${p.clanMvp ? ` · 🎖️ Clan MVP ×${fmt(p.clanMvp)}` : ''}${playTimeHTML(p.time)}${chatCountHTML(p.chat)}</div>
       </section>
       <div class="lb-tabs pf-tabs" role="tablist" style="grid-template-columns:repeat(${TABS.length},1fr)">${TABS.map(([id, icon, label]) => `<button role="tab" data-ptab="${id}" class="${id === tab ? 'on' : ''}"><i aria-hidden="true">${icon}</i> ${label}</button>`).join('')}</div>
       <div class="pf-pane" data-pane="overview">
@@ -4767,6 +5308,9 @@
     $('#p-body').querySelector('.pf-tabs').addEventListener('click', e => { const b = e.target.closest('[data-ptab]'); if (b) showTab(b.dataset.ptab); });
     $('#p-body').querySelector('.pf-mode').addEventListener('click', e => { const b = e.target.closest('[data-pmode]'); if (b && b.dataset.pmode !== vm) renderProfile(p.name, b.dataset.pmode); });
     // « About me » (idée de Niall, 2026-10-27) : le sien se modifie dans les réglages ; celui d'un autre se signale.
+    // Changer de skin et choisir son nombre depuis son profil (idées de Jacksonw, 2026-11-09, et fwm alt infinite, 2026-11-11).
+    { const b = $('#p-skin'); if (b) b.addEventListener('click', () => openSkinPicker(() => renderProfile(p.name, vm))); }
+    { const b = $('#p-show'); if (b) b.addEventListener('click', () => openShowcasePicker(p, vm)); }
     const bioEdit = $('#p-bio-edit'); if (bioEdit) bioEdit.addEventListener('click', () => { openSettings(); const f = $('#set-bio'); if (f) f.scrollIntoView({ block: 'center' }); });
     const bioReport = $('#p-bio-report');
     if (bioReport) bioReport.addEventListener('click', async () => {
@@ -4795,6 +5339,7 @@
     if (me) noteAchievements(p.achievements);
     mountCollection(profileCollection(p.badges), collectionState, f => inMode(vm, f));
     if (me) wireEquip($('#p-body'), () => renderProfile(p.name, vm));
+    else wireAchFilter($('#p-body')); // recherche et catégories aussi sur le profil des autres
     // Équiper depuis son propre inventaire (idée de LEVIATHAN, 2026-11-01) : mêmes actions que la boutique, puis le
     // profil se redessine, toujours sur l'onglet Inventaire (onglet retenu pour la visite).
     const invPane = $('#p-body').querySelector('[data-pane="inventory"]');
@@ -4813,28 +5358,161 @@
     });
   }
 
-  // Grille des succès d'un joueur (profil, onglet Badges) ; chez soi, boutons pour équiper le titre d'un succès.
+  // Changer de skin d'un clic depuis son profil ou la page Me (idée de Jacksonw, 2026-11-09) : les skins possédés (état de
+  // la boutique, Supporter et Fisherman compris), même action « equip » que la boutique (le bouton qui suivait l'ancien
+  // skin suit le nouveau, api/shop.js followSkin).
+  async function openSkinPicker(onDone) {
+    let st;
+    try { st = await Online.shop(); } catch (err) { toast('Shop unavailable right now, try again'); return; }
+    const owned = [...new Set(st.owned || ['classic'])].filter(k => Shop.byId.has(k)).map(k => Shop.byId.get(k)).sort((x, y) => (x.id === 'classic' ? -1 : y.id === 'classic' ? 1 : y.price - x.price));
+    const draw = cur => owned.map(k => `<div class="pf-inv-item${k.id === cur ? ' on' : ''}" title="${esc(k.desc || '')}"><span class="num-card sm skin-${k.id}" data-tier="rare">${slotsHTML('777')}</span><b>${k.emoji} ${esc(k.name)}</b>${k.id === cur ? '<span class="skin-state">Equipped</span>' : `<button type="button" class="btn small" data-skp="${k.id}">Equip</button>`}</div>`).join('');
+    openModal(`
+      <h2>🎨 Change skin</h2>
+      <p class="panel-note">Your skins: tap Equip to wear one on every roll. More skins in the Shop.</p>
+      <div class="pf-inv skp-list" id="skp-list">${draw(st.skin)}</div>
+      <div class="actions"><button class="btn" id="skp-close" type="button">Close</button></div>`, m => {
+      m.querySelector('#skp-close').addEventListener('click', closeModal);
+      m.querySelector('#skp-list').addEventListener('click', async e => {
+        const b = e.target.closest('[data-skp]'); if (!b || b.disabled) return;
+        b.disabled = true;
+        try {
+          const next = await Online.shopAction('equip', b.dataset.skp), item = Shop.byId.get(b.dataset.skp);
+          applyShop(next);
+          m.querySelector('#skp-list').innerHTML = draw(next.skin);
+          toast(`${item.emoji} ${item.name} equipped`);
+          if (onDone) onDone();
+        } catch (err) { b.disabled = false; toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
+      });
+    });
+  }
+  // Choisir le nombre montré en tête de son profil et dans le chat (idée de fwm alt infinite, 2026-11-11) : un nombre de
+  // son historique dans le mode du profil regardé (vm), tapé ou pris dans ses meilleurs, pires et derniers tirages. Le
+  // serveur vérifie qu'il l'a vraiment tiré (api/_show.js). « Back to my best roll » efface le choix.
+  function openShowcasePicker(p, vm) {
+    const hard = vm === 'hard';
+    const latest = Mode.name === vm ? Store.rolls.slice(-24).filter(r => !r[3]).slice(-12).reverse().map(r => ({ n: r[0], t: r[2] })) : [];
+    const chips = list => inMode(vm, () => list.map(x => { const a = analysis(x.n); return `<button type="button" class="num-card sm" data-tier="${a.tier}" data-sc="${x.n}"${x.t ? ` data-sct="${x.t}"` : ''}>${a.str}</button>`; }).join(''));
+    const row = (title, list) => (list && list.length ? `<div class="eyebrow sc-head">${title}</div><div class="pill-row sc-row">${chips(list)}</div>` : '');
+    openModal(`
+      <h2>📌 Number on your profile</h2>
+      <p class="panel-note">Pick any number you rolled, even a bad one: it shows at the top of your profile and next to your name in the chat. Your best roll still shows wherever it says "best".</p>
+      <p class="panel-note sc-mode"><b>${hard ? '🔥 Hard mode rolls' : 'Normal mode rolls'}</b> · <span>${hard ? 'switch your profile to Normal to pick a Normal roll' : 'switch your profile to 🔥 Hard to pick a Hard roll'}</span></p>
+      <form class="sc-form" id="sc-form"><input class="input mono" id="sc-n" inputmode="numeric" autocomplete="off" maxlength="${hard ? 10 : 7}" placeholder="Type a number you rolled" aria-label="Type a number you rolled"><button class="btn">Show it</button></form>
+      ${row('Your best rolls', p.best)}
+      ${row('Your worst rolls', p.worst)}
+      ${row('Your latest rolls', latest)}
+      <p class="panel-note">You can also open any roll in your History and tap 📌 Show on my profile.</p>
+      <div class="actions">${p.show ? '<button class="btn" id="sc-best" type="button">Back to my best roll</button>' : ''}<button class="btn" id="sc-close" type="button">Close</button></div>`, m => {
+      const save = async (n, t) => {
+        try {
+          const r = await Online.showcase(n, vm, t);
+          closeModal();
+          toast(r.show ? `📌 Your profile now shows ${inMode(vm, () => analysis(r.show.n).str)}` : 'Back to your best roll', 3500, 'achv');
+          if (currentView === 'profile') renderProfile(p.name, vm);
+        } catch (err) { toast([400, 422].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
+      };
+      m.querySelector('#sc-close').addEventListener('click', closeModal);
+      { const b = m.querySelector('#sc-best'); if (b) b.addEventListener('click', () => { b.disabled = true; save(null).finally(() => { b.disabled = false; }); }); }
+      m.addEventListener('click', e => { const c = e.target.closest('[data-sc]'); if (c) save(Number(c.dataset.sc), Number(c.dataset.sct) || undefined); });
+      m.querySelector('#sc-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const raw = m.querySelector('#sc-n').value.replace(/[^0-9]/g, '');
+        if (!raw) { toast('Type a number you rolled'); return; }
+        save(Number(raw));
+      });
+    });
+  }
+
+  // Succès et titres d'un joueur (profil, onglet Badges). Refonte du 2026-11-11 (Sacha : « it's kind of a mess… put them
+  // in category, make it professional and easy to find ») : rangés par catégorie (Ach.CATEGORIES, du plus facile au plus
+  // dur), avec la progression de chaque catégorie, une recherche, un filtre Tous / Débloqués / À faire et, chez soi, le
+  // titre porté en tête. Le filtre est retenu pour la visite (AchView) : il survit au redessin après « Equip ».
+  const AchView = { cat: 'all', show: 'all', q: '' };
   function achievementsPanelHTML(p, me) {
     const unlocked = new Set(p.achievements || []);
-    // Les succès cachés (Owner) n'apparaissent que chez qui les a.
-    const list = Ach.LIST.filter(a => !a.hidden || unlocked.has(a.id));
+    // Les succès cachés (codes, rôles, Prestige) n'apparaissent que chez qui les a, et ne comptent pas dans le total.
+    const visible = a => a && (!a.hidden || unlocked.has(a.id));
     const total = Ach.LIST.filter(a => !a.hidden).length;
     const done = [...unlocked].filter(id => Ach.byId.has(id) && !Ach.byId.get(id).hidden).length;
+    const pct = n => Math.round((n / Math.max(1, total)) * 100);
+    const cats = Ach.CATEGORIES.map(c => {
+      const list = c.ids.map(id => Ach.byId.get(id)).filter(visible);
+      const counted = list.filter(a => !a.hidden);
+      return { ...c, list, got: list.filter(a => unlocked.has(a.id)).length, of: counted.length || list.length };
+    }).filter(c => c.list.length);
+    const cur = p.title && Ach.byId.get(p.title);
+    const card = a => {
+      const on = unlocked.has(a.id), equipped = p.title === a.id;
+      const action = !me || !on ? '' : equipped
+        ? '<button class="btn ach-btn" data-equip="">Unequip</button>'
+        : `<button class="btn ach-btn" data-equip="${a.id}">Equip</button>`;
+      return `<div class="ach${on ? '' : ' locked'}${equipped ? ' equipped' : ''}" data-on="${on ? 1 : 0}" data-q="${esc(`${a.title} ${a.desc}`.toLowerCase())}"><span class="ach-emoji" aria-hidden="true">${on ? a.emoji : '🔒'}</span><span class="ach-text"><b>${esc(a.title)}</b><span>${esc(a.desc)}</span>${equipped ? '<em class="achc-on">✓ Equipped</em>' : ''}</span>${action}</div>`;
+    };
+    const head = me ? `
+        <div class="achc-cur">
+          <span class="achc-cur-l">Your title</span>
+          ${cur ? `<b class="achc-cur-v">${cur.emoji} ${esc(cur.title)}</b><button class="btn ach-btn" data-equip="">Unequip</button>` : '<span class="achc-cur-none">None yet</span>'}
+          <span class="achc-cur-hint">Equip an unlocked achievement: its title shows next to your name on leaderboards, in duels and in the chat.</span>
+        </div>` : '';
     return `
-      <div class="panel">
-        <div class="panel-head"><h3 class="panel-title">Achievements & titles</h3><span class="panel-note">${done} / ${total} unlocked${me ? ' · equip one: its title shows next to your name on the leaderboard and in duels' : ''}</span></div>
-        <div class="ach-grid">${list.map(a => {
-          const on = unlocked.has(a.id), equipped = p.title === a.id;
-          const action = !me || !on ? '' : equipped
-            ? '<button class="btn ach-btn" data-equip="">Unequip</button>'
-            : `<button class="btn ach-btn" data-equip="${a.id}">Equip</button>`;
-          return `<div class="ach${on ? '' : ' locked'}${equipped ? ' equipped' : ''}"><span class="ach-emoji">${on ? a.emoji : '🔒'}</span><span class="ach-text"><b>${esc(a.title)}</b><span>${esc(a.desc)}</span></span>${action}</div>`;
-        }).join('')}</div>
+      <div class="panel achc">
+        <div class="panel-head"><h3 class="panel-title">Achievements & titles</h3><span class="panel-note"><span>Unlocked:</span> <b class="mono">${done} / ${total}</b> <span class="mono">· ${pct(done)}%</span></span></div>
+        <div class="achc-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="Achievements unlocked"><i style="width:${pct(done)}%"></i></div>
+        ${head}
+        <div class="achc-tools">
+          <input type="search" class="achc-q" placeholder="Search an achievement or a title" aria-label="Search achievements" value="${esc(AchView.q)}" autocomplete="off">
+          <div class="seg achc-show" role="group" aria-label="Show">${[['all', 'All'], ['on', 'Unlocked'], ['off', 'Locked']].map(([k, l]) => `<button type="button" data-show="${k}" class="${AchView.show === k ? 'on' : ''}" aria-pressed="${AchView.show === k}">${l}</button>`).join('')}</div>
+        </div>
+        <div class="chips-row achc-cats" role="group" aria-label="Categories">
+          <button type="button" class="chip${AchView.cat === 'all' ? ' on' : ''}" data-cat="all" aria-pressed="${AchView.cat === 'all'}">All</button>
+          ${cats.map(c => `<button type="button" class="chip${AchView.cat === c.id ? ' on' : ''}" data-cat="${c.id}" aria-pressed="${AchView.cat === c.id}">${c.emoji} ${esc(c.name)} <span class="achc-chip-n">${c.got}/${c.of}</span></button>`).join('')}
+        </div>
+        ${cats.map(c => `
+        <section class="achc-sec" data-cat="${c.id}">
+          <div class="achc-h"><h4>${c.emoji} ${esc(c.name)}</h4><span class="achc-n mono">${c.got} / ${c.of}</span></div>
+          <p class="achc-d">${esc(c.desc)}</p>
+          <div class="achc-bar sm"><i style="width:${Math.round((c.got / Math.max(1, c.of)) * 100)}%"></i></div>
+          <div class="ach-grid">${c.list.map(card).join('')}</div>
+        </section>`).join('')}
+        <p class="empty achc-empty" hidden>No achievement matches.</p>
       </div>`;
   }
 
+  // Filtre des succès sans redessin (la recherche garde le clavier) : catégorie, débloqués ou non, texte cherché.
+  function applyAchFilter(root) {
+    const box = root.querySelector('.achc');
+    if (!box) return;
+    const q = AchView.q.trim().toLowerCase();
+    let any = false;
+    box.querySelectorAll('.achc-sec').forEach(sec => {
+      let n = 0;
+      sec.querySelectorAll('.ach').forEach(el => {
+        const ok = (AchView.show === 'all' || (AchView.show === 'on') === (el.dataset.on === '1')) && (!q || el.dataset.q.includes(q));
+        el.hidden = !ok; if (ok) n++;
+      });
+      sec.hidden = !n || (AchView.cat !== 'all' && sec.dataset.cat !== AchView.cat);
+      if (!sec.hidden) any = true;
+    });
+    box.querySelector('.achc-empty').hidden = any;
+    box.querySelectorAll('[data-cat]').forEach(b => { if (b.tagName === 'BUTTON') { b.classList.toggle('on', b.dataset.cat === AchView.cat); b.setAttribute('aria-pressed', String(b.dataset.cat === AchView.cat)); } });
+    box.querySelectorAll('[data-show]').forEach(b => { b.classList.toggle('on', b.dataset.show === AchView.show); b.setAttribute('aria-pressed', String(b.dataset.show === AchView.show)); });
+  }
+  function wireAchFilter(root) {
+    const box = root.querySelector('.achc');
+    if (!box || box.dataset.wired) return;
+    box.dataset.wired = '1';
+    box.addEventListener('click', e => {
+      const c = e.target.closest('button[data-cat]'), sh = e.target.closest('button[data-show]');
+      if (c) { AchView.cat = c.dataset.cat; applyAchFilter(root); }
+      if (sh) { AchView.show = sh.dataset.show; applyAchFilter(root); }
+    });
+    box.querySelector('.achc-q').addEventListener('input', e => { AchView.q = e.target.value; applyAchFilter(root); });
+    applyAchFilter(root);
+  }
+
   function wireEquip(root, rerender) {
-    const grid = root.querySelector('.ach-grid');
+    wireAchFilter(root);
+    const grid = root.querySelector('.achc');
     if (!grid) return;
     grid.addEventListener('click', async e => {
       const btn = e.target.closest('[data-equip]');
@@ -5238,10 +5916,12 @@
   // Skins : filtre (tout, animés, une rareté, idées de joueurs) et tri, retenus sur l'appareil ; groupes ouverts en entier.
   const SHP_CHIPS = [['all', 'All'], ['anim', '✨ Animated'], ['Legendary', 'Legendary'], ['Epic', 'Epic'], ['Rare', 'Rare'], ['Uncommon', 'Uncommon'], ['Common', 'Common'], ['idea', '💡 Player ideas']];
   const SHP_SORTS = [['rarity', 'Rarity'], ['new', 'Newest'], ['popular', 'Most owned'], ['cheap', 'Price: low to high'], ['dear', 'Price: high to low'], ['name', 'Name']];
-  const SHP_GROUPS = [['anim', '✨ Animated', 'a full animated signature around your number · also in duels'], ['Legendary', 'Legendary', '2,500 coins and more'], ['Epic', 'Epic', '1,200 to 2,500 coins'], ['Rare', 'Rare', '700 to 1,200 coins'], ['Uncommon', 'Uncommon', '300 to 700 coins'], ['Common', 'Common', 'up to 300 coins']];
+  // XP Road (2026-11-11) : les objets exclusifs de la route, groupés en tête (jamais en vente : on y voit où les gagner).
+  const XR_GROUP = ['road', '🛣️ XP Road', 'exclusive rewards of the level road, never sold'];
+  const SHP_GROUPS = [XR_GROUP, ['anim', '✨ Animated', 'a full animated signature around your number · also in duels'], ['Legendary', 'Legendary', '2,500 coins and more'], ['Epic', 'Epic', '1,200 to 2,500 coins'], ['Rare', 'Rare', '700 to 1,200 coins'], ['Uncommon', 'Uncommon', '300 to 700 coins'], ['Common', 'Common', 'up to 300 coins']];
   // Fonds d'écran rangés comme les skins (Sacha, 2026-11-09 : « fais ça aussi pour les wallpapers ») : les légendaires
   // (ils réagissent aux tirages) d'abord, puis par rareté (paliers de prix des fonds, Shop.WALL_RARITIES).
-  const WALL_GROUPS = [['anim', '✨ Legendary', 'they react to every roll you make'], ['Legendary', 'Legendary', '1,500 coins and more'], ['Epic', 'Epic', '1,000 to 1,500 coins'], ['Rare', 'Rare', '800 to 1,000 coins'], ['Uncommon', 'Uncommon', '600 to 800 coins'], ['Common', 'Common', 'up to 600 coins']];
+  const WALL_GROUPS = [XR_GROUP, ['anim', '✨ Legendary', 'they react to every roll you make'], ['Legendary', 'Legendary', '1,500 coins and more'], ['Epic', 'Epic', '1,000 to 1,500 coins'], ['Rare', 'Rare', '800 to 1,000 coins'], ['Uncommon', 'Uncommon', '600 to 800 coins'], ['Common', 'Common', 'up to 600 coins']];
   const SHP_KINDS = { skins: { grid: '#d-skins', key: 'skins', groups: () => SHP_GROUPS }, walls: { grid: '#d-walls', key: 'walls', groups: () => WALL_GROUPS } };
   const shpOpen = new Set();
   let shopState = null; // dernier état de la boutique (la fiche d'un skin s'en sert)
@@ -5309,6 +5989,7 @@
         <div class="panel" id="d-buttons-panel" hidden>
           <div class="panel-head"><h3 class="panel-title">Generate button</h3><span class="panel-note">only you see it · press one to try it</span></div>
           <p class="panel-note" style="margin-top:-.3rem">Your Generate button follows your skin. You can also wear the button of any skin you own, or one of the buttons sold only here.</p>
+          <p class="shp-btn-now" id="d-btn-now" hidden></p>
           <div class="skin-grid gen-grid" id="d-buttons"></div>
         </div>
         </section>
@@ -5486,11 +6167,12 @@
   function shpTile(k, state, extra = '') {
     const owned = state.owned.includes(k.id), equipped = state.skin === k.id, r = Shop.rarityOf(k.id), lv = owned ? finLv(k.id, state.fins) : 0;
     const foot = equipped ? '<span class="shp-eq">✓ Equipped</span>' : owned ? '<span class="shp-have">Owned</span>'
+      : Shop.exclusive(k) ? `<span class="shp-note xr-tag">${roadTag(k)}</span>` // XP Road (2026-11-11)
       : k.caseOnly ? `<span class="shp-note">${Shop.caseById.get(k.caseOnly).emoji} Case only</span>`
       : k.until && Date.now() + Room.offset >= Date.parse(k.until) ? '<span class="shp-note">No longer for sale</span>'
       : k.id === 'supporter' ? '<span class="shp-note">💗 Supporters</span>' : k.id === 'fisher' ? '<span class="shp-note">🎣 Collab</span>'
       : `<span class="shp-price mono${state.coins >= k.price ? '' : ' short'}">🪙 ${fmt(k.price)}</span>`;
-    return `<div class="shp-tile${equipped ? ' equipped' : ''}" role="button" tabindex="0" data-sk="${k.id}" data-have="${owned ? 1 : 0}" data-rar="${r.name}"${k.premium ? ' data-anim' : ''}${k.idea ? ' data-pidea' : ''} data-price="${k.price || 0}" data-new="${SK_ORDER.get(k.id) || 0}" style="--rar:${r.color}">${extra}
+    return `<div class="shp-tile${equipped ? ' equipped' : ''}" role="button" tabindex="0" data-sk="${k.id}" data-have="${owned ? 1 : 0}" data-rar="${r.name}"${Shop.exclusive(k) ? ' data-road' : ''}${k.premium ? ' data-anim' : ''}${k.idea ? ' data-pidea' : ''} data-price="${k.price || 0}" data-new="${SK_ORDER.get(k.id) || 0}"${k.added ? ` data-added="${k.added}"` : ''} style="--rar:${r.color}">${extra}
       <span class="shp-pv">${withLever(`<div class="num-card md${skinClass(k.id)}${finClass(lv)}" data-tier="rare">${slotsHTML('235711')}${finLayers(lv)}</div>`, k.id)}</span>
       <span class="skin-name"><b>${k.emoji} ${esc(k.name)}</b><span class="shp-desc">${esc(k.desc)} ${esc(k.idea || '')}</span></span>
       <span class="shp-foot">${foot}<span class="shp-marks">${k.id !== 'classic' && k.id !== 'owner' ? tileOwn('skins', k.id) : ''}${lv ? `<i title="${Shop.FINISHES[lv - 1].name} finish">${FIN_EMOJI[lv]}</i>` : ''}${k.premium ? '<i title="Animated">✨</i>' : ''}${k.idea ? '<i title="Player idea">💡</i>' : ''}</span></span>
@@ -5521,7 +6203,7 @@
     const chip = SHP_CHIPS.some(([v]) => v === Store.settings.shopChip) ? Store.settings.shopChip : 'all';
     const sort = SHP_SORTS.some(([v]) => v === Store.settings.shopSort) ? Store.settings.shopSort : 'rarity';
     app.querySelectorAll('[data-chip]').forEach(b => { b.classList.toggle('on', b.dataset.chip === chip); b.setAttribute('aria-pressed', b.dataset.chip === chip); });
-    grid.querySelectorAll(':scope > .shp-group, :scope > .own-empty').forEach(g => g.remove());
+    grid.querySelectorAll(':scope > .shp-group, :scope > .shp-unfold, :scope > .own-empty').forEach(g => g.remove());
     // Dans l'onglet ouvert, une puce qui ne donnerait rien est cachée (pour les fonds, « Legendary » sans « ✨ » est vide).
     if (kind === (Store.settings.shopTab === 'walls' ? 'walls' : 'skins')) {
       const all = [...grid.querySelectorAll(':scope > .shp-tile:not([data-fixed])')];
@@ -5529,12 +6211,17 @@
     }
     const fixed = [...grid.querySelectorAll(':scope > .shp-tile[data-fixed]')]; // « Original » (fonds) : toujours en tête
     const tiles = [...grid.querySelectorAll(':scope > .shp-tile:not([data-fixed])')], counts = Owners.data || {};
-    const groupOf = t => ('anim' in t.dataset ? 'anim' : t.dataset.rar), gi = id => groups.findIndex(g => g[0] === id);
-    const keep = t => chip === 'all' || (chip === 'anim' ? 'anim' in t.dataset : chip === 'idea' ? 'pidea' in t.dataset : !('anim' in t.dataset) && t.dataset.rar === chip);
+    const groupOf = t => ('road' in t.dataset ? 'road' : 'anim' in t.dataset ? 'anim' : t.dataset.rar), gi = id => groups.findIndex(g => g[0] === id);
+    const keep = t => chip === 'all' || (chip === 'anim' ? 'anim' in t.dataset : chip === 'idea' ? 'pidea' in t.dataset : !('anim' in t.dataset) && !('road' in t.dataset) && t.dataset.rar === chip);
     const nameOf = t => t.querySelector('.skin-name b').textContent.replace(/^\S+\s/, '');
     // Prix croissant : les gratuits (Classic, Supporter, Fisherman) à la fin.
     const by = { new: (a, b) => b.dataset.new - a.dataset.new, popular: (a, b) => (counts[`${K.key}:${b.dataset.sk}`] || 0) - (counts[`${K.key}:${a.dataset.sk}`] || 0), cheap: (a, b) => (+a.dataset.price || Infinity) - (+b.dataset.price || Infinity), dear: (a, b) => b.dataset.price - a.dataset.price, name: (a, b) => nameOf(a).localeCompare(nameOf(b)) };
-    tiles.sort(sort === 'rarity' ? (a, b) => gi(groupOf(a)) - gi(groupOf(b)) || b.dataset.price - a.dataset.price : by[sort]);
+    // Sacha (2026-11-11) : « je ne vois pas dans le shop le fond d'écran firework ». Trié par prix, un nouvel objet tombait
+    // au milieu de sa rareté, caché sous « Show more ». Les objets ajoutés récemment passent en tête de leur groupe.
+    // « added » (date AAAA-MM-JJ dans js/shop.js) : l'ordre des listes n'est pas chronologique (les fonds de Noël sont à la
+    // fin). Ajouté il y a moins de 14 jours = en tête.
+    const newest = new Set(tiles.filter(t => t.dataset.added && Date.now() - Date.parse(t.dataset.added) < 14 * 86400e3));
+    tiles.sort(sort === 'rarity' ? (a, b) => gi(groupOf(a)) - gi(groupOf(b)) || newest.has(b) - newest.has(a) || b.dataset.price - a.dataset.price : by[sort]);
     fixed.forEach(t => grid.append(t));
     for (const t of tiles) { t.classList.toggle('shp-off', !keep(t)); t.classList.remove('shp-fold'); grid.append(t); }
     const shown = tiles.filter(t => !t.hidden && keep(t));
@@ -5549,6 +6236,15 @@
         head.className = 'shp-group';
         head.innerHTML = `<h3>${label}</h3><span class="panel-note"><span class="mono">${fmt(list.length)}</span> · <span>${sub}</span></span>${list.length > cap + 1 && !searching ? `<button type="button" class="shp-more" data-g="${key}">${shpOpen.has(key) ? 'Show less' : `See all ${fmt(list.length)} →`}</button>` : ''}`;
         grid.insertBefore(head, list[0]);
+        // signalé par Gray alt (2026-11-11) : « I can only see like 30 skins ». Sur téléphone, chaque groupe montre deux
+        // rangées (24 skins sur 168) et le seul « See all » était en haut à droite du groupe, peu visible. Un bouton large
+        // sous la dernière tuile montrée dit combien il en reste, là où l'œil arrive en faisant défiler.
+        if (fold) {
+          const more = document.createElement('div');
+          more.className = 'shp-unfold';
+          more.innerHTML = `<button type="button" class="btn" data-g="${key}">Show ${fmt(list.length - cap)} more ↓</button>`;
+          list[cap - 1].after(more);
+        }
       }
     }
     if (!shown.length) { const n = document.createElement('div'); n.className = 'empty own-empty'; n.textContent = shopQuery.trim() ? 'Nothing matches your search' : 'Nothing here with these filters'; grid.append(n); }
@@ -5571,6 +6267,7 @@
       : owned ? `<button class="btn shp-cta" data-skin-equip="${k.id}">Equip</button>`
       : k.id === 'supporter' ? '<button class="btn shp-cta" data-fund>💗 Contribute to get it</button>'
       : k.id === 'fisher' ? '<a class="btn shp-cta" href="https://pechadophin.vercel.app/" target="_blank" rel="noopener" data-fish-out>🎣 Play Canne &amp; Dauphins</a>'
+      : Shop.exclusive(k) ? `<button class="btn shp-cta" data-road-go>${roadTag(k)}</button>` // XP Road (2026-11-11) : jamais en vente
       : k.caseOnly ? `<button class="btn" data-case-go>${Shop.caseById.get(k.caseOnly).emoji} ${esc(Shop.caseById.get(k.caseOnly).name)} only · ${+(k.chance * 100).toFixed(2)}%</button>`
       : ended ? '<span class="skin-state">No longer for sale</span>'
       : state.guest ? `<a class="btn shp-cta" href="#/" data-sheet-roll>🎲 Roll to earn 🪙 ${fmt(k.price)}</a>` // visiteur sans compte
@@ -5587,8 +6284,8 @@
       <div class="shp-sheet" style="--rar:${r.color}">
         <div class="shp-sheet-pv">${withLever(`<div class="num-card lg${skinClass(k.id)}${finClass(lv)}" data-tier="${k.premium ? 'mythic' : 'rare'}">${slotsHTML('235711')}${finLayers(lv)}</div>`, k.id)}</div>
         <h2>${k.emoji} ${esc(k.name)}</h2>
-        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${k.premium ? '<span>✨ Animated</span>' : ''}${k.until ? `<span>⏳ Limited</span>` : ''}${ideaCredit(k)}${k.price ? ownTag('skins', k.id) : ''}</div>
-        <p class="shp-text">${esc(k.desc)}</p>
+        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${Shop.exclusive(k) ? '<span>🛣️ Exclusive</span>' : ''}${k.premium ? '<span>✨ Animated</span>' : ''}${k.until ? `<span>⏳ Limited</span>` : ''}${ideaCredit(k)}${k.price || Shop.exclusive(k) ? ownTag('skins', k.id) : ''}</div>
+        <p class="shp-text">${esc(k.desc)}</p>${Shop.exclusive(k) && !owned ? `<p class="shp-text xr-how">${roadHow(k)}</p>` : ''}
         ${fisherSteps}
         <div class="shp-actions">${k.id !== 'classic' ? `<button class="btn ghost" data-skin-preview="${k.id}">▶ Preview</button>` : ''}${main}</div>
         <div class="shp-fins"><h4>Finishes <span class="panel-note">${owned ? 'a material on top of this skin, one after the other · looks only' : 'unlock them once this skin is yours · looks only'}</span></h4><div class="shp-fin-row">${fins}</div></div>
@@ -5599,6 +6296,7 @@
         const preview = e.target.closest('[data-skin-preview]');
         if (preview) { previewSkin(preview.dataset.skinPreview); return; }
         if (e.target.closest('[data-case-go]')) { closeModal(); const t = $('#shop-tabs [data-shop-tab="cases"]'); if (t) t.click(); window.scrollTo(0, 0); return; }
+        if (e.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
         if (e.target.closest('[data-fish-google]')) { openSettings(); return; }
         if (e.target.closest('[data-sheet-roll]')) { closeModal(); return; } // le lien mène à l'écran de tirage
         if (e.target.closest('[data-fish-out]')) { Online.request('/api/site', { local: true, method: 'POST', keepalive: true, body: JSON.stringify({ action: 'out', to: 'pechadophin' }) }).catch(() => {}); return; }
@@ -5827,7 +6525,7 @@
             <div class="crash-screen" id="cr-screen" data-state="idle" data-mode="fish"><canvas id="cr-canvas" width="640" height="260"></canvas><canvas id="fish-canvas" width="256" height="144" aria-label="A fisherman on a pier"></canvas><b class="mono" id="cr-mult">1.00×</b></div>
             <div class="actions" style="justify-content:center"><button class="btn shp-cta small" id="cr-go">Start</button></div>
             <p class="panel-note g-result" id="cr-result"></p>
-            <p class="panel-note fish-collab" id="fish-collab">🎣 Collab with <a href="https://pechadophin.vercel.app/" target="_blank" rel="noopener" data-no-i18n>Canne &amp; Dauphins</a> by L'taleshy &amp; cocobat · the deeper the line, the bigger the dolphin, but watch out for the shark</p>
+            <p class="panel-note fish-collab" id="fish-collab">🎣 Collab with <a href="https://pechadophin.vercel.app/" target="_blank" rel="noopener" data-no-i18n>Canne &amp; Dauphins</a> by L'taleshy &amp; cocobat · the deeper the line, the bigger the dolphin, but watch out for the shark<span> · </span><a class="fish-video" href="media/pechadophin-trailer.mp4" data-trailer="fish">🎬 Video</a></p>
           </div>
           <div class="panel g-game" data-game="flip">
             <div class="panel-head"><h3 class="panel-title">Coin flip</h3><span class="panel-note">double or nothing · ×1.9 per win · up to 7 wins in a row</span></div>
@@ -6450,7 +7148,9 @@
         const label = `${Chess.sqName(i)}${p ? ` ${Chess.colorOf(p) === 'w' ? 'white' : 'black'} ${CH_NAME[p.toLowerCase()]}` : ''}`;
         out += `<button class="${cls}" data-sq="${i}" aria-label="${label}" data-no-i18n>${p ? chGlyph(p) : ''}${x === 0 ? `<i class="ch-rk">${r + 1}</i>` : ''}${y === 7 ? `<i class="ch-fl">${'abcdefgh'[f]}</i>` : ''}</button>`;
       }));
-      const promo = CH.promo ? `<div class="ch-promo" role="dialog" aria-label="Promote to">${['q', 'r', 'b', 'n'].map(k => `<button data-ch="promo" data-v="${k}" aria-label="${CH_NAME[k]}">${chGlyph(me === 'w' ? k.toUpperCase() : k)}</button>`).join('')}</div>` : '';
+      // ✕ pour annuler la promotion (idée de We luv u bee, 2026-11-08 : « make it so you can cancel the promoting pawn
+      // choice, lost me the game ») ; Échap et un clic sur l'échiquier l'annulent aussi.
+      const promo = CH.promo ? `<div class="ch-promo" role="dialog" aria-label="Promote to">${['q', 'r', 'b', 'n'].map(k => `<button data-ch="promo" data-v="${k}" aria-label="${CH_NAME[k]}">${chGlyph(me === 'w' ? k.toUpperCase() : k)}</button>`).join('')}<button class="ch-promo-x" data-ch="promo-x" aria-label="Cancel" title="Cancel">✕</button></div>` : '';
       return `<div class="ch-board${g.mine ? ' ch-live' : ''}">${out}</div>${promo}`;
     }
     // Pendule affichée : celle du serveur, moins le temps écoulé depuis sa réponse pour le camp au trait.
@@ -6653,6 +7353,12 @@
       if (b.s.turn !== b.me) chBotThink();
     }
     // Un coup du joueur (bot ou adversaire réel). Contre un joueur, on l'affiche tout de suite et le serveur tranche.
+    // Annuler la promotion : aucun coup joué ni envoyé, le pion reste sélectionné (on peut choisir une autre case).
+    function chPromoCancel() { if (!CH.promo) return; CH.promo = null; chDraw(); }
+    // Échap annule aussi. Un seul écouteur : celui du rendu précédent de la page est retiré (CH survit aux rendus).
+    if (CH.onKey) document.removeEventListener('keydown', CH.onKey);
+    CH.onKey = e => { if (e.key === 'Escape' && CH.promo && chBody && chBody.isConnected) { e.preventDefault(); chPromoCancel(); } };
+    document.addEventListener('keydown', CH.onKey);
     function chMove(m) {
       const g = chGame();
       if (!g || !g.mine) return;
@@ -6667,7 +7373,8 @@
       const sq = e.target.closest('[data-sq]');
       if (sq) {
         const g = chGame();
-        if (!g || !g.mine || CH.promo) return;
+        if (!g || !g.mine) return;
+        if (CH.promo) { chPromoCancel(); return; } // un clic ailleurs sur l'échiquier annule la promotion
         const i = Number(sq.dataset.sq), legal = Chess.moves(g.s);
         const hits = CH.sel >= 0 ? legal.filter(m => m.from === CH.sel && m.to === i) : [];
         if (hits.length > 1) { CH.promo = { from: CH.sel, to: i }; chDraw(); return; } // promotion : choisir la pièce
@@ -6683,6 +7390,7 @@
       if (op === 'side') { CH.side = b.dataset.v; chDraw(true); return; }
       if (op === 'stake') { CH.stake = Number(b.dataset.v); chDraw(true); return; }
       if (op === 'tc') { CH.tc = b.dataset.v; chDraw(true); return; }
+      if (op === 'promo-x') { chPromoCancel(); return; }
       if (op === 'promo') { const g = chGame(), p = CH.promo, m = g && p && Chess.moves(g.s).find(x => x.from === p.from && x.to === p.to && x.promo === b.dataset.v); if (m) chMove(m); return; }
       if (op === 'bot' || op === 'again') { chBotStart(); return; }
       if (op === 'undo') { chBotUndo(); return; }
@@ -7825,9 +8533,9 @@
   function shpWallTile(w, state) {
     const owned = (state.walls || []).includes(w.id), on = state.wall === w.id, r = Shop.rarityOf(w.id, true);
     const foot = on ? '<span class="shp-eq">✓ Equipped</span>' : owned ? '<span class="shp-have">Owned</span>'
-      : w.supporter ? '<span class="shp-note">💗 Supporters</span>' : w.until && Date.now() >= Date.parse(w.until) ? '<span class="shp-note">No longer for sale</span>'
+      : w.supporter ? '<span class="shp-note">💗 Supporters</span>' : Shop.exclusive(w) ? `<span class="shp-note xr-tag">${roadTag(w)}</span>` : w.until && Date.now() >= Date.parse(w.until) ? '<span class="shp-note">No longer for sale</span>'
       : `<span class="shp-price mono${state.coins >= w.price ? '' : ' short'}">🪙 ${fmt(w.price)}</span>`;
-    return `<div class="shp-tile wall${on ? ' equipped' : ''}" role="button" tabindex="0" data-sk="${w.id}" data-have="${owned ? 1 : 0}" data-rar="${r.name}"${w.premium ? ' data-anim' : ''}${w.idea ? ' data-pidea' : ''} data-price="${w.price || 0}" data-new="${WALL_ORDER.get(w.id) || 0}" style="--rar:${r.color}">
+    return `<div class="shp-tile wall${on ? ' equipped' : ''}" role="button" tabindex="0" data-sk="${w.id}" data-have="${owned ? 1 : 0}" data-rar="${r.name}"${Shop.exclusive(w) ? ' data-road' : ''}${w.premium ? ' data-anim' : ''}${w.idea ? ' data-pidea' : ''} data-price="${w.price || 0}" data-new="${WALL_ORDER.get(w.id) || 0}"${w.added ? ` data-added="${w.added}"` : ''} style="--rar:${r.color}">
       <span class="shp-pv"><span class="wall-preview wp wp-${w.id}" aria-hidden="true"></span></span>
       <span class="skin-name"><b>${w.emoji} ${esc(w.name)}</b><span class="shp-desc">${esc(w.desc)} ${esc(w.idea || '')}</span></span>
       <span class="shp-foot">${foot}<span class="shp-marks">${tileOwn('walls', w.id)}${w.premium ? '<i title="Reacts to your rolls">✨</i>' : ''}${w.idea ? '<i title="Player idea">💡</i>' : ''}</span></span>
@@ -7842,6 +8550,7 @@
     const main = on ? '<span class="skin-state">✓ Equipped</span>'
       : owned ? `<button class="btn shp-cta" data-wall-use="${w.id}">Use</button>`
       : w.supporter ? '<button class="btn shp-cta" data-fund>💗 Contribute to get it</button>'
+      : Shop.exclusive(w) ? `<button class="btn shp-cta" data-road-go>${roadTag(w)}</button>` // XP Road (2026-11-11)
       : w.until && Date.now() >= Date.parse(w.until) ? '<span class="skin-state">No longer for sale</span>'
       : state.guest ? `<a class="btn shp-cta" href="#/" data-sheet-roll>🎲 Roll to earn 🪙 ${fmt(w.price)}</a>`
       : `<button class="btn shp-cta${state.coins >= w.price ? '' : ' disabled'}" data-wall-buy="${w.id}">Buy · 🪙 ${fmt(w.price)}</button>`;
@@ -7849,14 +8558,15 @@
       <div class="shp-sheet" style="--rar:${r.color}">
         <div class="shp-sheet-pv"><span class="wall-preview wp wp-${w.id} shp-wall-big" aria-hidden="true"></span></div>
         <h2>${w.emoji} ${esc(w.name)}</h2>
-        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${w.premium ? '<span>✨ Reacts to your rolls</span>' : ''}${w.until ? '<span>⏳ Limited</span>' : ''}${ideaCredit(w)}${ownTag('walls', w.id)}</div>
-        <p class="shp-text">${esc(w.desc)}</p>
+        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${Shop.exclusive(w) ? '<span>🛣️ Exclusive</span>' : ''}${w.premium ? '<span>✨ Reacts to your rolls</span>' : ''}${w.until ? '<span>⏳ Limited</span>' : ''}${ideaCredit(w)}${ownTag('walls', w.id)}</div>
+        <p class="shp-text">${esc(w.desc)}</p>${Shop.exclusive(w) && !owned ? `<p class="shp-text xr-how">${roadHow(w)}</p>` : ''}
         <div class="shp-actions"><button class="btn ghost" data-wall-try="${w.id}">▶ Full-screen preview</button>${main}</div>
       </div>`, m => {
       m.classList.add('shp-modal');
       paintOwners(); Owners.load().then(() => paintOwners()).catch(() => {});
       m.addEventListener('click', async e => {
         if (e.target.closest('[data-wall-try]')) { closeModal(); tryWallpaper(w.id, state); return; }
+        if (e.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
         if (e.target.closest('[data-sheet-roll]')) { closeModal(); return; }
         const buy = e.target.closest('[data-wall-buy]'), use = e.target.closest('[data-wall-use]'), btn = buy || use;
         if (!btn || btn.disabled) return;
@@ -7883,7 +8593,7 @@
     const bar = document.createElement('div');
     bar.className = 'wall-try-bar';
     bar.innerHTML = `<b>${item.emoji} ${esc(item.name)}</b>
-      ${on ? '<span class="skin-state">Equipped</span>' : owned ? `<button class="btn" data-wall="${id}">Use</button>` : item.supporter ? '<button class="btn" data-fund>💗 Contribute to get it</button>' : `<button class="btn${state.coins >= item.price ? '' : ' disabled'}" data-wall-buy="${id}">🪙 ${fmt(item.price)}</button>`}
+      ${on ? '<span class="skin-state">Equipped</span>' : owned ? `<button class="btn" data-wall="${id}">Use</button>` : item.supporter ? '<button class="btn" data-fund>💗 Contribute to get it</button>' : Shop.exclusive(item) ? `<span class="shp-note xr-tag">${roadTag(item)}</span>` : `<button class="btn${state.coins >= item.price ? '' : ' disabled'}" data-wall-buy="${id}">🪙 ${fmt(item.price)}</button>`}
       <button class="btn ghost" data-wall-close>Close</button>`;
     document.body.append(bar);
     const end = () => { bar.remove(); document.documentElement.classList.remove('wall-trying'); removeEventListener('keydown', onKey); paintWallpaper(); };
@@ -8050,9 +8760,10 @@
       <div class="skin-tile emote-tile${state.emotes.includes(e.id) ? ' owned' : ''}" data-have="${state.emotes.includes(e.id) ? 1 : 0}">
         ${emoteHTML(e.id)}
         <div class="skin-name"><b data-no-i18n>${esc(e.name)}</b>${ownTag('emotes', e.id)}</div>
-        ${state.emotes.includes(e.id) ? '<span class="skin-state">Owned</span>' : e.supporter ? '<button class="btn" data-fund>💗 Contribute to get it</button>' : `<button class="btn${state.coins >= e.price ? '' : ' disabled'}" data-emote-buy="${e.id}">🪙 ${fmt(e.price)}</button>`}
+        ${state.emotes.includes(e.id) ? '<span class="skin-state">Owned</span>' : e.supporter ? '<button class="btn" data-fund>💗 Contribute to get it</button>' : Shop.exclusive(e) ? `<button type="button" class="btn xr-tag" data-road-go>${roadTag(e)}</button>` : `<button class="btn${state.coins >= e.price ? '' : ' disabled'}" data-emote-buy="${e.id}">🪙 ${fmt(e.price)}</button>`}
       </div>`).join('');
     grid.onclick = async ev => {
+      if (ev.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
       const btn = ev.target.closest('[data-emote-buy]');
       if (!btn || btn.disabled) return;
       const item = Shop.emoteById.get(btn.dataset.emoteBuy);
@@ -8082,6 +8793,8 @@
     previewSound.last = tier === 'epic' ? '' : id;
     soundDemo = at.map((t, i) => setTimeout(() => Sound.play('lock', i === 5 ? { i, final: 1, pack } : { i, pack }), 120 + t))
       .concat(setTimeout(() => Sound.play('tier', { tier, pack }), 120 + 1250 + 650));
+    // Gravel (route XP, 2026-11-11) : on entend aussi ses pas, pendant que les chiffres tournent.
+    if ((Sound.TICKS || []).includes(id)) for (let t = 30; t < 1250; t += 55) soundDemo.push(setTimeout(() => Sound.tick({ pack }), 120 + t));
     if (Store.settings.sound === 'off') toast('Sound is off: turn it on with 🔊 at the top');
   }
   function drawSounds(state) {
@@ -8092,15 +8805,17 @@
     grid.innerHTML = Shop.SOUNDS.map(p => `
       <div class="skin-tile sound-tile${mine(p.id) ? ' owned' : ''}${on === p.id ? ' equipped' : ''}" data-have="${mine(p.id) ? 1 : 0}">
         <div class="sound-icon" aria-hidden="true">${p.emoji}</div>
-        <div class="skin-name"><b data-no-i18n>${esc(p.name)}</b><span>${esc(p.desc)}</span>${p.price ? ownTag('sounds', p.id) : ''}</div>
+        <div class="skin-name"><b data-no-i18n>${esc(p.name)}</b><span>${esc(p.desc)}</span>${p.price || Shop.exclusive(p) ? ownTag('sounds', p.id) : ''}</div>
         <button class="btn sound-play" data-sound-play="${p.id}" aria-label="Preview ${esc(p.name)}">▶ Preview</button>
         ${on === p.id ? '<span class="skin-state">In use</span>'
           : mine(p.id) ? `<button class="btn" data-sound-use="${p.id}">Use</button>`
+          : Shop.exclusive(p) ? `<button type="button" class="btn xr-tag" data-road-go>${roadTag(p)}</button>`
           : `<button class="btn${state.coins >= p.price ? '' : ' disabled'}" data-sound-buy="${p.id}">🪙 ${fmt(p.price)}</button>`}
       </div>`).join('');
     grid.onclick = async ev => {
       const play = ev.target.closest('[data-sound-play]');
       if (play) { previewSound(play.dataset.soundPlay); return; }
+      if (ev.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
       const btn = ev.target.closest('[data-sound-buy], [data-sound-use]');
       if (!btn || btn.disabled) return;
       const buy = !!btn.dataset.soundBuy, item = Shop.soundById.get(btn.dataset.soundBuy || btn.dataset.soundUse);
@@ -8194,10 +8909,33 @@
     grid.innerHTML = [
       tile(state.skin, Shop.MATCH, '🔗 Match my skin', 'Follows the skin you have equipped', equip(Shop.MATCH)),
       ...Shop.BUTTONS.map(b => tile(b.id, b.id, `${b.emoji} ${esc(b.name)}`, esc(b.desc), state.buttons.includes(b.id) ? equip(b.id)
+        : Shop.exclusive(b) ? `<button type="button" class="btn xr-tag" data-road-go>${roadTag(b)}</button>`
         : `<button class="btn${state.coins >= b.price ? '' : ' disabled'}" data-gen-buy="${b.id}">🪙 ${fmt(b.price)}</button>`, state.buttons.includes(b.id) ? 1 : 0, ownTag('buttons', b.id))),
       ...mine.map(k => tile(k.id, k.id, `${k.emoji} ${esc(k.name)}`, 'Comes with your skin', equip(k.id))),
     ].join('') + (locked ? `<p class="panel-note shop-more">🔒 ${locked} more buttons come with skins you do not own yet: every skin brings its own button.</p>` : '');
+    // signalé par JJJelly (2026-11-11) : « Ocean » équipé ici, « Christmas Morning » équipé dans Featured, et le tirage
+    // avec le bouton Ocean mais l'animation de Christmas Morning. Ce n'est pas un double bouton : Featured montre le skin
+    // (la carte du nombre, acheté = équipé avec « Equip what you buy »), ici c'est le bouton, choisi à part (Equip sur le
+    // bouton d'Ocean) et qui ne suit plus le skin. Quand les deux diffèrent, on le dit au-dessus de la grille, avec les
+    // deux façons de les remettre d'accord en un clic (le serveur ne change plus ce cas tout seul : api/shop.js followSkin).
+    const now = $('#d-btn-now');
+    if (now) {
+      const look = Shop.buttonLook(state.button, state.skin, state.owned, state.buttons), sk = Shop.byId.get(Shop.resolve(state.skin));
+      const bt = Shop.buttonById.get(look) || Shop.byId.get(look), btSkin = Shop.byId.has(look) && state.owned.includes(look);
+      now.hidden = !!state.guest || state.button === Shop.MATCH || !sk || !bt || look === Shop.resolve(state.skin);
+      if (!now.hidden) now.innerHTML = `<span>🎨 Skin:</span> <b>${sk.emoji} ${esc(sk.name)}</b> · <span>🔘 Button:</span> <b>${bt.emoji} ${esc(bt.name)}</b><br><span>They are separate: the skin is the card of your number, the button is what you press.</span>
+        <span class="shp-btn-fix"><button type="button" class="btn small" data-btn-fix="match">🔗 Use the ${sk.emoji} ${esc(sk.name)} button</button>${btSkin ? `<button type="button" class="btn small" data-btn-fix="skin">🎨 Use the ${bt.emoji} ${esc(bt.name)} skin</button>` : ''}</span>`;
+      now.onclick = async e => {
+        const b = e.target.closest('[data-btn-fix]'); if (!b || b.disabled) return;
+        b.disabled = true;
+        try {
+          drawShop(b.dataset.btnFix === 'match' ? await Online.shopAction('button', undefined, { button: Shop.MATCH }) : await Online.shopAction('equip', look));
+          toast(b.dataset.btnFix === 'match' ? 'Your button now follows your skin' : `${bt.emoji} ${bt.name} equipped`);
+        } catch (err) { b.disabled = false; toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again'); }
+      };
+    }
     grid.onclick = async e => {
+      if (e.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
       const buy = e.target.closest('[data-gen-buy]'), eq = e.target.closest('[data-gen-equip]');
       const btn = buy || eq;
       if (!btn || btn.disabled) return;
@@ -9161,7 +9899,7 @@
       box.innerHTML = panel('Muted players', `${fmt(d.mutes.length)} right now`, d.mutes.length ? d.mutes.map(m => `<div class="o-report gc-mute-row"><div class="gc-mute-main"><div class="o-report-head">${who(m.name)}<span class="panel-note">${until(m.until)} · by <span data-no-i18n>${esc(m.by)}</span> · ${relTime(m.t)}</span></div>${why(m)}</div>${d.readOnly ? '' : `<button class="btn ghost small" data-gc-unmute="${esc(m.name)}">🔊 Unmute</button>`}</div>`).join('') : '<div class="empty">Nobody is muted.</div>')
         + panel('Mute history', 'mutes that ended or that you lifted, newest first', hist.length ? hist.map(m => `<div class="o-report gc-mute-row"><div class="gc-mute-main"><div class="o-report-head">${who(m.name)}<span class="panel-note">by <span data-no-i18n>${esc(m.by)}</span> · ${relTime(m.t)}${m.lift ? ` · <b>lifted by <span data-no-i18n>${esc(m.lift.by)}</span></b>` : ''}</span></div>${why(m)}</div></div>`).join('') : '<div class="empty">No mute yet.</div>')
         // Surveillance automatique (Sacha, 2026-11-10) : ce que le filtre a refusé, tous chats confondus. Créateur seulement.
-        + panel('Caught by the filter', 'refused messages, newest first · 5 in 10 minutes = automatic 10-minute mute', (d.flags || []).length ? d.flags.map(f => `<div class="o-report"><div class="o-report-head">${who(f.name)}<span class="panel-note">${esc(f.where)} · ${f.why === 'personal' ? 'personal info' : f.why === 'link' ? 'link' : 'rude word'} · ${relTime(f.t)}</span></div><p class="o-report-text" data-no-i18n>${esc(f.text)}</p></div>`).join('') : '<div class="empty">Nothing refused yet.</div>')
+        + panel('Caught by the filter', 'refused messages, newest first · 5 in 10 minutes = automatic 10-minute mute', (d.flags || []).length ? d.flags.map(f => `<div class="o-report"><div class="o-report-head">${who(f.name)}<span class="panel-note">${esc(f.where)} · ${f.why === 'personal' ? 'personal info' : f.why === 'phone' ? 'phone-like number (no strike)' : f.why === 'link' ? 'link' : 'rude word'} · ${relTime(f.t)}</span></div><p class="o-report-text" data-no-i18n>${esc(f.text)}</p></div>`).join('') : '<div class="empty">Nothing refused yet.</div>')
         + (d.readOnly ? '' : panel('About me', 'clear the "About me" line of a player\'s profile', '<form class="im-add bio-clear-form"><input class="input" name="name" placeholder="Player name" maxlength="20" autocomplete="off"><button class="btn">🗑️ Clear</button></form>'))
         // Code de récupération (2026-11-03) : pour un joueur qui a perdu son compte (appareil effacé, ni Google ni mot de passe).
         + (d.readOnly ? '' : panel('Account recovery', 'a one-time code (7 days) that gives a lost player back to whoever types it in ⚙️ Settings. Only send it after checking it is really them.', '<form class="im-add recover-form"><input class="input" name="name" placeholder="Old player name" maxlength="20" autocomplete="off"><button class="btn">🔑 Create a code</button></form><p class="panel-note mono" id="recover-out" data-no-i18n></p>')
@@ -9498,6 +10236,17 @@
 
   // ---------------------------------------------------------------- amis
   let friendsTimer = 0;
+  // Signalé par 123 (2026-11-11) : « pressing the small x when removing people from a clan or your friends list sometimes
+  // does not work ». La liste d'amis se relit toutes les 15 s et le serveur la trie par présence (en ligne, AFK, dernier
+  // tirage) : les lignes changeaient de place entre le moment où on visait le ✕ et le toucher (on touchait le ✕ d'un
+  // autre ami, ou le vide), et une relecture tombée entre l'appui et le relâchement remplaçait le bouton (le clic était
+  // perdu). Maintenant une relecture automatique garde l'ordre affiché (les nouveaux amis vont en bas ; l'ordre se refait
+  // à l'ouverture de la page et après chaque action), et attend qu'aucun doigt ne soit posé sur la liste ni aucune
+  // fenêtre ouverte.
+  let friendsOrder = null, friendsDown = false, friendsUp = 0;
+  const friendsPressed = () => friendsDown || Date.now() - friendsUp < 700 || !!$('#modal-root').firstChild;
+  const friendsRelease = () => { if (friendsDown) { friendsDown = false; friendsUp = Date.now(); } };
+  document.addEventListener('pointerup', friendsRelease); document.addEventListener('pointercancel', friendsRelease);
   // Page Me (menu regroupé, demandé par Sacha, 2026-10-29) : le résumé « My profile » qui était en haut de Profile &
   // Friends (niveau et récompenses, XP, meilleur tirage, rang, lien Discord, réglages), à côté de Badges, Stats et History.
   function renderMe() {
@@ -9509,11 +10258,12 @@
           <div class="panel-head"><h3 class="panel-title">Summary</h3><span class="panel-note" data-no-i18n>${esc(Store.player.name)}</span></div>
           <div class="me-row" id="f-me-body"><div class="empty">Loading…</div></div>
           <div class="discord-link" id="f-discord"></div>
-          <div class="actions"><a class="btn-roll small" href="${profileHref(Store.player.name)}">Open my public profile</a><button class="btn" id="f-settings">⚙️ Edit profile &amp; settings</button></div>
+          <div class="actions"><a class="btn-roll small" href="${profileHref(Store.player.name)}">Open my public profile</a><button class="btn" id="f-skin" type="button">🎨 Change skin</button><button class="btn" id="f-settings">⚙️ Edit profile &amp; settings</button></div>
         </div>` : `<div class="panel"><div class="empty">Roll once and pick a player name to start your profile.</div><div class="actions" style="display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap"><a class="btn-roll small" href="#/">Go roll</a><button class="btn" id="f-settings">⚙️ Settings</button></div></div>`}
       </div>`;
     // Mon profil, en résumé (fusion des onglets Profil et Amis, 2026-10-16).
     if ($('#f-settings')) $('#f-settings').addEventListener('click', openSettings);
+    if ($('#f-skin')) $('#f-skin').addEventListener('click', () => openSkinPicker()); // idée de Jacksonw, 2026-11-09
     if ($('#f-discord')) drawDiscordLink();
     // signalé par Kag (2026-11-09) : en mode difficile, le résumé montrait les chiffres du mode normal. Comme le profil
     // public : le commun (niveau, titre) du mode normal ; tirages, XP, meilleur tirage et rang du mode en cours.
@@ -9533,9 +10283,16 @@
       // Le niveau détaillé (récompenses en attente) vient des quêtes : la tuile ouvre la route, et signale ce qu'il y a à prendre.
       Online.quests().then(q => {
         const btn = $('#f-level'); if (!btn || !q.level) return;
-        if (q.level.pending) { btn.classList.add('ready'); $('#f-level-sub').textContent = `🎁 ${q.level.pending} reward${q.level.pending > 1 ? 's' : ''} to claim`; }
-        btn.onclick = () => openLevelRoad(q.level);
-        document.addEventListener('rng:level', e => { if ($('#f-level')) { btn.classList.remove('ready'); $('#f-level-sub').textContent = '🛣️ See all rewards'; btn.onclick = () => openLevelRoad(e.detail.level); } }, { once: true });
+        // Section XP (2026-11-11) : la tuile dit aussi quand une renaissance est prête (elle n'est plus sur la page Roll).
+        const paint = lv => {
+          const rbReady = lv.rebirth && lv.rebirth.ready;
+          btn.classList.toggle('ready', xpReady(lv));
+          $('#f-level-sub').textContent = lv.pending ? `🎁 ${lv.pending} reward${lv.pending > 1 ? 's' : ''} to claim` : rbReady ? '🔥 Rebirth ready' : '🛣️ See all rewards';
+          btn.onclick = () => openLevelRoad(lv);
+        };
+        paint(q.level);
+        const follow = e => { if (!btn.isConnected) { document.removeEventListener('rng:level', follow); return; } paint(e.detail.level); };
+        document.addEventListener('rng:level', follow);
       }).catch(() => {});
     }).catch(() => { const box = $('#f-me-body'); if (box) box.innerHTML = '<div class="empty">Roll once to start your profile.</div>'; });
   }
@@ -9557,6 +10314,8 @@
     $('#f-add').addEventListener('submit', e => { e.preventDefault(); friendAction('add', $('#f-name').value.trim()); });
     // Voir le profil d'un joueur sans lui envoyer de demande (idée de Paul, 2026-11-05).
     $('#f-view').addEventListener('click', () => { const n = $('#f-name').value.trim(); if (n) location.hash = profileHref(n); else $('#f-name').focus(); });
+    friendsOrder = null;
+    $('#f-body').addEventListener('pointerdown', () => { friendsDown = true; });
     $('#f-body').addEventListener('click', e => {
       const by = e.target.closest('[data-flb]'); // classement entre amis : XP, aujourd'hui, meilleur tirage, tirages
       if (by) { friendsBoardBy = by.dataset.flb; if (friendsState) drawFriends(friendsState); return; }
@@ -9827,7 +10586,8 @@
       toast([404, 422].includes(err.status) ? err.message : 'Friends unavailable right now, try again');
     }
   }
-  async function drawFriends(state) {
+  // poll : relecture automatique (ordre gardé, attend la fin d'un appui) ; sinon ouverture de la page ou action du joueur.
+  async function drawFriends(state, poll = false) {
     clearTimeout(friendsTimer);
     const body = $('#f-body');
     if (!body) return;
@@ -9836,6 +10596,12 @@
       try { state = await Online.friends(); } catch (err) { body.innerHTML = '<div class="empty">Friends unavailable right now.</div>'; return; }
       if (currentView !== 'friends' || !$('#f-body')) return;
     }
+    if (poll && friendsPressed()) { friendsTimer = setTimeout(() => { if (currentView === 'friends') drawFriends(state, true); }, 800); return; }
+    if (poll && friendsOrder) {
+      const at = new Map(friendsOrder.map((n, i) => [n, i]));
+      state = { ...state, friends: state.friends.map((f, i) => [f, at.has(f.name) ? at.get(f.name) : 1e6 + i]).sort((a, b) => a[1] - b[1]).map(x => x[0]) };
+    }
+    friendsOrder = state.friends.map(f => f.name);
     friendsState = state;
     const btn = (action, name, label, cls = 'btn') => `<button class="${cls}" data-fr="${action}" data-name="${esc(name)}">${label}</button>`;
     const received = (state.gift && state.gift.received) || [];
@@ -9863,7 +10629,7 @@
         <div class="panel stats-sep"><div class="panel-head"><h3 class="panel-title">Gifts received</h3></div>
           ${received.map(x => `<div class="friend-row"><a class="player-link" href="${profileHref(x.name)}">${esc(x.name)}</a><span class="panel-note">🪙 ${fmt(x.amount)} · ${relTime(x.t)}</span></div>`).join('')}
         </div>` : ''}`);
-    if (!document.hidden) friendsTimer = setTimeout(() => { if (currentView === 'friends') drawFriends(); }, 15000);
+    if (!document.hidden) friendsTimer = setTimeout(() => { if (currentView === 'friends') drawFriends(undefined, true); }, 15000);
   }
 
   function roomError(err, retry) {
@@ -10512,7 +11278,7 @@
     return pills.join('');
   }
 
-  const skinSig = d => d.players.map(p => p.skin || '').join('|');
+  const skinSig = d => d.players.map(p => `${p.skin || ''}:${p.fin || 0}`).join('|'); // finition comprise (Kalamy, 2026-11-11)
   // Retire les séquences de skin encore affichées dans la salle (manche précédente).
   const FX_CARDS = 4; // nombre de cartes animées en même temps dans un duel
   function clearRoomFx() {
@@ -10584,7 +11350,9 @@
     stage.innerHTML = stageHTML(r, true);
     Room.skinSig = skinSig(d);
     const cards = sides.map((x, j) => $(`#rc-${j}`));
-    cards.forEach(c => { c.innerHTML = Array.from({ length: slotCount }, () => '<span class="slot spinning">0</span>').join(''); });
+    // Les calques de finition (.sk-fin) restent sur la carte : ce innerHTML les effaçait, et la finition disparaissait dès
+    // la 1re manche (« les améliorations de skin ne s'affichent pas en duel », Kalamy, 2026-11-11).
+    cards.forEach((c, j) => { c.innerHTML = Array.from({ length: slotCount }, () => '<span class="slot spinning">0</span>').join('') + finLayers(d.players[j] && d.players[j].fin); });
     const slots = cards.map(c => Array.from(c.querySelectorAll('.slot')));
     const padded = sides.map(x => x.a.str.padStart(slotCount, '0'));
 
@@ -10622,7 +11390,7 @@
     });
     const spin = setInterval(() => {
       slots.forEach((list, j) => { for (let k = revealed; k < slotCount; k++) list[k].textContent = none[j] ? '?' : spinChar(cards[j]); });
-      if (!late && revealed < slotCount) Sound.tick({ soft: 1 });
+      if (!late && revealed < slotCount) Sound.tick({ soft: 1, pack }); // Gravel : des pas (route XP, 2026-11-11)
     }, 55);
     const at = (ms, fn) => timers.push(setTimeout(fn, Math.max(0, r.revealAt - Room.offset + ms - Date.now())));
     let clock = REVEAL.digitStart * pace;
@@ -10651,6 +11419,7 @@
       sides.forEach((x, j) => {
         if (none[j]) { $(`#rm-${j}`).innerHTML = '<span class="muted">—</span>'; return; }
         cards[j].classList.remove('neutral', 'charging');
+        if (cards[j].querySelector('.sk-fin')) cards[j].classList.add('fin-hit'); // éclat de la finition, comme en solo (Kalamy, 2026-11-11)
         cards[j].dataset.tier = x.a.tier;
         $(`#rm-${j}`).innerHTML = `${tierPill(x.a.tier)}<span class="ep-pill">0 XP</span>`;
         countUp($(`#rm-${j} .ep-pill`), 0, x.s, reducedMotion ? 0 : 700, v => `${fmt(v)} XP`);
@@ -10662,7 +11431,7 @@
     if (faked >= 0) at(clock + 2800 * pace, () => {
       // la vérité : le vrai nombre reprend sa place, avec sa rareté et ses badges
       const x = real[faked], str = x.a.str.padStart(slotCount, '0');
-      cards[faked].innerHTML = str.split('').map((c, k) => `<span class="slot${k < slotCount - x.a.str.length ? ' ghost' : ''}">${c}</span>`).join('');
+      cards[faked].innerHTML = str.split('').map((c, k) => `<span class="slot${k < slotCount - x.a.str.length ? ' ghost' : ''}">${c}</span>`).join('') + finLayers(d.players[faked].fin);
       cards[faked].dataset.tier = x.a.tier;
       $(`#rm-${faked}`).innerHTML = `${tierPill(x.a.tier)}<span class="ep-pill">${fmt(x.s)} XP</span>`;
       $(`#rb-${faked}`).innerHTML = duelBadgesHTML(x.a, x.n);
@@ -10874,31 +11643,121 @@
 
   // Feuille de route publique (idée de Phong67, 2026-10-26) : idées prévues et ajoutées depuis 30 jours, lues dans la
   // boîte à idées par le serveur (api/_roadmap.js) : pseudo et extrait court, jamais les bugs ni les idées refusées.
+  // Refonte (Sacha, 2026-11-11 : « kind of blank and really unprofessional ») : en-tête avec le chemin d'une idée et les
+  // compteurs, recherche et thèmes, deux colonnes côte à côte sur ordinateur (Prévues | Ajoutées récemment), cartes avec
+  // statut et date relative, états vides soignés et appel à proposer une idée. Les données restent celles du serveur.
+  // Thèmes devinés sur des mots du texte (une idée peut en avoir plusieurs) : un filtre « parle de », pas un classement.
+  const RM_CATS = [
+    ['skins', '🎨', 'Skins', /\bskins?\b/i],
+    ['walls', '🖼️', 'Wallpapers', /\bwallpapers?\b|\bbackgrounds?\b/i],
+    ['battle', '⚔️', 'Duels & tournaments', /\bduels?\b|\btournaments?\b|\bbattles?\b|\bwars?\b/i],
+    ['social', '💬', 'Chat & friends', /\bchat\b|\bfriends?\b|\bclans?\b|\bemojis?\b|\bmessages?\b/i],
+    ['casino', '🎰', 'Casino', /\bcasino\b|\bblackjack\b|\bpoker\b|\broulette\b|\bplinko\b/i],
+    ['badges', '🏅', 'Badges & titles', /\bbadges?\b|\bachievements?\b|\btitles?\b|\bquests?\b/i],
+    ['sound', '🔊', 'Sounds', /\bsounds?\b|\bmusic\b/i],
+  ];
+  // Sur téléphone (colonnes l'une sous l'autre), moins de cartes d'un coup : « Recently added » reste à portée de pouce.
+  const rmPage = k => (window.innerWidth < 900 ? (k === 'plan' ? 8 : 6) : (k === 'plan' ? 20 : 12));
   function renderRoadmap() {
     currentView = 'roadmap';
+    const flow = [['💡', 'Suggested', 'with the 💡 button'], ['👀', 'Checked', 'by the creator'], ['🛠️', 'Planned', 'on the list below'], ['✅', 'Added', 'in the game for everyone']];
+    const tiles = [['planned', '🛠️', 'Planned ideas'], ['recent', '✅', 'Added in 30 days'], ['total', '🏁', 'Ideas added in total'], ['votes', '▲', 'Votes from players']];
+    const skel = n => `<ul class="rm-list" aria-hidden="true">${'<li class="rm-card rm-skel"><span></span><span></span></li>'.repeat(n)}</ul>`;
     app.innerHTML = `
       <div class="page rm-page">
-        <h1 class="page-title">🗺️ Roadmap</h1>
-        <p class="panel-note rm-intro">Player ideas the creator plans to make, and the ones added in the last 30 days. Vote ▲ for the ideas you want first. Got one? Send it with the 💡 button.</p>
-        <div id="rm-body"><div class="empty">Loading…</div></div>
+        <header class="rm-hero">
+          <span class="eyebrow rm-kicker">Built with players</span>
+          <h1 class="page-title rm-title">🗺️ Roadmap</h1>
+          <p class="rm-lede">Every idea on this page came from a player. Vote ▲ for the ones you want first.</p>
+          <ol class="rm-flow">${flow.map(([ico, label, note]) => `<li class="rm-step"><span class="rm-step-ico" aria-hidden="true">${ico}</span><b>${label}</b><small>${note}</small></li>`).join('')}</ol>
+          <div class="rm-stats">${tiles.map(([k, ico, label]) => `<div class="rm-stat rm-stat-${k}"><span class="rm-stat-ico" aria-hidden="true">${ico}</span><b class="rm-stat-n mono" id="rm-n-${k}">–</b><span class="rm-stat-label">${label}</span></div>`).join('')}</div>
+        </header>
+        <div class="rm-tools" id="rm-tools" hidden>
+          <input class="input rm-search" id="rm-search" type="search" maxlength="40" autocomplete="off" placeholder="Search ideas or players…" aria-label="Search ideas or players…">
+          <div class="rm-chips" id="rm-chips" role="group" aria-label="Topics"></div>
+        </div>
+        <div class="rm-cols" id="rm-body">
+          <section class="rm-col rm-col-plan"><div class="rm-col-head"><h2 class="rm-col-title">🛠️ Planned</h2></div>${skel(4)}</section>
+          <section class="rm-col rm-col-done"><div class="rm-col-head"><h2 class="rm-col-title">✅ Recently added</h2></div>${skel(3)}</section>
+        </div>
+        <div class="rm-cta">
+          <span class="rm-cta-ico" aria-hidden="true">💡</span>
+          <div class="rm-cta-text"><b>Have an idea?</b><span>Tell the creator what you would love to see in RNG∞. The best ideas end up here, with your name on them.</span></div>
+          <button type="button" class="rm-cta-btn" data-idea>💡 Suggest an idea</button>
+        </div>
       </div>`;
     // Votes (idée de Trinity, 2026-11-05) : ▲ sur une idée prévue (pseudo et 100 tirages, vérifié par le serveur), et un
     // tri « Most voted » (par défaut) ou « Newest » ; le créateur voit ainsi ce que les joueurs attendent le plus.
-    let data = null, sort = 'votes';
-    const voteBtn = x => { const n = (data.votes || {})[x.key] || 0, on = (data.mine || []).includes(x.key); return `<button type="button" class="rm-vote${on ? ' on' : ''}" data-rm-vote="${esc(x.key)}" aria-pressed="${on}" title="${on ? 'Remove your vote' : 'Vote for this idea'}"><span aria-hidden="true">▲</span><b class="mono">${fmt(n)}</b></button>`; };
-    const item = x => `<li class="rm-item${x.key ? ' rm-votable' : ''}">${x.key ? voteBtn(x) : ''}<div class="rm-body"><p class="rm-text" data-no-i18n>${esc(x.text)}</p><span class="rm-by">idea by <a class="player-link" href="${profileHref(x.name)}" data-no-i18n>${esc(x.name)}</a>${x.t ? ` · ${relTime(x.t)}` : ''}</span></div></li>`;
-    const section = (title, note, list, empty, tools = '') => `<div class="panel rm-panel"><div class="panel-head"><h3 class="panel-title">${title}</h3><span class="panel-note">${note}</span>${tools}</div>${list.length ? `<ul class="rm-list">${list.map(item).join('')}</ul>` : `<div class="empty">${empty}</div>`}</div>`;
-    const draw = () => {
-      const box = $('#rm-body'); if (currentView !== 'roadmap' || !box || !data) return;
-      const v = x => (data.votes || {})[x.key] || 0;
-      const planned = sort === 'votes' ? [...data.planned].sort((a, b) => v(b) - v(a) || b.t - a.t) : [...data.planned].sort((a, b) => b.t - a.t);
-      const tools = `<span class="rm-sort" role="group" aria-label="Sort">${[['votes', '▲ Most voted'], ['new', '🆕 Newest']].map(([k, l]) => `<button type="button" class="flb-tab${sort === k ? ' on' : ''}" data-rm-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}</span>`;
-      box.innerHTML = section('🛠️ Planned', `${fmt(data.planned.length)} ideas`, planned, 'Nothing planned right now.', tools)
-        + section('✅ Recently added', 'last 30 days', data.recent, 'Nothing added in the last 30 days.');
+    let data = null, sort = 'votes', query = '', cat = '', shown = { plan: rmPage('plan'), done: rmPage('done') }, animFrom = { plan: 0, done: 0 }, counted = false;
+    const fr = () => window.RNGI18n && window.RNGI18n.lang === 'fr';
+    const day = t => new Date(t).toLocaleDateString(fr() ? 'fr-FR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+    // « il y a 3 semaines » plutôt qu'une date : plus parlant pour les joueurs (la date exacte reste dans l'infobulle).
+    const ago = t => { const d = (Date.now() - t) / 86400000; if (d < 7) return relTime(t); if (d < 60) { const w = Math.floor(d / 7); return w === 1 ? '1 week ago' : `${w} weeks ago`; } const m = Math.floor(d / 30); return m <= 1 ? '1 month ago' : `${m} months ago`; };
+    const catsOf = x => (x._cats = x._cats || RM_CATS.filter(c => c[3].test(x.text)));
+    const votesOf = x => (data.votes || {})[x.key] || 0;
+    const voteBtn = x => { const n = votesOf(x), on = (data.mine || []).includes(x.key); return `<button type="button" class="rm-vote${on ? ' on' : ''}" data-rm-vote="${esc(x.key)}" aria-pressed="${on}" title="${on ? 'Remove your vote' : 'Vote for this idea'}"><span aria-hidden="true">▲</span><b class="mono">${fmt(n)}</b></button>`; };
+    const card = (x, i, done, hot, anim) => {
+      const c = catsOf(x)[0];
+      return `<li class="rm-card${done ? ' rm-card-done' : ''}${anim ? ' rm-in' : ''}"${anim ? ` style="--i:${Math.min(i, 12)}"` : ''}>${done ? '<span class="rm-dot" aria-hidden="true"></span>' : voteBtn(x)}<div class="rm-card-body">
+        <div class="rm-card-top"><span class="rm-pill ${done ? 'rm-pill-done' : 'rm-pill-plan'}">${done ? '✅ <span>Added</span>' : '🛠️ <span>Planned</span>'}</span>${hot ? '<span class="rm-pill rm-pill-hot">🔥 <span>Top voted</span></span>' : ''}${c ? `<span class="rm-tag"><span aria-hidden="true">${c[1]}</span> <span>${c[2]}</span></span>` : ''}</div>
+        <p class="rm-text" data-no-i18n>${esc(x.text)}</p>
+        <div class="rm-meta"><span class="rm-who"><span aria-hidden="true">💡</span> <span>idea by</span> <a class="player-link" href="${profileHref(x.name)}" data-no-i18n>${esc(x.name)}</a></span>${x.t ? `<span class="rm-when" title="${esc(day(x.t))}"><span>${done ? 'added' : 'suggested'}</span> <span>${ago(x.t)}</span></span>` : ''}</div>
+      </div></li>`;
     };
-    Online.site('roadmap').then(d => { data = d; draw(); }).catch(() => { const box = $('#rm-body'); if (box && currentView === 'roadmap') box.innerHTML = '<div class="empty">Unavailable right now.</div>'; });
+    const empty = (ico, title, note) => `<div class="rm-empty"><span class="rm-empty-ico" aria-hidden="true">${ico}</span><b>${title}</b><span>${note}</span></div>`;
+    const more = (k, left) => left > 0 ? `<button type="button" class="rm-more" data-rm-more="${k}">Show ${fmt(Math.min(left, rmPage(k)))} more</button>` : '';
+    const match = x => (!cat || catsOf(x).some(c => c[0] === cat)) && (!query || `${x.text} ${x.name}`.toLowerCase().includes(query));
+    const setN = (k, n) => { const el = $(`#rm-n-${k}`); if (!el) return; if (counted) el.textContent = fmt(n); else countUp(el, 0, n, 700, v => fmt(Math.round(v))); };
+    const draw = (anim = false) => {
+      const box = $('#rm-body'); if (currentView !== 'roadmap' || !box || !data) return;
+      const all = [...data.planned, ...data.recent];
+      const totalVotes = Object.values(data.votes || {}).reduce((a, b) => a + b, 0);
+      [['planned', data.planned.length], ['recent', data.recentTotal ?? data.recent.length], ['total', data.addedTotal ?? data.recent.length], ['votes', totalVotes]].forEach(([k, n]) => setN(k, n));
+      counted = true;
+      // Recherche et thèmes : seulement quand il y a de quoi trier ; une puce par thème présent.
+      const tools = $('#rm-tools'), chips = $('#rm-chips');
+      tools.hidden = all.length < 6;
+      const present = RM_CATS.map(c => [c, all.filter(x => catsOf(x).includes(c)).length]).filter(([, n]) => n > 0);
+      chips.hidden = present.length < 2;
+      chips.innerHTML = [`<button type="button" class="rm-chip${cat ? '' : ' on'}" data-rm-cat="" aria-pressed="${!cat}"><span>All ideas</span> <b class="mono">${fmt(all.length)}</b></button>`, ...present.map(([c, n]) => `<button type="button" class="rm-chip${cat === c[0] ? ' on' : ''}" data-rm-cat="${c[0]}" aria-pressed="${cat === c[0]}"><span aria-hidden="true">${c[1]}</span> <span>${c[2]}</span> <b class="mono">${fmt(n)}</b></button>`)].join('');
+      const hot = new Set([...data.planned].filter(x => votesOf(x) > 0).sort((a, b) => votesOf(b) - votesOf(a)).slice(0, 3).map(x => x.key));
+      const planned = (sort === 'votes' ? [...data.planned].sort((a, b) => votesOf(b) - votesOf(a) || b.t - a.t) : [...data.planned].sort((a, b) => b.t - a.t)).filter(match);
+      const recent = data.recent.filter(match);
+      const filtering = !!(query || cat);
+      const nothing = empty('🔎', 'Nothing matches this search.', 'Try another word or topic.');
+      const sortBar = `<span class="rm-sort" role="group" aria-label="Sort">${[['votes', '▲ Most voted'], ['new', '🆕 Newest']].map(([k, l]) => `<button type="button" class="flb-tab${sort === k ? ' on' : ''}" data-rm-sort="${k}" aria-pressed="${sort === k}">${l}</button>`).join('')}</span>`;
+      const planList = planned.slice(0, shown.plan);
+      const planHTML = !data.planned.length ? empty('🌱', 'Nothing planned right now.', 'Send an idea with 💡: it could be the next one here.')
+        : !planned.length ? nothing
+        : `<ul class="rm-list">${planList.map((x, i) => card(x, i - animFrom.plan, false, hot.has(x.key), anim && i >= animFrom.plan)).join('')}</ul>${more('plan', planned.length - planList.length)}`;
+      // Ajoutées : regroupées « cette semaine » puis « plus tôt », en frise.
+      const doneList = recent.slice(0, shown.done), weekAgo = Date.now() - 7 * 86400000;
+      const groups = [['This week', doneList.filter(x => x.t >= weekAgo)], ['Earlier', doneList.filter(x => x.t < weekAgo)]].filter(([, l]) => l.length);
+      let idx = 0;
+      const doneHTML = !data.recent.length ? empty('🧰', 'Nothing added in the last 30 days.', 'New features show up here as soon as they are in the game.')
+        : !recent.length ? nothing
+        : `<div class="rm-tl">${groups.map(([g, l]) => `<h3 class="rm-group">${g}</h3><ul class="rm-list">${l.map(x => { const i = idx++; return card(x, i - animFrom.done, true, false, anim && i >= animFrom.done); }).join('')}</ul>`).join('')}</div>${more('done', recent.length - doneList.length)}`;
+      box.innerHTML = `
+        <section class="rm-col rm-col-plan" aria-labelledby="rm-h-plan">
+          <div class="rm-col-head"><h2 class="rm-col-title" id="rm-h-plan">🛠️ Planned</h2><span class="rm-count mono">${fmt(filtering ? planned.length : data.planned.length)}</span>${data.planned.length > 1 ? sortBar : ''}</div>
+          ${data.planned.length ? '<p class="rm-col-note">Coming next: vote ▲ for your favourites</p>' : '<p class="rm-col-note">Coming next</p>'}
+          ${planHTML}
+        </section>
+        <section class="rm-col rm-col-done" aria-labelledby="rm-h-done">
+          <div class="rm-col-head"><h2 class="rm-col-title" id="rm-h-done">✅ Recently added</h2><span class="rm-count mono">${fmt(filtering ? recent.length : data.recent.length)}</span></div>
+          <p class="rm-col-note">last 30 days</p>
+          ${doneHTML}
+        </section>`;
+    };
+    const fresh = () => { shown = { plan: rmPage('plan'), done: rmPage('done') }; animFrom = { plan: 0, done: 0 }; draw(true); };
+    Online.site('roadmap').then(d => { data = d; fresh(); }).catch(() => { const box = $('#rm-body'); if (box && currentView === 'roadmap') box.innerHTML = `<section class="rm-col rm-col-wide">${empty('📡', 'Unavailable right now.', 'Check your connection and try again in a moment.')}</section>`; });
+    let typing = 0;
+    $('#rm-search').addEventListener('input', e => { clearTimeout(typing); typing = setTimeout(() => { query = e.target.value.trim().toLowerCase(); fresh(); }, 150); });
+    $('#rm-chips').addEventListener('click', e => { const c = e.target.closest('[data-rm-cat]'); if (!c) return; cat = c.dataset.rmCat; fresh(); });
     $('#rm-body').addEventListener('click', async e => {
-      const so = e.target.closest('[data-rm-sort]'); if (so) { sort = so.dataset.rmSort; draw(); return; }
+      const so = e.target.closest('[data-rm-sort]'); if (so) { sort = so.dataset.rmSort; fresh(); return; }
+      const mo = e.target.closest('[data-rm-more]');
+      if (mo) { const k = mo.dataset.rmMore; animFrom[k] = shown[k]; shown[k] += rmPage(k); draw(true); return; }
       const b = e.target.closest('[data-rm-vote]'); if (!b || !data) return;
       if (!Store.player.name) { askName(() => renderRoadmap()); return; }
       b.disabled = true;
@@ -11230,6 +12089,11 @@
   // les autres pages) et un lien vers l'écran de tirage. Mis à jour à chaque tirage (Store.onChange), avec un petit pop.
   function renderChat() {
     currentView = 'chat';
+    if (chatOff()) { // chat caché dans les réglages (Liamlong, 2026-11-11) : la page dit comment le remettre
+      app.innerHTML = '<div class="page gcp-page"><div class="empty gcp-off"><p>💬 The global chat is hidden.</p><button class="btn" type="button" id="gcp-on">Show the global chat</button></div></div>';
+      $('#gcp-on').addEventListener('click', () => { Store.setSetting('gchat', 'show'); applyChatOff(); renderChat(); });
+      return;
+    }
     app.innerHTML = '<div class="page gcp-page"><div class="gcp-roll" id="gcp-roll" aria-live="polite"></div><div class="gcp-slot" id="gcp-slot"></div></div>';
     ChatRoll.shown = null;
     drawChatRoll();
@@ -11294,6 +12158,15 @@
     Online.clan('view').then(d => { clanState = d; syncClanLook(d); drawClanMine(); }).catch(() => { body.innerHTML = '<div class="empty">Clans unavailable right now, try again</div>'; });
   }
   const clanCard = (c, extra = '') => `<div class="cl-card cl-b-${esc(c.banner || 'slate')}${c.anim ? ' cl-anim' : ''}"><span class="cl-emoji" aria-hidden="true">${esc(c.emoji || '🛡️')}</span><span class="cl-card-name"><b data-no-i18n>${esc(c.name)}</b> ${clanTagHTML(c)}<small>👥 <span data-no-i18n>${c.members}/${c.slots}</span>${c.xp != null ? ` · <span data-no-i18n>${compact(c.xp)}</span> XP` : ''}</small>${c.desc ? `<span class="cl-card-desc" data-no-i18n>${esc(c.desc)}</span>` : ''}</span>${extra}</div>`;
+  // Limite de tirages du jour pour le clan (signalé par Ratlord65, 2026-11-11 : « my xp contributed isn't going up »,
+  // bloqué à 277.2) : seuls les 2 000 premiers tirages du jour UTC comptent pour le clan (règle anti-ferme de Sacha,
+  // api/_clan.js CLAN_DAILY_ROLLS). Compteur à partir de la moitié, puis l'explication et l'heure de remise à zéro.
+  function clanCapHTML(me) {
+    const n = Number(me.dayRolls) || 0, cap = Number(me.dayCap) || 0;
+    if (!cap || n < cap / 2) return '';
+    if (n < cap) return `<p class="panel-note cl-xpwait">🎲 Today's rolls for the clan: ${fmt(n)} / ${fmt(cap)} (resets at 00:00 UTC)</p>`;
+    return `<p class="panel-note cl-xpwait cl-capped">🛑 Daily clan limit reached: your rolls after ${fmt(cap)} today don't count for the clan. It resets at 00:00 UTC (in ${clanLeft(86400000 - Date.now() % 86400000)}). You keep all your own XP and coins.</p>`;
+  }
   function drawClanTop(d) {
     const body = $('#cl-body'); if (!body || clanTab !== 'top') return;
     const ends = clanLeft(d.end - Date.now());
@@ -11377,7 +12250,7 @@
       ${can.edit ? `<details class="cl-descedit"><summary>✏️ ${c.desc ? 'Edit description' : 'Add a description'}</summary>
         <form id="cl-descform" class="cl-form"><textarea class="input cl-desc-input" id="cl-descedit" maxlength="150" rows="2" placeholder="Tell players what your clan is about">${esc(c.desc || '')}</textarea>
         <div class="actions"><button class="btn-roll small" type="submit">Save</button><span class="panel-note">150 characters · no links or personal info</span></div></form></details>` : ''}
-      ${d.me.xpWaitH > 0 ? `<p class="panel-note cl-xpwait">⏳ New here: your rolls start counting for the clan ${d.me.xpWaitH > 24 ? `in ${Math.ceil(d.me.xpWaitH / 24)} days` : d.me.xpWaitH === 1 ? 'in 1 hour' : `in ${d.me.xpWaitH} hours`} (players must be 3 days old). You keep all your own XP and coins.</p>` : ''}
+      ${d.me.xpWaitH > 0 ? `<p class="panel-note cl-xpwait">⏳ New here: your rolls start counting for the clan ${d.me.xpWaitH > 24 ? `in ${Math.ceil(d.me.xpWaitH / 24)} days` : d.me.xpWaitH === 1 ? 'in 1 hour' : `in ${d.me.xpWaitH} hours`} (players must be 3 days old). You keep all your own XP and coins.</p>` : clanCapHTML(d.me)}
       <div class="tiles cl-tiles">
         ${tile('Vault', `🪙 <span data-no-i18n>${fmt(c.vault)}</span>`, 'for upgrades and wars')}
         ${tile('This week', c.rank ? `#${c.rank}` : '–', `<span data-no-i18n>${compact(c.xp)}</span> XP`)}
@@ -11537,7 +12410,10 @@
     list.dataset.ready = '1';
   }
   async function clanDo(op, extra = {}, btn) {
-    if (clanBusy) return null;
+    // Une action déjà en route (expulser deux membres de suite, réseau lent) : on attend la fin de la première au lieu de
+    // jeter la seconde sans rien dire (signalé par 123, 2026-11-11 : « the small x … sometimes does not work »).
+    for (let i = 0; clanBusy && i < 100; i++) await new Promise(r => setTimeout(r, 100));
+    if (clanBusy) { toast('Clans unavailable right now, try again'); return null; }
     clanBusy = true; if (btn) btn.disabled = true;
     try {
       const d = await Online.clan(op, extra);
@@ -11645,7 +12521,8 @@
   const isMine = name => !!Store.player.name && String(name).toLowerCase() === Store.player.name.toLowerCase();
   function drawSubnav(section, key) {
     const el = $('#subnav');
-    const tabs = key !== 'room' && SUBNAV[section]; // une salle de duel est une partie en cours : pas d'onglets au-dessus
+    const all = key !== 'room' && SUBNAV[section]; // une salle de duel est une partie en cours : pas d'onglets au-dessus
+    const tabs = all && all.filter(([k]) => k !== 'chat' || !chatOff() || key === 'chat'); // chat caché : pas d'onglet
     el.hidden = !tabs;
     // Onglet Global chat : la page du grand chat (#/chat, 2026-11-08) ; il garde le point rouge des messages non lus.
     el.innerHTML = tabs ? tabs.map(([k, emoji, label]) => `<a class="subnav-tab${k === key ? ' active' : ''}" href="#/${k}"${k === key ? ' aria-current="page"' : ''}${k === 'chat' ? ' data-gchat-dot' : ''}><i aria-hidden="true">${emoji}</i><span>${label}</span></a>`).join('') : '';
@@ -11752,6 +12629,18 @@
 
   function syncPlayer() { $('#player-name').textContent = Store.player.name || 'Player'; syncHeaderAvatar(); }
   Store.onChange(syncPlayer);
+  // Cacher le chat global (idée de Liamlong, 2026-11-11 : « make it so you can turn off chat ») : réglage « Global chat »
+  // (Store.settings.gchat = 'hide'). Plus de bouton 💬, d'onglet, de point rouge ni de bulle de mention ; les messages
+  // privés des amis ne changent pas. On le remet dans Réglages (ou sur la page #/chat, qui le propose).
+  function chatOff() { return Store.settings.gchat === 'hide'; }
+  function applyChatOff() {
+    const off = chatOff();
+    document.body.classList.toggle('gc-off', off);
+    if (off) { GChat.close(); GChat.dot(false); clearTimeout(GChat.peekTimer); }
+    else { GChat.atBase = null; GChat.peek(); } // au retour : les mentions déjà là allument le point, sans bulle
+    const sub = $('#subnav'), cur = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+    if (sub && !sub.hidden && SECTION_OF[cur] === 'social') drawSubnav('social', cur);
+  }
   // ---------------------------------------------------------------- chat global (demandé par Sacha, 2026-10-25)
   // Un panneau ouvert par le bouton 💬 (coin en bas à droite ; en bas de page sur téléphone, comme les autres coins).
   // Tout le monde lit ; écrire demande Google + 100 tirages (vérifié par le serveur, api/_global.js, qui refuse aussi
@@ -11818,6 +12707,7 @@
       if (btn) btn.setAttribute('aria-expanded', String(on));
     },
     show() {
+      if (chatOff()) return;
       const el = this.mount();
       el.hidden = false; this.open = true;
       document.querySelectorAll('[data-gchat]').forEach(b => b.setAttribute('aria-expanded', 'true'));
@@ -11842,11 +12732,12 @@
     // Point rouge sur 💬 (demandé par Sacha, 2026-10-25) : panneau fermé, un coup d'œil toutes les 30 s (onglet visible)
     // compare le compteur de messages du serveur (rev) au dernier vu (gardé dans le navigateur, gcSeen). Réponse minuscule
     // (« same ») quand rien n'a bougé. Le premier passage note simplement le compteur, sans point.
-    dot(on) { this.unread = !!on; document.querySelectorAll('[data-gchat], [data-gchat-dot]').forEach(b => b.classList.toggle('unread', !!on)); },
+    dot(on) { on = on && !chatOff(); this.unread = !!on; document.querySelectorAll('[data-gchat], [data-gchat-dot]').forEach(b => b.classList.toggle('unread', !!on)); },
     seen(rev) { if (rev != null) try { localStorage.setItem('gcSeen', String(rev)); } catch (e) { /* stockage plein ou bloqué */ } },
     peekRev: null, peekDel: 0, peekTimer: 0,
     async peek() {
       clearTimeout(this.peekTimer);
+      if (chatOff()) return; // chat caché : plus de coup d'œil (applyChatOff relance au retour)
       if (!this.open && !document.hidden) {
         try {
           const d = await Online.global('gcList', { rev: this.peekRev, del: this.peekDel, since: Date.now() });
@@ -11869,6 +12760,7 @@
     // ni quand le chat est ouvert (la mention est déjà sous les yeux).
     atBase: null,
     atToast(me) {
+      if (chatOff()) return;
       const at = me && me.lastAt ? Number(me.lastAt) : 0;
       if (this.atBase === null || this.open) { this.atBase = Math.max(this.atBase || 0, at); return; }
       if (!at || at <= this.atBase) return;
@@ -11935,7 +12827,7 @@
       // étaient trop espacés) ; l'heure et les boutons flottent à droite, le texte coule dessous sur toute la largeur.
       // Tag du clan de l'auteur (idée de R77, 2026-11-01), envoyé par le serveur (api/_global.js clanTags).
       box.innerHTML = this.msgs.length ? this.msgs.map(m => m.gone ? this.goneHTML(m, time) : m.sys ? this.sysHTML(m, me, time, rxCan) : `<div class="gc-msg${m.mine ? ' gc-mine' : ''}${m.toMe ? ' gc-tome' : ''}" data-id="${esc(m.id)}" ${Rx.attrs('gc', m.id)}>
-          ${m.re ? this.quoteHTML(m.re) : ''}<p class="gc-line"><span class="gc-side"><time class="gc-time" datetime="${new Date(m.t).toISOString()}" title="${esc(fullDate(m.t))}">${time(m.t)}</time><span class="gc-tools">${rxCan ? Rx.addBtn('gc', m.id, 'gc-more') : ''}${me.can ? '<button class="gc-more" data-gc="reply" aria-label="Reply" title="Reply">↩</button>' : ''}${signed || me.mod ? `<button class="gc-more" data-gc-menu aria-label="Message options" title="Options">⋯</button>` : ''}</span></span><span class="gc-who">${Avatars.html(m.name, 'av-xs')}<a class="player-link gc-name" href="${profileHref(m.name)}">${esc(m.name)}</a>${rbHTML(m.rb)}${supHTML(m)}${m.mod ? '<span class="gc-modtag" title="Chat moderator" aria-label="Chat moderator">🛡️</span>' : ''}${m.best ? `<span class="gc-best mono" data-tier="${esc(m.best.tier)}" title="Best roll">(${fmt(m.best.n)})</span>` : ''}${clanTagHTML(m.clan)}${titleHTML(m.title)}<span class="gc-colon" aria-hidden="true">:</span></span> <span class="gc-text" data-no-i18n>${this.textHTML(m)}</span>${m.edited ? ' <span class="gc-edited">edited</span>' : ''}</p>${m.img ? `<img class="gc-img" data-gc-img="${esc(m.id)}" alt="Image" title="Click to enlarge">` : ''}
+          ${m.re ? this.quoteHTML(m.re) : ''}<p class="gc-line"><span class="gc-side"><time class="gc-time" datetime="${new Date(m.t).toISOString()}" title="${esc(fullDate(m.t))}">${time(m.t)}</time><span class="gc-tools">${rxCan ? Rx.addBtn('gc', m.id, 'gc-more') : ''}${me.can ? '<button class="gc-more" data-gc="reply" aria-label="Reply" title="Reply">↩</button>' : ''}${signed || me.mod ? `<button class="gc-more" data-gc-menu aria-label="Message options" title="Options">⋯</button>` : ''}</span></span><span class="gc-who">${Avatars.html(m.name, 'av-xs')}<a class="player-link gc-name" href="${profileHref(m.name)}">${esc(m.name)}</a>${rbHTML(m.rb)}${supHTML(m)}${m.mod ? '<span class="gc-modtag" title="Chat moderator" aria-label="Chat moderator">🛡️</span>' : ''}${m.best ? `<span class="gc-best mono" data-tier="${esc(m.best.tier)}" title="${m.best.show ? (m.best.h ? 'Showcase number (Hard mode)' : 'Showcase number') : 'Best roll'}">(${m.best.h ? '🔥' : ''}${fmt(m.best.n)})</span>` : ''}${clanTagHTML(m.clan)}${titleHTML(m.title)}<span class="gc-colon" aria-hidden="true">:</span></span> <span class="gc-text" data-no-i18n>${this.textHTML(m)}</span>${m.edited ? ' <span class="gc-edited">edited</span>' : ''}</p>${m.img ? `<img class="gc-img" data-gc-img="${esc(m.id)}" alt="Image" title="Click to enlarge">` : ''}
           ${Rx.row('gc', m.id, rx[m.id], rxCan)}
           ${this.menu === m.id ? `<div class="gc-actions">${!m.mine && signed ? '<button data-gc="report">🚩 Report</button>' : ''}${m.mine && Date.now() - m.t < (this.editMs || 300000) ? '<button data-gc="edit">✏️ Edit</button>' : ''}${me.mod || m.mine ? (m.mine ? '<button data-gc="delete">🗑️ Delete</button>' : '<button data-gc="delform">🗑️ Delete…</button><button data-gc="muteform">🔇 Mute…</button>') : ''}${this.pinBtn(m, me)}</div>${this.muting === m.id ? this.muteHTML(me, this.muteKind) : ''}` : ''}
         </div>`).join('') : '<div class="empty">No message yet. Say hi! 👋</div>';
@@ -12162,7 +13054,7 @@
     },
   };
   Rx.on('gc', { send: async (id, emoji) => GChat.apply(await Online.global('gcReact', { id, emoji, rev: GChat.rev, del: GChat.del, since: GChat.last() })), redraw: () => { if (GChat.el && GChat.open) GChat.drawList(); } });
-  GChat.peek();
+  applyChatOff();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !GChat.open) GChat.peek(); });
   document.addEventListener('visibilitychange', () => { if (GChat.open && !document.hidden) GChat.poll(); });
   // Changer de page ferme le panneau : il couvrirait la droite de la page (et tout l'écran sur téléphone).
@@ -12176,7 +13068,8 @@
     if (e.target.closest('.idea-roadmap a')) closeModal();
     // Lien vers une page du site (profil d'un joueur…) dans une ligne cliquable : la navigation l'emporte.
     if (e.target.closest('a[href^="#/"]')) return;
-    if (e.target.closest('[data-trailer]')) { e.preventDefault(); openTrailer(); return; }
+    if (e.target.closest('[data-xproad]')) { e.preventDefault(); openRoadFromShop(); return; } // bulle XP (2026-11-11)
+    if (e.target.closest('[data-trailer]')) { e.preventDefault(); openTrailer(e.target.closest('[data-trailer]').dataset.trailer); return; }
     if (e.target.closest('[data-coffee]')) { e.preventDefault(); openCoffee(); return; }
     if (e.target.closest('[data-idea]')) { e.preventDefault(); openIdeas(); return; }
     if (e.target.closest('[data-gchat]')) { e.preventDefault(); GChat.toggle(); return; }
@@ -12329,7 +13222,7 @@
     ready: false,
     check() {},
     safe() {
-      return !$('#modal-root').firstChild && !rollPending && (!session || session.finished) && !SoloAuto.on && !Gamble.busy && !['room', 'tournament'].includes(currentView);
+      return !$('#modal-root').firstChild && !rollPending && (!session || session.finished) && !SoloAuto.on && !Gamble.busy && !['room', 'tournament', 'chat'].includes(currentView) && !this.typing();
     },
     apply() {},
   };

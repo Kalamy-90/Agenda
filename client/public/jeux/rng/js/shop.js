@@ -368,10 +368,37 @@
     // lot 13 du 2026-11-05 (idées de joueurs planifiées, les dernières)
     { id: 'balloon', name: 'Water Balloon', emoji: '🎈', price: 1200, desc: 'Every digit is a water balloon that bursts on the fence and the water forms your number; Mythic rolls start a water fight under a rainbow', idea: 'Niall' },
     { id: 'cube', name: 'Puzzle Cube', emoji: '🟥', price: 1500, desc: 'Every digit is a colored sticker that turns into place while a little puzzle cube twists beside the card; Mythic rolls solve it', idea: 'Matthew' },
+    // Compass (Sacha, 2026-11-11) : récompense exclusive de la route d'XP au niveau 30 (thème « The Ascent », étape de
+    // l'explorateur). Jamais vendu (road : le niveau qui le donne ; price 0 ne sert qu'au rangement). Une boussole de laiton
+    // sous chaque chiffre : css/style.css (.skin-compass) et js/skinfx.js (SCENES.compass, les aiguilles à ressort).
+    { id: 'compass', name: 'Compass', emoji: '🧭', price: 0, road: 30, premium: true, added: '2026-11-11', desc: 'XP Road reward at level 30: every digit sits under the glass of an antique brass compass whose needle swings and snaps into place; Epic+ rolls make the needles glow, Mythic+ rolls turn them all north under an aurora, and bad rolls leave them lost' },
+    // Atlas et Glacier Peak (Sacha, 2026-11-11, route d'XP phase 2) : récompenses exclusives des niveaux 50 et 100 (thème
+    // « The Ascent » : la carte de l'explorateur, puis le sommet). Jamais vendus ; price 0 ne sert qu'au rangement.
+    // Le décor fixe : css/style.css (.skin-atlas, .skin-glacierpeak) ; les scènes : js/skinfx.js (SCENES.atlas, SCENES.glacierpeak).
+    { id: 'atlas', name: 'Atlas', emoji: '🗺️', price: 0, road: 50, premium: true, added: '2026-11-11', desc: 'XP Road reward at level 50: your digits are inked on an old explorer\'s map; a quill sketches them, every digit locks with a stroke of ink and a dotted route hops from one to the next; Epic+ rolls gild them in gold leaf, Mythic+ rolls stamp a red X as the map unrolls in gold dust, and bad rolls spill the ink' },
+    { id: 'glacierpeak', name: 'Glacier Peak', emoji: '🏔️', price: 0, road: 100, premium: true, added: '2026-11-11', desc: 'XP Road reward at level 100: your digits are carved in clear blue glacier ice at the summit, each one struck into place with an ice axe; Epic+ rolls light the ice from inside, Mythic+ rolls plant a flag on the peak as the sun breaks through, Divine+ rolls raise an aurora, and bad rolls start an avalanche' },
     // Infinity : jamais vendu, seulement tiré dans la caisse Premium (caseOnly : identifiant de la caisse), à une chance
     // fixe (chance : 0,5 %) au lieu du poids 1 / prix. Son prix ne sert qu'au rangement et à sa rareté (Legendary) ;
     // premium : signature animée, rangé avec les skins légendaires, jamais porté par un bot.
     { id: 'infinity', name: 'Infinity', emoji: '♾️', price: 20000, desc: 'A galaxy folded into an endless loop', premium: true, caseOnly: 'premium', chance: 0.005 },
+    // Les deux récompenses finales de la route XP (Sacha, 2026-11-11, phase 2) : les skins les plus spectaculaires du jeu.
+    // Exclusifs (road / rebirth), jamais vendus ; price 0 ne sert qu'au rangement. Carte : css/premium.css ; scènes :
+    // js/skinfx.js (SCENES.endlessroad, SCENES.seraph).
+    { id: 'endlessroad', name: 'Endless Road', emoji: '♾️', price: 0, road: 300, premium: true, added: '2026-11-11', desc: 'The final XP Road reward at level 300: the road of your whole journey, through meadow, forest, mountains, clouds and stars, loops into a glowing ∞ around your number, and every digit locks when a pulse of light finishes its lap and lands on it; Epic+ rolls make the zones flow, Mythic+ rolls set the ∞ on fire in gold, Divine+ rolls blow it into a cosmic ring, and bad rolls run out of fuel' },
+    { id: 'seraph', name: 'Seraph', emoji: '😇', price: 0, rebirth: 5, premium: true, added: '2026-11-11', desc: 'The reward of the 5th and last rebirth: six wings of light fold around your number under a golden halo, and every digit locks with a wing beat and a falling feather of light; Epic+ rolls warm the light, Mythic+ rolls unfold all six wings under god rays, Divine+ rolls burst into a radiant choir, and bad rolls make the wings droop for a moment' },
+    // Milestone (Sacha, 2026-11-11) : exclusif, ni vendu ni dans les caisses, gagné sur la Route XP au niveau 10 (road).
+    { id: 'milestone', name: 'Milestone', emoji: '🛣️', price: 0, road: 10, premium: true, desc: 'XP Road reward: your digits ride on highway mile markers rushing through the night and lock in the headlights; Epic rolls flash the high beams, Mythic rolls crest the hill into a sunrise, Trash rolls get a flat tire' },
+    // Phoenix (Sacha, 2026-11-11, route d'XP phase 2) : récompense de la 3e renaissance (rebirth : le rang qui le donne),
+    // comme le titre Phoenix. Jamais vendu. Cendre et or fondu : css/premium.css (.skin-phoenix), js/skinfx.js (SCENES.phoenix).
+    { id: 'phoenix', name: 'Phoenix', emoji: '🐦‍🔥', price: 0, rebirth: 3, premium: true, added: '2026-11-11', desc: 'Rebirth 3 reward: your digits smoulder as grey ash while you roll, then ignite one by one into molten gold with a feather of flame; Epic rolls burn brighter, Mythic rolls raise a phoenix of fire behind your number, Divine rolls turn it white-gold, and bad rolls crumble back to ash with one ember still alive' },
+    // Aurora Road (Sacha, 2026-11-11, route d'XP phase 2) : exclusif du niveau 150 (étape « les nuages »). Les chiffres sont
+    // des rubans d'aurore boréale au-dessus d'une route enneigée : css/premium.css (.skin-auroraroad), js/skinfx.js
+    // (SCENES.auroraroad : les voiles, la couronne, les étoiles filantes).
+    { id: 'auroraroad', name: 'Aurora Road', emoji: '🌌', price: 0, road: 150, premium: true, added: '2026-11-11', desc: 'XP Road reward at level 150: your digits are woven from ribbons of northern lights above a snowy night road, each one folding into place with a bright crest; Epic+ rolls make the curtains pulse, Mythic+ rolls set the whole sky ablaze in a corona, Divine+ rolls bring shooting stars, and bad rolls fade into grey haze' },
+    // Constellation (Sacha, 2026-11-11, route d'XP phase 2) : exclusif du niveau 250 (étape « l'espace »). Chaque chiffre
+    // est une constellation sur une vieille carte du ciel : css/premium.css (.skin-constellation), js/skinfx.js
+    // (SCENES.constellation : les étoiles, leurs traits, la grande figure, la nébuleuse et la supernova).
+    { id: 'constellation', name: 'Constellation', emoji: '✨', price: 0, road: 250, premium: true, added: '2026-11-11', desc: 'XP Road reward at level 250: every digit is a constellation on an old star chart, its stars joined line by line with a soft chime of light; Epic+ rolls make the lines blaze, Mythic+ rolls link them into one great figure over a blooming nebula, Divine+ rolls end in a supernova, and bad rolls make the stars wink out one by one' },
   ];
   SKINS.sort((a, b) => a.price - b.price); // boutique rangée du moins cher au plus cher (tri stable)
   // Skin du créateur : hors boutique, donné par le serveur au seul compte Owner (rubis et signature en béryl rouge).
@@ -572,6 +599,18 @@
     // le noir et le blanc qui se mélangent). Légendaire : il réagit aux tirages, donc premium, hors caisse. Id « taiji » :
     // « yinyang » est l'identifiant du skin.
     { id: 'taiji', name: 'Yin and Yang', emoji: '☯️', price: 5000, premium: true, idea: 'MAYO', desc: 'A glowing yin and yang turns slowly while black and white smoke swirls and mixes around it; Rare+ rolls send a ring of their colour, and Mythic+ rolls swap black and white' },
+    // Idée de Big Sexy (2026-11-06, acceptée par Sacha le 2026-11-11) : « un fond de feux d'artifice, plus la rareté est
+    // grande, plus le boum est gros, et la couleur est celle de la rareté ». Légendaire : il réagit à chaque tirage, donc
+    // premium, hors caisse, au prix de 4th Dimension. Id « fireworks » : « firework » est le skin de HSI.
+    { id: 'fireworks', name: 'Fireworks Night', emoji: '🎇', price: 4500, premium: true, idea: 'Big Sexy', added: '2026-11-11', desc: 'Fireworks over a festival town at night: every roll launches a show in its rarity colour, bigger the rarer it is, up to a grand finale on Divine+, and bad rolls fizzle out like a wet firecracker' },
+    // Fonds exclusifs de la route d'XP (Sacha, 2026-11-11) : ni en vente ni dans les caisses (price 0, premium : ils
+    // réagissent aux tirages). road : le niveau de la route d'XP qui le donne ; rebirth : la Renaissance (prestige) qui le
+    // donne. Le serveur refuse de les vendre (api/shop.js, buywall) : seule la route les range dans walls:<id>.
+    { id: 'nighthighway', name: 'Night Highway', emoji: '🌃', price: 0, road: 20, premium: true, added: '2026-11-11', desc: 'A highway at night seen from a hill: light trails flow toward a far city skyline; every roll lights the city in its rarity colour, Mythic+ rolls send a wave of light down the road, and bad rolls make the streetlights flicker' },
+    { id: 'seconddawn', name: 'Second Dawn', emoji: '🌅', price: 0, rebirth: 1, premium: true, added: '2026-11-11', desc: 'A golden dawn over a calm sea of clouds, with soft sunrays and feathers of light drifting down; every roll brightens the rays in its rarity colour, and Mythic+ rolls unfold a pair of shining wings' },
+    // Route d'XP, phase 2 (Sacha, 2026-11-11) : Above the Clouds (niveau 75) et Starway (niveau 200), scènes dans js/wallfx.js
+    { id: 'aboveclouds', name: 'Above the Clouds', emoji: '☁️', price: 0, road: 75, premium: true, added: '2026-11-11', desc: 'Sunrise high above an endless sea of clouds, with snowy peaks breaking through, birds and a far plane gliding by; every roll tints the sky in its rarity colour, Mythic+ rolls make the sun break through with a circular rainbow on the clouds, and bad rolls bring in a grey cloud' },
+    { id: 'starway', name: 'Starway', emoji: '🌠', price: 0, road: 200, premium: true, added: '2026-11-11', desc: 'A road of starlight stretching across the galaxy toward deep space, under the Milky Way and soft nebulas; every roll lights the path from near to far in its rarity colour, Mythic+ rolls send a wave of light that makes a galaxy flare at the horizon, Divine+ rolls jump to warp speed, and bad rolls make the path flicker' },
     // Idée de qwertyuiop : une dimension infernale, plutôt orange et rouge clair (un paysage, aucun symbole).
     { id: 'avernus', name: 'Avernus', emoji: '🌋', price: 1100, idea: 'qwertyuiop', desc: 'A volcanic dimension under orange smoke: rivers of lava flow, embers rise, rocks float and a lava geyser erupts now and then' },
     // Trois idées de jia jun : un pays en bonbons, un écran cassé, des liasses de billets (id « moneystacks » et
@@ -617,10 +656,11 @@
   // Ce qu'une caisse donne : un skin, ou un fond d'écran pour la caisse de fonds (des identifiants existent dans les deux
   // listes, comme galaxy ou sakura : toujours passer par la caisse), ou un bouton pour la caisse de boutons.
   const caseItem = (c, id) => (c && c.emo ? emoteById : c && c.snd ? soundById : c && c.btn ? buttonById : c && c.wall ? wallById : byId).get(id);
-  const casePool = c => c.emo ? EMOTES.filter(e => !e.until && !e.hidden).sort((a, b) => a.price - b.price)
-    : c.snd ? SOUNDS.filter(p => p.price && !p.until && !p.hidden).sort((a, b) => a.price - b.price)
-    : c.btn ? BUTTONS.filter(b => !b.until && !b.hidden && !b.noCase).sort((a, b) => a.price - b.price)
-    : c.wall ? WALLPAPERS.filter(w => !w.until && !w.premium && !w.hidden).sort((a, b) => a.price - b.price) : SKINS.filter(s => !s.caseOnly && !s.until && s.price >= c.min && s.price <= c.max).concat(caseOnly(c));
+  // XP Road (Sacha, 2026-11-11) : les objets de la route et des renaissances (road / rebirth) ne sortent jamais d'une caisse.
+  const casePool = c => c.emo ? EMOTES.filter(e => !e.until && !e.hidden && !exclusive(e)).sort((a, b) => a.price - b.price)
+    : c.snd ? SOUNDS.filter(p => p.price && !p.until && !p.hidden && !exclusive(p)).sort((a, b) => a.price - b.price)
+    : c.btn ? BUTTONS.filter(b => !b.until && !b.hidden && !b.noCase && !exclusive(b)).sort((a, b) => a.price - b.price)
+    : c.wall ? WALLPAPERS.filter(w => !w.until && !w.premium && !w.hidden && !exclusive(w)).sort((a, b) => a.price - b.price) : SKINS.filter(s => !s.caseOnly && !s.until && !exclusive(s) && s.price >= c.min && s.price <= c.max).concat(caseOnly(c));
   // Doublon : une part du prix de la caisse revient, selon la rareté du skin tiré (de la moitié pour un Common à
   // 90 % pour un Legendary). Toujours moins que le prix de la caisse.
   const DUPLICATE_REFUND = { blue: .5, purple: .55, pink: .65, red: .75, gold: .9 };
@@ -652,7 +692,8 @@
     { id: 'gold', name: 'Legendary', max: Infinity, color: '#ffd700' },
   ];
   // wall : true pour un fond d'écran, 'btn' pour un bouton (caisse de boutons), 'snd' pour un pack de sons, sinon un skin.
-  const rarityOf = (id, wall) => (wall === 'emo' ? EMO_RARITIES : wall === 'snd' ? SND_RARITIES : wall === 'btn' ? BTN_RARITIES : wall ? WALL_RARITIES : RARITIES).find(r => ((wall === 'emo' ? emoteById : wall === 'snd' ? soundById : wall === 'btn' ? buttonById : wall ? wallById : byId).get(id) || { price: 0 }).price <= r.max);
+  // Les fonds exclusifs de la route d'XP (road, rebirth : prix 0, jamais vendus) sont rangés en Legendary (2026-11-11).
+  const rarityOf = (id, wall) => (wall === 'emo' ? EMO_RARITIES : wall === 'snd' ? SND_RARITIES : wall === 'btn' ? BTN_RARITIES : wall ? WALL_RARITIES : RARITIES).find(r => { const x = (wall === 'emo' ? emoteById : wall === 'snd' ? soundById : wall === 'btn' ? buttonById : wall ? wallById : byId).get(id) || { price: 0 }; return (x.road || x.rebirth ? Infinity : x.price) <= r.max; });
   // Fonds d'écran : mêmes couleurs, paliers resserrés sur leurs prix (500 à 1 200).
   const WALL_RARITIES = [
     { id: 'blue', name: 'Common', max: 600, color: '#4b69ff' },
@@ -724,6 +765,13 @@
     { id: 'lastroll', name: 'Last Roll', emoji: '📟', price: 600, desc: 'A little LCD on the button shows your previous number', idea: 'G8_floppa' },
     // Jguz01 : du papier bulle, une bulle éclate (avec son « pop ») à chaque appui ; une feuille neuve quand tout a éclaté.
     { id: 'bubblewrap', name: 'Bubble Wrap', emoji: '🫧', price: 1700, desc: 'A sheet of bubble wrap: one bubble pops with a satisfying sound every time you press', idea: 'Jguz01' },
+    // Route XP (Sacha, 2026-11-11) : exclusif, gagné au niveau 5 (road), jamais vendu. Une pancarte de sentier en bois qui
+    // pivote et se retourne quand on appuie (css/buttons.css, son de grincement dans js/sound.js).
+    { id: 'signpost', name: 'Signpost', emoji: '🪧', price: 0, road: 5, desc: 'A wooden trail sign that creaks and flips to point the way when you press it' },
+    // Route XP, phase 2 (Sacha, 2026-11-11) : Altimeter, gagné au niveau 60 (road) ; Halo, à la 2e renaissance (rebirth,
+    // Star Path). Exclusifs, jamais vendus (css/buttons.css ; l'aiguille et l'anneau réagissent à l'appui, js/app.js).
+    { id: 'altimeter', name: 'Altimeter', emoji: '⏱️', price: 0, road: 60, desc: 'A brass altimeter: the needle spins up when you press, climbs while you roll, and pegs the top on big rolls' },
+    { id: 'halo', name: 'Halo', emoji: '😇', price: 0, rebirth: 2, desc: 'Soft white-gold light under a floating halo that flares when you press and blooms with rays on big rolls' },
   ];
   const buttonById = new Map(BUTTONS.map(b => [b.id, b]));
   const MATCH = 'match'; // choix par défaut : le bouton suit le skin équipé
@@ -762,6 +810,12 @@
     { id: 'onfire', name: 'On fire', price: 450, img: true },
     // Cadeau Supporter (2026-11-08) : la mascotte fait un cœur avec ses mains (js/emotes.js). Ni en vente ni en caisse.
     { id: 'supporter', name: 'Supporter', price: 0, hidden: true, supporter: true },
+    // Route XP (Sacha, 2026-11-11) : exclusive, on la gagne au niveau 3 (road), jamais vendue. Une chaussure de randonnée
+    // qui frappe le sol (js/emotes.js).
+    { id: 'letsgo', name: "Let's Go", price: 0, road: 3 },
+    // Route XP, phase 2 (Sacha, 2026-11-11) : gagnée au niveau 40 (road). Le dé plante un drapeau au sommet d'un pic
+    // enneigé (js/emotes.js).
+    { id: 'summitflag', name: 'Summit Flag', price: 0, road: 40 },
   ];
   const emoteById = new Map(EMOTES.map(e => [e.id, e]));
 
@@ -791,6 +845,13 @@
     // Idée de baby boy (2026-11-01) : un miaou à chaque chiffre, assorti au skin Cat. Il le voulait à 15 000 pièces ;
     // vendu au prix normal des packs. Les packs ne versent pas de part : crédit ici.
     { id: 'meow', name: 'Meow', emoji: '🐱', price: 500, desc: 'A little meow on every digit, a big one on the last, and purrs for rare rolls' },
+    // Route XP (Sacha, 2026-11-11) : exclusif, gagné au niveau 15 (road), jamais vendu. Des pas sur le gravier, tout
+    // synthétisé (js/sound.js, PACKS.gravel).
+    { id: 'gravel', name: 'Gravel', emoji: '🥾', price: 0, road: 15, desc: 'Footsteps crunching on gravel, a stick tap on every digit and hiking-bell chimes' },
+    // Route XP, phase 2 (Sacha, 2026-11-11), tout synthétisé (js/sound.js) : Stratosphere au niveau 125 (road ; il change
+    // aussi le cliquetis, comme Gravel) et Choir of Stars à la 4e renaissance (rebirth, Star Path).
+    { id: 'stratosphere', name: 'Stratosphere', emoji: '🌬️', price: 0, road: 125, desc: 'High-altitude wind while the digits spin, crystal pings on every digit and a wide shimmering chord for the rarity' },
+    { id: 'choir', name: 'Choir of Stars', emoji: '🌟', price: 0, rebirth: 4, desc: 'Sung ahs and ohs on every digit and a celestial choir chord that grows richer with rarity' },
   ];
   const soundById = new Map(SOUNDS.map(p => [p.id, p]));
   // Pack réellement joué : le choix s'il est possédé (Classic l'est toujours), sinon Classic.
@@ -812,10 +873,11 @@
 
   // Collection complète (titre Collectible Connoisseur, idée de kaz, 2026-10-20) : tous les skins sauf les limités.
   // Classic est le skin gratuit de départ : jamais rangé dans skins:<id>, il ne compte pas (PRISMA123 bloqué, 2026-10-22).
-  const collectible = () => SKINS.filter(k => !k.until && k.id !== 'classic').map(k => k.id);
+  // XP Road (Sacha, 2026-11-11) : les objets exclusifs de la route n'y comptent pas (ils se gagnent au niveau, pas en pièces).
+  const collectible = () => SKINS.filter(k => !k.until && k.id !== 'classic' && !exclusive(k)).map(k => k.id);
   // Badges de collection (idée de PRISMA123, 2026-10-22) : tous les boutons, toutes les émotes, tous les fonds hors limités.
-  const collectibleSets = { buttons: () => BUTTONS.filter(b => !b.until && !b.hidden).map(b => b.id), emotes: () => EMOTES.filter(e => !e.until && !e.hidden).map(e => e.id), walls: () => WALLPAPERS.filter(w => !w.until && !w.hidden && w.price).map(w => w.id),
-    sounds: () => SOUNDS.filter(p => p.price && !p.until && !p.hidden).map(p => p.id) }; // Sound Collector (idée de dailycb, 2026-10-27)
+  const collectibleSets = { buttons: () => BUTTONS.filter(b => !b.until && !b.hidden && !exclusive(b)).map(b => b.id), emotes: () => EMOTES.filter(e => !e.until && !e.hidden && !exclusive(e)).map(e => e.id), walls: () => WALLPAPERS.filter(w => !w.until && !w.hidden && w.price && !exclusive(w)).map(w => w.id),
+    sounds: () => SOUNDS.filter(p => p.price && !p.until && !p.hidden && !exclusive(p)).map(p => p.id) }; // Sound Collector (idée de dailycb, 2026-10-27)
   // Quelle clé ouvre quelle caisse (idée de keys, 2026-10-22) : une clé Premium ouvre aussi les caisses moins chères
   // (Starter, Fonds d'écran) ; l'Élite ne s'ouvre jamais avec une clé.
   // Part du créateur (idée de Gray alt, acceptée par Sacha à 5 %, 2026-10-22) : à chaque achat d'un skin né d'une idée de
@@ -824,7 +886,14 @@
   // La caisse de boutons (moins chère que la Premium) s'ouvre aussi avec une clé Premium (2026-10-27), la caisse de sons
   // aussi (2026-10-28).
   const KEY_OPENS = { starter: ['starter'], premium: ['premium', 'starter', 'wallpaper', 'buttons', 'sounds', 'emotes'] }; // + émotes (2026-11-01)
-  const api = { FINISHES, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
+  // XP Road (Sacha, 2026-11-11) : objets exclusifs, gagnés seulement sur la route des niveaux (road: <niveau>) ou aux
+  // renaissances (rebirth: <n>), avec price: 0. Jamais vendus, jamais dans une caisse ni un code ni un cadeau : seul
+  // api/quests.js (action « level ») les range dans l'inventaire. Une fois à soi, ils s'équipent comme les autres.
+  // Genres = ceux du hash « owners » (skins, walls, buttons, sounds, emotes), aussi ceux de ROAD_ITEMS (js/quests.js).
+  const exclusive = item => !!(item && (item.road || item.rebirth));
+  const KIND_MAPS = { skins: byId, walls: wallById, buttons: buttonById, sounds: soundById, emotes: emoteById };
+  const kindItem = (kind, id) => (KIND_MAPS[kind] && KIND_MAPS[kind].get(id)) || null;
+  const api = { exclusive, kindItem, FINISHES, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -272,6 +272,112 @@
   };
   // Ronron : un souffle grave qui bat 26 fois par seconde (le chat inspire et expire), pour les raretés et le raté.
   const purr = (len = .7, seed = 8) => S.shape(S.filter(S.noise(len, seed), 'lp', 320), t => Math.min(1, t / .05) * Math.min(1, (len - t) / .15) * (.35 + .65 * Math.pow(Math.max(0, Math.sin(Math.PI * 26 * t)), 2)));
+  // ---- Pack Gravel (route XP, niveau 15, Sacha, 2026-11-11) : une randonnée, tout calculé ici. Les cailloux : des
+  // dizaines de chocs minuscules (bruit filtré très bref, plus aigu et plus sec que la cire), serrés quand le pied se pose
+  // puis de plus en plus espacés (les derniers cailloux qui roulent). lo / hi : la bande des chocs.
+  const pebbles = (seed, n, len, lo, hi) => {
+    let r = seed * 7919 + 17;
+    const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    const out = [];
+    let at = 0;
+    for (let g = 0; g < n && at < len; g++) {
+      const d = .003 + .004 * rand();
+      out.push(S.delayed(S.gain(S.shape(S.filter(S.noise(d + .004, seed * 53 + g), 'bp', lo + (hi - lo) * rand(), 1.4 + rand()), S.expo(.0007 + .0013 * rand(), .0001)), .3 + .7 * rand()), at));
+      at += (.0012 + .005 * rand()) * (1 + 3 * at / len);
+    }
+    return S.sum(...out);
+  };
+  // Un pas sur le gravier : le coup sourd du talon, le gravier qui s'écrase dessous (bruit grave et court), puis la salve
+  // de cailloux. heavy : un pas appuyé (le bâton planté au dernier chiffre, un raté).
+  const gravelStep = (seed, heavy = 0) => S.sum(
+    pebbles(seed, 30 + 14 * heavy, .11 + .05 * heavy, 1300, 4200),
+    S.gain(S.osc(.1, t => 92 - 30 * t / .1, S.expo(.02 + .01 * heavy, .002)), .5 + .3 * heavy),
+    S.gain(S.shape(S.filter(S.noise(.1, seed + 900), 'bp', 850, .7), t => Math.min(1, t / .004) * Math.exp(-t / .028)), .45));
+  // Bâton de marche qui tape une pierre : un « toc » boisé accordé sur le chiffre (la montée de la gamme reste) et, juste
+  // après, le clic sec et aigu d'un caillou (deux partiels inharmoniques très courts). final : le bâton se plante dans le gravier.
+  const stickTap = (f, k, final = 0) => S.sum(
+    S.gain(S.osc(.16, () => f, S.expo(.032, .0008)), .85), S.gain(S.osc(.08, () => f * 2.71, S.expo(.01, .0005)), .3),
+    S.gain(S.shape(S.filter(S.noise(.03, 500 + k), 'bp', 1700, 2), S.expo(.004, .0003)), .55),
+    S.delayed(S.sum(...[[3150, .32], [4630, .16]].map(([m, a]) => S.gain(S.osc(.04, () => m * (1 + .03 * (k % 4)), S.expo(.005, .0002)), a))), .014),
+    ...(final ? [S.delayed(S.gain(gravelStep(700 + k, 1), .7), .02)] : []));
+  // Cloche de randonnée : une petite cloche de laiton accrochée au sac, frappée trois fois par son battant (le pas qui la
+  // secoue), de plus en plus doucement. Partiels de cloche (inharmoniques) ; bright, de 0 à 1 : plus de partiels aigus
+  // pour les raretés hautes, sans jamais dépasser la note (douce, comme le reste du jeu).
+  const trailBell = (f, len = .8, bright = 0) => {
+    const strike = g => S.sum(...[[1, 1, 1], [2.32, .3 + .25 * bright, .45], [4.25, .08 + .18 * bright, .25], [6.6, .03 + .08 * bright, .14]]
+      .map(([m, a, d]) => S.gain(S.osc(len * d * 4, () => f * m, S.expo(len * d, .0015)), a * g)));
+    return S.filter(S.sum(strike(1), S.delayed(strike(.32), .12), S.delayed(strike(.14), .21)), 'lp', 3600 + 2400 * bright);
+  };
+  // ---- Bouton Signpost (route XP, niveau 5, Sacha, 2026-11-11) : la pancarte qui pivote sur son clou. Un grincement de
+  // bois (frottement « accroche-glisse » : des impulsions irrégulières dont la cadence monte puis retombe, passées par
+  // trois résonances de planche), puis le petit coup sourd quand elle s'arrête. Normalisé : son niveau est celui de la recette.
+  const creak = () => {
+    const len = .3, n = Math.round(len * RATE), x = new Float32Array(n);
+    for (let i = 0, next = 0, k = 0; i < n; i++) {
+      if (i < next) continue;
+      x[i] = 1 - .4 * (((k * 7) % 5) / 5);
+      k++;
+      next = i + Math.round((RATE / (60 + 110 * Math.sin(Math.PI * Math.min(1, (i / n) * .95)))) * (.85 + .3 * (((k * 13) % 7) / 7)));
+    }
+    const body = S.shape(S.sum(S.filter(x, 'bp', 520, 6), S.gain(S.filter(x, 'bp', 1150, 7), .7), S.gain(S.filter(x, 'bp', 2300, 8), .3)), t => Math.min(1, t / .03) * Math.pow(Math.max(0, 1 - t / len), .6));
+    const knock = S.sum(S.osc(.12, t => 210 - 60 * t / .12, S.expo(.025, .001)), S.gain(S.shape(S.filter(S.noise(.03, 77), 'bp', 1300, 1.5), S.expo(.004, .0004)), .6));
+    const y = S.sum(body, S.delayed(S.gain(knock, .5), len - .03));
+    let m = 0; for (let i = 0; i < y.length; i++) m = Math.max(m, Math.abs(y[i]));
+    return S.gain(y, m ? .95 / m : 1);
+  };
+  const norm = (x, to = .9) => { let m = 0; for (let i = 0; i < x.length; i++) m = Math.max(m, Math.abs(x[i])); return S.gain(x, m ? to / m : 1); };
+  // ---- Pack Stratosphere (route XP, niveau 125, Sacha, 2026-11-11, phase 2) : la haute altitude, tout calculé ici.
+  // Le vent : un souffle de bruit dans un passe-bande dont le centre glisse (up : de combien il monte, ou descend si
+  // négatif), en cloche (sin²) : les souffles des cliquetis se chevauchent en un vent continu qui va et vient.
+  const gust = (seed, len, f, up = 0, q = 1.6) => norm(S.shape(S.filter(S.noise(len, seed), 'bp', t => f * (1 + up * t / len), q), t => Math.pow(Math.sin(Math.PI * t / len), 2)));
+  // Ping de givre : une note pure, attaque instantanée, deux partiels inharmoniques très aigus qui s'éteignent vite (le
+  // « tink » d'un cristal de glace).
+  const icePing = (f, d = .5) => S.sum(S.osc(d * 5, () => f, S.expo(d, .0015)),
+    S.gain(S.osc(d * 2.5, () => f * 2.76, S.expo(d * .25, .001)), .28), S.gain(S.osc(d * 1.2, () => f * 5.18, S.expo(d * .08, .0008)), .14));
+  // Un chiffre : le ping, son écho une octave au-dessus (l'air est vide là-haut, le son porte), un souffle très bref ;
+  // final : une quinte en plus, plus longue.
+  const skyPing = (f, k, final = 0) => S.sum(icePing(f, final ? .75 : .4), S.delayed(S.gain(icePing(f * 2, .22), .2), .09),
+    S.gain(S.shape(S.filter(S.noise(.12, 860 + k), 'bp', 5200, 1.2), S.expo(.03, .002)), .1),
+    ...(final ? [S.delayed(S.gain(icePing(f * 1.5, .6), .42), .055), S.delayed(S.gain(icePing(f * 3, .3), .12), .16)] : []));
+  // Nappe : deux voix en triangle désaccordées de ± 7 cents sur f (elles battent lentement : la largeur) et deux plus
+  // douces sur f2 (l'autre note de l'accord), attaque lente, longue tenue ; au-dessus, l'octave qui scintille (trémolo
+  // rapide) et un souffle aigu, d'autant plus présents que bright (0 à 1) est grand. La rareté joue ces nappes l'une
+  // après l'autre : un accord qui s'ouvre. (Triangle calculé sur la phase, sans asin, et enveloppe lue dans une table :
+  // les nappes sont longues et la rareté se calcule pendant le tirage.)
+  const tri = ph => { const u = (ph / (2 * Math.PI)) % 1; return 4 * Math.abs(u - .5) - 1; };
+  const skyPad = (f, f2, len, bright = 0) => {
+    const n = Math.ceil(len * RATE), tab = new Float32Array(n + 1);
+    for (let i = 0; i <= n; i++) { const t = i / RATE; tab[i] = Math.min(1, t / .11) * Math.exp(-t / (len * .4)); }
+    const env = t => tab[Math.min(n, (t * RATE) | 0)];
+    const body = S.sum(...[[f, -7, 1], [f, 7, 1], [f2, -4, .5], [f2, 5, .5]].map(([ff, c, g]) => { const fc = ff * Math.pow(2, c / 1200); return S.gain(S.osc(len, () => fc, env, tri), g); }));
+    const shimmer = S.osc(len, () => f * 2.004, t => env(t) * (.55 + .45 * Math.sin(2 * Math.PI * 7.5 * t)));
+    const air = S.shape(S.filter(S.noise(len, Math.round(f)), 'bp', Math.min(7000, f * 5), 3), env);
+    return S.sum(S.gain(body, .33), S.gain(shimmer, .1 + .25 * bright), S.gain(norm(air), .05 + .1 * bright));
+  };
+  // ---- Pack Choir of Stars (Star Path, 4e renaissance, Sacha, 2026-11-11, phase 2) : des « voix » calculées, aucun
+  // enregistrement. Une voix : une dent de scie (les cordes vocales) avec un vibrato qui n'arrive qu'après l'attaque et
+  // un peu de souffle, passée par trois formants (les résonances de la bouche) qui font la voyelle : « a », « o », « ou ».
+  // glide : la note qui glisse (un « oooh » déçu pour un raté).
+  const VOWELS = { a: [[800, 1, 6], [1150, .55, 8], [2900, .14, 10]], o: [[450, 1, 5], [800, .5, 7], [2830, .1, 10]], u: [[325, 1, 5], [700, .3, 7], [2530, .06, 10]] };
+  const cords = (f, len, seed, att, glide) => {
+    const rate = 5 + (seed % 5) * .18;
+    const amp = t => Math.min(1, t / att) * Math.min(1, Math.max(0, (len - t) / (len * .5)));
+    return S.osc(len, t => f * (1 + glide * t / len) * (1 + .012 * Math.min(1, t / .3) * Math.sin(2 * Math.PI * rate * t + seed)), amp, saw);
+  };
+  // Un chœur : n voix sur la même note, désaccordées et décalées de quelques millisecondes (on n'est jamais tous
+  // ensemble), un souffle commun, puis la voyelle (les formants, une seule fois pour tout le chœur), normalisé.
+  const DETUNE = [0, -9, 8, -16, 14, 4];
+  const choir = (f, len, vowel, n, seed, att = .05, glide = 0) => {
+    const src = S.sum(...Array.from({ length: n }, (_, k) => S.delayed(cords(f * Math.pow(2, DETUNE[k] / 1200), len, seed * 7 + k, att, glide), k * .011)),
+      S.gain(S.shape(S.noise(len, 970 + seed), t => Math.min(1, t / att) * Math.max(0, 1 - t / len)), .05 * n));
+    return norm(S.sum(...VOWELS[vowel].map(([ff, g, q]) => S.gain(S.filter(src, 'bp', ff, q), g))));
+  };
+  // Étincelles : de petites cloches très aiguës qui tintent au hasard (graine fixe) autour de la voix.
+  const sparkle = (seed, n, f) => {
+    let r = seed * 7919 + 3;
+    const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    return S.sum(...Array.from({ length: n }, (_, k) => S.delayed(S.gain(S.bell(f * [1, 1.5, 2, 1.25][k % 4], .22 + .2 * rand(), 1.5), .4 + .6 * rand()), k * .07 + .05 * rand())));
+  };
   const PACKS = {
     // Meow : un petit « mew » par chiffre, un vrai « meow » au dernier ; la rareté monte en miaous ; un raté, un « mrrrow »
     // grognon qui descend et un ronron vexé.
@@ -351,6 +457,50 @@
       note: (n, len) => boing(S.note(n + 5), Math.max(.3, len * 4)),
       miss: () => S.osc(.6, t => 330 * Math.exp(-t / .3) * (1 + .15 * Math.sin(2 * Math.PI * 14 * t) * Math.exp(-t / .3)), S.expo(.2, .004), ph => Math.sin(ph) + .25 * Math.sin(2 * ph)), missLevel: .22,
     },
+    // Gravel (route XP, niveau 15, Sacha, 2026-11-11) : le seul pack qui change aussi le cliquetis des rouleaux (tick).
+    // Pendant le tirage on marche : un pas sur le gravier tous les quatre cliquetis (~220 ms, gauche puis droite), quelques
+    // cailloux qui roulent entre deux ; sur le dernier rouleau, le gravier glisse sous la semelle, de plus en plus grave
+    // et fort. Chaque chiffre : le bâton tape une pierre ; au dernier, il se plante dans le gravier. La rareté : la cloche
+    // de randonnée, de plus en plus haute et claire ; un raté, une glissade dans le gravier et un coup sourd.
+    gravel: {
+      tick: (k, soft, last) => {
+        const lvl = soft ? .55 : 1;
+        if (last) return [[S.sum(pebbles(800 + last, 14 + 2 * last, .055, 700 + 900 * (1 - last / 8), 2600), S.gain(S.shape(S.filter(S.noise(.06, 830 + last), 'lp', 380), S.expo(.02, .003)), .4 + .4 * last / 8)), 0, (.3 + .5 * last / 8) * lvl, ((last % 2) - .5) * .3, .06]];
+        if (k % 4 === 0) return [[gravelStep(600 + k), 0, .11 * lvl, (k % 8 ? .22 : -.22), .07]];
+        return [[pebbles(640 + k, 3, .02, 2400, 5000), 0, .05 * lvl, ((k * 37) % 9) / 9 - .5, .05]];
+      },
+      lock: (i, final) => stickTap(S.note(i + 5), i, final),
+      level: .4, tierGain: .6, // mesuré contre Soft Taps, Coins et Glass (énergie par chiffre, crête des raretés sous −1 dB)
+      note: (n, len) => trailBell(S.note(n + 5), Math.max(.6, len * 7), Math.min(1, Math.max(0, (n - 3) / 12))),
+      miss: () => S.sum(pebbles(901, 70, .5, 600, 2600), S.gain(S.shape(S.filter(S.noise(.5, 902), 'bp', t => 900 - 1000 * t, .8), t => Math.min(1, t / .02) * Math.exp(-t / .18)), .6), S.delayed(S.gain(thud(), 1.1), .32)), missLevel: .3,
+    },
+    // Stratosphere (route XP, niveau 125, Sacha, 2026-11-11, phase 2) : le deuxième pack qui change le cliquetis. Pendant
+    // le tirage, le vent des hauteurs : un souffle par cliquetis, dont la couleur suit un cycle de douze (une rafale qui
+    // va et vient), et de temps en temps un cristal de givre ; sur le dernier rouleau, le vent monte et siffle de plus
+    // en plus haut. Chaque chiffre : un ping de givre et son écho. La rareté : un accord de nappes qui s'ouvre, plus haut
+    // et plus scintillant pour les grandes raretés ; un raté, le vent qui retombe et une note qui s'effondre.
+    stratosphere: {
+      tick: (k, soft, last) => {
+        const lvl = soft ? .55 : 1;
+        if (last) return [[S.sum(gust(860 + last, .2, 700 + 240 * last, .35, 2.4), S.gain(S.osc(.2, t => (520 + 110 * last) * (1 + .25 * t / .2), t => Math.pow(Math.sin(Math.PI * t / .2), 2)), .06 + .03 * last)), 0, (.035 + .05 * last / 8) * lvl, ((last % 2) - .5) * .5, .3]];
+        return [[S.sum(gust(820 + k, .24, 1150 + 600 * Math.sin(k * .52), .15, 1.3), ...(k % 6 === 3 ? [S.delayed(S.gain(icePing(S.note(17 + (k % 4)), .05), .18), .07)] : [])), 0, .025 * lvl, Math.sin(k * .9) * .5, .3]];
+      },
+      lock: (i, final) => skyPing(S.note(i + 10), i, final),
+      level: .26, tierGain: 1.5, // nappes à attaque lente (crête basse) : la gerbe plus haut que les autres packs
+      note: (n, len) => { const b = Math.min(1, Math.max(0, (n - 3) / 12)); return skyPad(S.note(n + 2), S.note(n + 4), Math.max(1.4, len * 20) + .5 * b, b); },
+      miss: () => S.sum(S.gain(gust(950, 1, 1500, -.8, 1.2), .5), S.gain(S.osc(1, t => 294 * Math.pow(.5, t / .8), S.expo(.3, .03), tri), .7)), missLevel: .3,
+    },
+    // Choir of Stars (Star Path, 4e renaissance, Sacha, 2026-11-11, phase 2) : un « a » ou un « o » chanté par chiffre
+    // (deux voix), au dernier tout le chœur sur la note et son octave, avec des étincelles ; la rareté monte en accord
+    // choral, de plus en plus de voix (et d'étincelles) avec la rareté ; un raté, un « ooooh » déçu qui descend.
+    // Le cliquetis reste celui d'origine (discret).
+    choir: {
+      lock: (i, final) => final ? S.sum(choir(S.note(i + 5), .95, 'a', 4, 30 + i, .04), S.gain(choir(S.note(i + 10), .9, 'a', 2, 40 + i, .06), .45), S.delayed(S.gain(sparkle(50 + i, 4, S.note(i + 15)), .14), .1))
+        : choir(S.note(i + 5), .36, i % 2 ? 'o' : 'a', 2, 20 + i, .03),
+      level: .3, tierGain: 1, // mesuré contre Glass, Soft Taps et Gravel (énergie par chiffre, crête des raretés)
+      note: (n, len) => { const v = 2 + Math.min(3, Math.floor(n / 4)), d = Math.max(1.4, len * 20); return S.sum(choir(S.note(n + 2), d, n % 3 === 1 ? 'o' : 'a', v, 60 + n, .12), ...(n >= 7 ? [S.delayed(S.gain(sparkle(70 + n, Math.min(6, n - 5), S.note(Math.min(19, n + 9))), .1 + .02 * Math.min(6, n - 7)), .15)] : [])); },
+      miss: () => S.sum(choir(S.note(4), 1.1, 'o', 3, 90, .08, -.32), S.gain(choir(S.note(-1), 1.1, 'u', 2, 91, .1, -.3), .6)), missLevel: .16,
+    },
   };
   // Une gerbe de notes du pack, en montant (steps : leurs places dans la gamme).
   const flourish = (P, steps, level, dt = 0, gap = .08) => steps.map((n, k) => [P.note(n, gap), dt + k * gap, level * (P.tierGain || 1), ((k * 37) % 9) / 18 - .25, .4]);
@@ -405,10 +555,12 @@
       if (look === 'pickle') return [[squish(), 0, .22, 0, .1]];
       if (look === 'cardboard') return [[cardboard(), 0, .24, 0, .08]]; // MAYO, 2026-11-01
       if (look === 'bubblewrap') return [[wrapPop(k), 0, .38, 0, .06]]; // Jguz01, 2026-11-01
+      if (look === 'signpost') return [[creak(), 0, .2, 0, .12]]; // route XP, 2026-11-11
       return [[S.tick(3, .6), 0, .25, 0, .1], [S.tick(4, .2), .05, .18, 0, .1]];
     },
     // Cliquetis des rouleaux (k : la variante). soft : en duel. last, de 1 à 8 : le dernier rouleau, de plus en plus grave et fort.
-    tick: ({ k, soft, last }) => [[S.tick(100 + k, last ? .3 + .7 * last / 8 : 0), 0, soft ? .045 : last ? .08 + .09 * last / 8 : .07, ((k * 37) % 9) / 9 - .5, .08]],
+    // pack : un pack qui a son propre cliquetis (Gravel : des pas), sinon celui d'origine.
+    tick: ({ k, soft, last, pack }) => PACKS[pack] && PACKS[pack].tick ? PACKS[pack].tick(k, soft, last) : [[S.tick(100 + k, last ? .3 + .7 * last / 8 : 0), 0, soft ? .045 : last ? .08 + .09 * last / 8 : .07, ((k * 37) % 9) / 9 - .5, .08]],
     // Un chiffre se pose : une note par rouleau, en montant la gamme. soft : zéro de tête, ou duel. final : le dernier chiffre.
     // skin 'asmr' : la note garde sa place dans la gamme, plus douce, et la cire craque dessous (plus fort au dernier).
     // skin 'lab' : la note, plus douce, et le tube tinte contre le portoir (deux tintements au dernier, comme un « tchin »).
@@ -624,9 +776,11 @@
     play, stop, unlock, enable, warm,
     setLoud(on) { loud = !!on; applyLoud(); },
     // Douze cliquetis différents tournent, pour ne pas sonner comme une mitraillette.
-    tick(o = {}) { play('tick', Object.assign({ k: o.last ? 0 : turn++ % 12 }, o)); },
+    // pack : gardé seulement s'il a son propre cliquetis (Gravel) ; sinon le même son serait refabriqué pour chaque pack.
+    tick(o = {}) { const p = PACKS[o.pack] && PACKS[o.pack].tick ? o.pack : undefined; play('tick', Object.assign({ k: o.last ? 0 : turn++ % 12 }, o, { pack: p })); },
     badge(i, of) { play('badge', { step: Math.round((i * 3) / Math.max(1, of - 1)), last: i === of - 1 }); },
     PACKS: Object.keys(PACKS), // packs de sons qui ont leur recette (js/shop.js SOUNDS)
+    TICKS: Object.keys(PACKS).filter(p => PACKS[p].tick), // ceux qui changent aussi le cliquetis des rouleaux (Gravel)
     LEAD: Math.round((RISER + .07) * 1000), // la montée se lance ce nombre de ms avant le dernier chiffre, et se coupe juste avant lui
     recipes: RECIPES, // pour le banc d'essai (tools/sound-check.mjs), qui compare ce qui sort du navigateur au mixage du trailer
   };

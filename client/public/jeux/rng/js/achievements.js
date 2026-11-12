@@ -85,6 +85,9 @@
     { id: 'hard10k', emoji: '⛓️', title: 'Hardened', desc: 'Make 10,000 rolls in Hard mode', test: st => hardRolls(st) >= 10000 },
     { id: 'hard50k', emoji: '⛏️', title: 'Hardcore', desc: 'Make 50,000 rolls in Hard mode', test: st => hardRolls(st) >= 50000 },
     { id: 'hard100k', emoji: '🗻', title: 'Unbreakable', desc: 'Make 100,000 rolls in Hard mode', test: st => hardRolls(st) >= 100000 },
+    // Idée de Big Sexy (2026-11-07 : « for the hard infinite, give it its own title like 'Absolute Infinite' ») : un Infinite
+    // tiré en mode difficile (h:t:infinite). Visible verrouillé, comme l'Infinite du mode normal (qui compte les deux modes).
+    { id: 'hardinfinite', emoji: '🌌', title: 'Absolute Infinite', desc: 'Roll an Infinite in Hard mode, the rarest roll in the game', test: st => hardAtLeast(st, 'infinite') >= 1 },
     { id: 'cardshark', emoji: '🃏', title: 'Card Shark', desc: 'Get 100 blackjacks in the casino', test: st => num(st.gNaturals) >= 100 }, // idée de Dylanrulez123 (2026-10-20)
     // Temps de jeu (Sacha, 2026-11-10 : « avec quelques succès ») : minutes actives (tAct) et AFK (tAfk) comptées par le
     // serveur depuis le 2026-11-10 (api/_staff.js). Des titres seulement : la page dit elle-même si le joueur est actif.
@@ -98,6 +101,13 @@
     { id: 'time250', emoji: '⚙️', title: 'Tireless', desc: 'Play 250 hours while active', test: st => num(st.tAct) >= 15000 },
     { id: 'time500', emoji: '🏛️', title: 'Veteran', desc: 'Play 500 hours while active', test: st => num(st.tAct) >= 30000 },
     { id: 'time1000', emoji: '👑', title: 'Thousand Hours', desc: 'Play 1,000 hours while active', test: st => num(st.tAct) >= 60000 },
+    // Chat global (Sacha, 2026-11-11 : « people can flex being active in chat ») : messages envoyés (stats.gcMsgs,
+    // api/_global.js), jamais les messages privés. Un message toutes les 5 s au plus ; le spam est masqué et rend muet.
+    { id: 'chat10', emoji: '💬', title: 'Chatty', desc: 'Send 10 messages in the global chat', test: st => num(st.gcMsgs) >= 10 },
+    { id: 'chat100', emoji: '🗨️', title: 'Chatterbox', desc: 'Send 100 messages in the global chat', test: st => num(st.gcMsgs) >= 100 },
+    { id: 'chat500', emoji: '🦋', title: 'Social Butterfly', desc: 'Send 500 messages in the global chat', test: st => num(st.gcMsgs) >= 500 },
+    { id: 'chat1000', emoji: '📣', title: 'Town Crier', desc: 'Send 1,000 messages in the global chat', test: st => num(st.gcMsgs) >= 1000 },
+    { id: 'chat5000', emoji: '🎙️', title: 'Voice of the Server', desc: 'Send 5,000 messages in the global chat', test: st => num(st.gcMsgs) >= 5000 },
     { id: 'afk10', emoji: '💤', title: 'Daydreamer', desc: 'Spend 10 hours AFK with the game open', test: st => num(st.tAfk) >= 600 },
     { id: 'afk100', emoji: '🛌', title: 'Sleepwalker', desc: 'Spend 100 hours AFK with the game open', test: st => num(st.tAfk) >= 6000 },
     { id: 'afk250', emoji: '🌙', title: 'Night Shift', desc: 'Spend 250 hours AFK with the game open', test: st => num(st.tAfk) >= 15000 },
@@ -157,6 +167,10 @@
     // Visible verrouillé (2026-10-16) : les joueurs savent qu'il y a 3 codes à chercher.
     { id: 'bughunter', emoji: '🐛', title: 'Bug Hunter', desc: 'Report a bug that gets fixed', test: st => num(st.bugsFixed) >= 1 },
     { id: 'contributor', emoji: '💡', title: 'Contributor', desc: 'Send an idea that gets added to the game', test: st => num(st.ideasAdded) >= 1 },
+    // Idée de Jacksonw (2026-11-11) : 5 et 10 idées ajoutées, même compteur (stats.ideasAdded, posé quand l'idée passe à
+    // « Added »). Il proposait « Einstein » : pas de nom de vraie personne, donc des titres dans le même esprit.
+    { id: 'ideas5', emoji: '⚙️', title: 'Idea Machine', desc: 'Send 5 ideas that get added to the game', test: st => num(st.ideasAdded) >= 5 },
+    { id: 'ideas10', emoji: '🧠', title: 'Mastermind', desc: 'Send 10 ideas that get added to the game', test: st => num(st.ideasAdded) >= 10 },
     // Idée d'Angelicide9 (2026-10-18) : des titres pour les pires raretés, et le pire tirage du mois.
     { id: 'garbageman', emoji: '🗑️', title: 'Garbage Collector', desc: 'Roll a Garbage (bottom 0.05%)', test: st => tierOf(st, 'garbage') >= 1 },
     { id: 'landwaster', emoji: '☣️', title: 'Land Waster', desc: 'Roll a Land waste, the worst score there is', test: st => tierOf(st, 'landwaste') >= 1 },
@@ -164,6 +178,11 @@
     { id: 'clanchamp', emoji: '🏯', title: 'Clan Champion', desc: 'Earn XP for the #1 clan of a week', test: st => num(st.clanWeekWins) >= 1 },
     // Donateur de clan (idée de PRISMA123, 2026-10-26) : 10 000 pièces versées au coffre d'un clan, au total (stats.clanDonated).
     { id: 'clanpatron', emoji: '🪙', title: 'Clan Patron', desc: 'Donate 10,000 coins in total to a clan vault', test: st => num(st.clanDonated) >= 10000 },
+    // Idée de sodacan (2026-11-11), ses noms : 5 000, 10 000 et 25 000 pièces versées, même compteur. « Clan Supporter »
+    // et non « Supporter », déjà le titre de la cagnotte du serveur.
+    { id: 'clan5k', emoji: '🫶', title: 'Clan Supporter', desc: 'Donate 5,000 coins in total to a clan vault', test: st => num(st.clanDonated) >= 5000 },
+    { id: 'clan15k', emoji: '🤲', title: 'Loyal Donator', desc: 'Donate 15,000 coins in total to a clan vault', test: st => num(st.clanDonated) >= 15000 }, // 15 000 et pas 10 000 : Clan Patron est déjà à 10 000 (Sacha, 2026-11-11)
+    { id: 'clan25k', emoji: '🏺', title: 'Coin Patron', desc: 'Donate 25,000 coins in total to a clan vault', test: st => num(st.clanDonated) >= 25000 },
     // Paliers suivants (idée de Yentizx, 2026-10-27), même compteur.
     { id: 'clanbenefactor', emoji: '🤝', title: 'Clan Benefactor', desc: 'Donate 100,000 coins in total to a clan vault', test: st => num(st.clanDonated) >= 100000 },
     { id: 'clanpillar', emoji: '💠', title: 'Clan Pillar', desc: 'Donate 1,000,000 coins in total to a clan vault', test: st => num(st.clanDonated) >= 1000000 },
@@ -218,12 +237,29 @@
     { id: 'magnate', emoji: '💼', title: 'Magnate', desc: 'Bought in the Prestige shop', hidden: true, test: st => num(st['pr:magnate']) >= 1 },
     { id: 'emperor', emoji: '👑', title: 'Coin Emperor', desc: 'Bought in the Prestige shop', hidden: true, test: st => num(st['pr:emperor']) >= 1 },
   ];
+  // Catégories (Sacha, 2026-11-11 : « a rework on achievement and title, it's kind of a mess… put them in category »).
+  // Chaque succès est dans une seule catégorie, du plus facile au plus dur ; tools/test-api.mjs vérifie qu'aucun ne
+  // manque et qu'aucun n'est en double. L'ordre de LIST ne compte plus pour l'affichage.
+  const CATEGORIES = [
+    { id: 'rolls', emoji: '🎲', name: 'Rolling', desc: 'How many rolls you make', ids: ['rookie', 'regular', 'addict', 'nolife', 'legend', 'unemployking', 'unemploygod', 'year2026', 'dejavu', 'brokenrecord'] },
+    { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'millionaire', 'drastix', 'cursed', 'garbageman', 'landwaster'] },
+    { id: 'hard', emoji: '🔥', name: 'Hard mode', desc: 'Rolls and rarities in Hard mode', ids: ['hard5k', 'hard10k', 'hard50k', 'hard100k', 'hardmythic', 'hardinfinite'] },
+    { id: 'collection', emoji: '📚', name: 'Collection', desc: 'Badges and different numbers you find', ids: ['collector', 'hoarder', 'completionist', 'colcommon', 'coluncommon', 'colrare', 'colepic', 'colanomaly', 'uniq100', 'uniq500', 'uniq1k', 'uniq5k', 'uniq10k', 'uniq50k', 'uniq100k', 'uniqall'] },
+    { id: 'level', emoji: '⭐', name: 'Level & XP', desc: 'Your level, lifetime XP and rebirths', ids: ['lvl10', 'lvl25', 'lvl50', 'lvl100', 'lvl250', 'centimillionaire', 'billionaire', 'decabillionaire', 'reborn1', 'reborn3', 'reborn5'] },
+    { id: 'compete', emoji: '⚔️', name: 'Duels & competition', desc: 'Duels, tournaments and leaderboards', ids: ['duelist', 'gladiator', 'speedrunner', 'flawless', 'warlord', 'champion', 'champion5', 'champion10', 'daily', 'trashking'] },
+    { id: 'coins', emoji: '🪙', name: 'Coins & shop', desc: 'Coins you earn and what you collect in the shop', ids: ['piggybank', 'moneymaker', 'coinmachine', 'coinmillionaire', 'cardshark', 'connoisseur', 'allbuttons', 'allemotes', 'allwalls', 'allsounds', 'shopaholic'] },
+    { id: 'clan', emoji: '🏯', name: 'Clans', desc: 'Helping your clan', ids: ['clan5k', 'clanpatron', 'clan15k', 'clan25k', 'clanbenefactor', 'clanpillar', 'clanchamp', 'clanmvp'] },
+    { id: 'time', emoji: '⏱️', name: 'Dedication', desc: 'Time played and daily bonus streaks', ids: ['time1', 'time10', 'time50', 'time100', 'time250', 'time500', 'time1000', 'afk10', 'afk100', 'afk250', 'afk500', 'afk1000', 'streak30', 'streak100', 'streak365'] },
+    { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'bughunter', 'supporter', 'eventhunter', 'codehunter'] },
+    { id: 'special', emoji: '🔑', name: 'Special', desc: 'Secret codes, staff roles and Prestige shop titles', ids: ['gatekeep', 'epitech', 'spooky', 'owner', 'manager', 'mod', 'ideas', 'tycoon', 'magnate', 'emperor'] },
+  ];
+  const categoryOf = new Map(CATEGORIES.flatMap(c => c.ids.map(id => [id, c.id])));
   const byId = new Map(LIST.map(a => [a.id, a]));
 
   // Identifiants des succès débloqués, dans l'ordre de la liste.
   const unlocked = stats => LIST.filter(a => a.test(stats || {})).map(a => a.id);
 
-  const api = { LIST, byId, unlocked, COLLECT, collectionSets, completeCollections, coinsEarned, LEVEL_TITLES, SPECTRUM, INFINITES };
+  const api = { LIST, byId, unlocked, CATEGORIES, categoryOf, COLLECT, collectionSets, completeCollections, coinsEarned, LEVEL_TITLES, SPECTRUM, INFINITES };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGAchievements = api;
 })(typeof window !== 'undefined' ? window : globalThis);

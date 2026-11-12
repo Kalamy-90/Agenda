@@ -96,6 +96,31 @@
     const need = max ? 0 : REBIRTHS[count], gained = Math.max(0, num(st.xpLife) - (count ? num(st.rbAt) : 0));
     return { count, max: REBIRTHS.length, need, gained: max ? 0 : Math.min(gained, need), ready: !max && gained >= need };
   };
+  // XP Road (Sacha, 2026-11-11, « The Ascent ») : la route des niveaux donne aussi des objets exclusifs, qu'on ne trouve
+  // nulle part ailleurs (ni boutique, ni caisse, ni code, ni cadeau). Les pièces et les clés par niveau ne changent pas.
+  // Chaque objet est ajouté dans js/shop.js avec road: <niveau> (ou rebirth: <n>) et price: 0 ; une entrée dont l'objet
+  // n'existe pas encore (phase 2, branche pas encore fusionnée) est ignorée partout (roadItems / rebirthItems).
+  // kind = genre du hash « owners » : skins, walls, buttons, sounds, emotes.
+  const ROAD_ITEMS = [
+    { at: 3, kind: 'emotes', id: 'letsgo' }, { at: 5, kind: 'buttons', id: 'signpost' }, { at: 10, kind: 'skins', id: 'milestone' },
+    { at: 15, kind: 'sounds', id: 'gravel' }, { at: 20, kind: 'walls', id: 'nighthighway' }, { at: 30, kind: 'skins', id: 'compass' },
+    // Phase 2 (Sacha, 2026-11-11 : « Oui, lance la phase 2 ») : comptés dès que l'objet existe dans js/shop.js.
+    { at: 40, kind: 'emotes', id: 'summitflag' }, { at: 50, kind: 'skins', id: 'atlas' }, { at: 60, kind: 'buttons', id: 'altimeter' },
+    { at: 75, kind: 'walls', id: 'aboveclouds' }, { at: 100, kind: 'skins', id: 'glacierpeak' }, { at: 125, kind: 'sounds', id: 'stratosphere' },
+    { at: 150, kind: 'skins', id: 'auroraroad' }, { at: 200, kind: 'walls', id: 'starway' }, { at: 250, kind: 'skins', id: 'constellation' },
+    { at: 300, kind: 'skins', id: 'endlessroad' },
+  ];
+  const REBIRTH_ITEMS = [
+    { rb: 1, kind: 'walls', id: 'seconddawn' }, { rb: 2, kind: 'buttons', id: 'halo' }, { rb: 3, kind: 'skins', id: 'phoenix' },
+    { rb: 4, kind: 'sounds', id: 'choir' }, { rb: 5, kind: 'skins', id: 'seraph' },
+  ];
+  // Seulement les objets qui existent dans la boutique (Shop = js/shop.js, passé par l'appelant : ce module n'en dépend pas)
+  // et qui y sont bien marqués exclusifs : un objet en vente ne doit jamais devenir gratuit par erreur.
+  const live = (Shop, list) => list.filter(r => Shop && Shop.exclusive(Shop.kindItem(r.kind, r.id)));
+  const roadItems = Shop => live(Shop, ROAD_ITEMS).sort((a, b) => a.at - b.at);
+  const rebirthItems = Shop => live(Shop, REBIRTH_ITEMS).sort((a, b) => a.rb - b.rb);
+  // Listé sur la route ou les renaissances (même pas encore construit) : refusé à l'achat, en plus du marquage de js/shop.js.
+  const isExclusive = (kind, id) => ROAD_ITEMS.some(r => r.kind === kind && r.id === id) || REBIRTH_ITEMS.some(r => r.kind === kind && r.id === id);
   // Rattrapage, une seule fois, pour les joueurs arrivés avec un niveau (stats.lvlPaid posé à leur niveau d'alors) :
   // les clés de ces niveaux (au plus 4 Starter et 1 Premium) et leurs pièces, plafonnées à 1 000.
   const CATCHUP = { coins: 1000, starter: 4, premium: 1 };
@@ -133,7 +158,7 @@
   // Coffres prêts à ouvrir : ceux d'après les déjà ouverts dont le palier est atteint.
   const chestsReady = (days, opened) => CHESTS.slice(Math.max(0, num(opened))).filter(c => num(days) >= c.at);
 
-  const api = { ALL_DONE_NEED, REBIRTHS, rebirthOf, REROLLS_PER_WEEK, rerollsLeft, swapsFor, WEEK_POOL, ofWeek, CHESTS, chestsReady, POOL, byId, ofDay, progress, dailyReward, nextStreak, dayBefore, STREAK_CAP, allDoneReward, QUEST_STREAK_CAP, levelOf, xpForLevel, levelReward, LEVEL_XP, catchUp, CATCHUP };
+  const api = { ROAD_ITEMS, REBIRTH_ITEMS, roadItems, rebirthItems, isExclusive, ALL_DONE_NEED, REBIRTHS, rebirthOf, REROLLS_PER_WEEK, rerollsLeft, swapsFor, WEEK_POOL, ofWeek, CHESTS, chestsReady, POOL, byId, ofDay, progress, dailyReward, nextStreak, dayBefore, STREAK_CAP, allDoneReward, QUEST_STREAK_CAP, levelOf, xpForLevel, levelReward, LEVEL_XP, catchUp, CATCHUP };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGQuests = api;
 })(typeof window !== 'undefined' ? window : globalThis);
