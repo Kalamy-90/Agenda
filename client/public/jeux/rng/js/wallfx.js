@@ -4970,6 +4970,831 @@
     return st;
   };
 
+  /* ===============================================================================================================
+   * Fête d'hiver (2026-11-12) : Maple → Snow (idée de Big Sexy, limité Noël) et Aurora Village (récompense de la route
+   * d'hiver). Même échafaudage (stage) et mêmes calques composés (putter, setSt) que les fonds de la route d'XP : le décor
+   * est peint une fois par mise en page, à chaque image on ne fait que bouger des calques (transform, opacity) et dessiner
+   * les petites choses qui tombent sur le canevas du dessus.
+   */
+  const smooth01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  // une feuille d'érable (cinq lobes pointus et la tige), centrée, de rayon 1
+  const MAPLE = [[0, -1], [.14, -.62], [.4, -.78], [.34, -.36], [.86, -.5], [.72, -.16], [.94, .04], [.5, .1], [.56, .4], [.12, .24]];
+  function mapleLeaf(g, x, y, s, a) {
+    g.save(); g.translate(x, y); g.rotate(a || 0); g.scale(s, s);
+    g.beginPath(); g.moveTo(0, -1);
+    for (const [px, py] of MAPLE) g.lineTo(px, py);
+    g.lineTo(0, .3);
+    for (let i = MAPLE.length - 1; i >= 0; i--) g.lineTo(-MAPLE[i][0], MAPLE[i][1]);
+    g.closePath(); g.fill();
+    g.lineWidth = .09; g.strokeStyle = g.fillStyle; g.beginPath(); g.moveTo(0, .2); g.lineTo(.05, .85); g.stroke();
+    g.restore();
+  }
+  // un flocon : un point doux ; en thème clair, avec un fin bord gris (sinon invisible sur un ciel pâle)
+  const snowFlakeSpr = light => { const c = sprite(24, 24), g = c.getContext('2d'), gr = g.createRadialGradient(12, 12, 0, 12, 12, 12); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.9)'); gr.addColorStop(light ? .62 : .7, light ? 'rgba(105,120,148,.7)' : 'rgba(235,242,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 24, 24); return c; };
+  // Le départ de la saison de Maple → Snow : la première pose du fond dans cette page. Changer de fond puis revenir ne remet
+  // pas l'automne ; recharger la page, si (demandé ainsi). mapleSkip : des minutes ajoutées, pour les films de vérification.
+  let mapleT0 = 0, mapleSkip = 0;
+  // La saison selon les minutes passées sur la page : a le feuillage (1 plein, 0 nu), w l'hiver (ciel gris, neige qui
+  // tombe), d l'épaisseur de neige au sol, s le soleil (le ciel se dégage, la neige se met à fondre un peu). Plafonnée :
+  // après ~38 minutes, plus rien ne change.
+  function mapleSeason(m) {
+    const a = 1 - smooth01((m - 1.5) / 9), w = smooth01((m - 4) / 8), s = smooth01((m - 32) / 6);
+    return { m, a, w, s, d: smooth01((m - 6) / 16) * (1 - .25 * s) };
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------------
+   * 🍁 Maple → Snow (idée de Big Sexy, 2026-11-06 ; Fête d'hiver, 2026-11-12) : un grand érable rouge et or au bord d'un
+   * pré, une clôture de bois, des collines au loin. Ses feuilles tombent en tournoyant. Plus on reste sur la page, plus la
+   * saison avance : l'arbre se dénude grappe par grappe (chaque grappe qui disparaît lâche ses feuilles), les feuilles
+   * mortes couvrent le pré, le ciel se couvre et la neige se met à tomber, blanchit les collines puis monte au sol, sur les
+   * branches et la clôture. Enfin le ciel se dégage (le soleil le jour, la lune et les étoiles la nuit) : la neige
+   * scintille et commence à fondre (des paquets glissent des branches, des gouttes tombent). Un bon tirage (Rare+) fait
+   * passer un coup de vent : des feuilles ou de la poudreuse s'envolent de l'arbre.
+   * Sombre : un soir d'automne sous une lune rousse, puis la nuit d'hiver ; clair : un après-midi doré, puis un jour gris.
+   * Tout ce qui ne tombe pas est peint une fois (calques) ; à chaque image, seulement les opacités et ce qui tombe.
+   */
+  SCENES.maplesnow = layer => {
+    const R = Math.random;
+    if (!mapleT0) mapleT0 = performance.now();
+    const minutes = () => Math.min(45, (performance.now() - mapleT0) / 60000 + mapleSkip);
+    let G = {}, P = mapleSeason(minutes()), leaves = [], flakes = [], chunks = [], puffs = [], drops = [], gust = null;
+    let shown = -1, shownAt = -9, calmKey = '', nextChunk = 6, nextDrop = 2, wind = 0, timer = 0;
+    const els = [], put = putter(layer, 'wmp-fg', els);
+    const LEAF_COLS = ['#c0392b', '#e0661c', '#f2a516', '#d35400', '#a93226', '#e8b923'];
+    // un calque peint (canevas) de toute la largeur, de top à top + h ; q : sa définition (plafonnée : il ne fait que
+    // glisser ou s'effacer, le navigateur le compose tel quel)
+    const lay = (S, cls, top, h, q) => {
+      const k = q || Math.min(root.devicePixelRatio || 1, 1.25), c = sprite(S.W * k, h * k), g = c.getContext('2d');
+      g.scale(k, k); g.translate(0, -top);
+      put(c, cls, `left:0;top:${top.toFixed(0)}px;width:${S.W}px;height:${h.toFixed(0)}px;opacity:0;`);
+      return { c, g, top, h };
+    };
+    // les sprites : une feuille par couleur, un flocon (avec un fin bord gris en thème clair, sinon invisible sur un ciel pâle)
+    const leafSpr = LEAF_COLS.map(col => { const c = sprite(36, 36), g = c.getContext('2d'); g.fillStyle = col; mapleLeaf(g, 18, 18, 16); g.globalCompositeOperation = 'source-atop'; const gr = g.createLinearGradient(0, 0, 36, 36); gr.addColorStop(0, 'rgba(255,235,170,.35)'); gr.addColorStop(1, 'rgba(60,10,0,.35)'); g.fillStyle = gr; g.fillRect(0, 0, 36, 36); return c; });
+    const FLAKE = { d: snowFlakeSpr(false), l: snowFlakeSpr(true) };
+    const GLOW = halo('255,255,255');
+
+    // une grappe de feuilles (6 variantes, peintes une fois par mise en page) : une boule de petites feuilles d'érable,
+    // plus claires en haut à gauche (le soleil), plus sombres en bas
+    // une couleur dominante par grappe (la variété vient d'une grappe à l'autre, comme sur un vrai érable : des plaques
+    // rouges, des plaques dorées) ; une première version tirait chaque feuille au hasard et faisait des paillettes
+    const PALS = ['#c0392b', '#d9541e', '#e8851c', '#a93226', '#f0a51c', '#b8401c'];
+    function clusterSpr(n, D, seed) {
+      const k = Math.min(root.devicePixelRatio || 1, 1.25), c = sprite(n * k, n * k), g = c.getContext('2d'), r = seeded(seed * 13 + 1), col = PALS[seed % PALS.length];
+      g.scale(k, k);
+      const m = n / 2, leavesAt = [];
+      for (let i = 0; i < 24; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * m * .58; leavesAt.push([m + Math.cos(a) * d, m + Math.sin(a) * d * .82]); }
+      // du fond (en bas à droite, à l'ombre) vers le devant (en haut à gauche, au soleil)
+      leavesAt.sort((p, q) => (q[0] + q[1]) - (p[0] + p[1]));
+      for (const [x, y] of leavesAt) {
+        const lit = clamp(.5 - (x - m + y - m) / n * .9, 0, 1);
+        g.fillStyle = D ? mixHex(col, lit > .55 ? '#ff9a5a' : '#140510', lit > .55 ? (lit - .55) * .5 : .45 - lit * .3) : mixHex(col, lit > .5 ? '#ffe6a8' : '#2e0a06', lit > .5 ? (lit - .5) * .7 : (.5 - lit) * .6);
+        mapleLeaf(g, x, y, n * (.13 + r() * .05), r() * 6.3);
+      }
+      return c;
+    }
+    // une branche d'érable : un arbre de segments (seedé : le même à chaque mise en page), le tronc épais qui s'évase
+    function growTree(S) {
+      const { th, tx, base } = G, u0 = G.u, r = seeded(11), segs = [], tips = [];
+      const grow = (x, y, ang, len, wd, depth) => {
+        const bend = (r() - .5) * .3, xm = x + Math.cos(ang + bend) * len * .5, ym = y + Math.sin(ang + bend) * len * .5;
+        const x1 = xm + Math.cos(ang) * len * .5, y1 = ym + Math.sin(ang) * len * .5;
+        segs.push({ x, y, xm, ym, x1, y1, wd, depth, ang });
+        if (depth >= 6 || len < th * .04) { tips.push([x1, y1]); return; }
+        const n = depth === 0 ? 3 : 2 + (r() < .4 ? 1 : 0);
+        for (let i = 0; i < n; i++) {
+          const spread = (n > 1 ? i / (n - 1) - .5 : 0) * (depth === 0 ? 1.7 : depth < 3 ? 1.25 : 1) + (r() - .5) * .4;
+          // les branches remontent vers la lumière : un érable a une couronne ronde, pas un parapluie
+          const up = depth < 2 ? 0 : (-Math.PI / 2 - (ang + spread)) * .15;
+          grow(x1, y1, ang + spread + up, len * (.7 + r() * .14), Math.max(wd * .62, u0 * .12), depth + 1);
+        }
+      };
+      grow(tx, base, -Math.PI / 2 + (r() - .5) * .06, th * .3, th * .07, 0);
+      return { segs, tips };
+    }
+    function paintSky(g, S, kind) {
+      const { u, gy } = G, W = S.W, H = S.H, D = S.dark, sky = g.createLinearGradient(0, 0, 0, gy);
+      const stops = kind === 'a' ? (D ? [[0, '#16132e'], [.45, '#33244d'], [.78, '#7a3b4a'], [1, '#c8683e']] : [[0, '#8cbfe6'], [.5, '#c4dcec'], [.85, '#f3dfba'], [1, '#f6cf98']])
+        : kind === 'w' ? (D ? [[0, '#0e1528'], [.55, '#1d2943'], [1, '#33405c']] : [[0, '#a7b1c2'], [.55, '#c7ced9'], [1, '#e2e5ea']])
+          : (D ? [[0, '#050b1f'], [.6, '#0f1d3d'], [1, '#22355c']] : [[0, '#4f9fe6'], [.55, '#9fcdf3'], [1, '#e2f1fc']]);
+      stops.forEach(([q, c]) => sky.addColorStop(q, c));
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      if (kind === 'a') {
+        // l'astre bas : le soleil de l'après-midi (clair) ou une grosse lune rousse qui se lève (sombre), à gauche
+        const sx = G.sun.x, sy = G.sun.y, hr = Math.max(W, H) * (D ? .22 : .32), hg = g.createRadialGradient(sx, sy, 0, sx, sy, hr);
+        hg.addColorStop(0, D ? 'rgba(255,170,110,.45)' : 'rgba(255,236,190,.85)'); hg.addColorStop(.12, D ? 'rgba(255,140,90,.18)' : 'rgba(255,226,170,.4)'); hg.addColorStop(1, 'rgba(255,200,150,0)');
+        g.fillStyle = hg; g.fillRect(0, 0, W, H);
+        const dr = u * (D ? 3.4 : 2.6), dg = g.createRadialGradient(sx - dr * .2, sy - dr * .2, 0, sx, sy, dr);
+        dg.addColorStop(0, D ? '#ffd7a8' : '#fffdf2'); dg.addColorStop(1, D ? '#e8875a' : '#ffe39a');
+        g.fillStyle = dg; ell(g, sx, sy, dr, dr); g.fill();
+        if (D) { g.fillStyle = 'rgba(160,80,60,.18)'; ell(g, sx + dr * .3, sy - dr * .2, dr * .28, dr * .22); g.fill(); ell(g, sx - dr * .35, sy + dr * .3, dr * .2, dr * .16); g.fill(); }
+      } else if (kind === 'w') {
+        // le ciel couvert : de longs bancs de nuages doux (peints à basse définition, le flou est gratuit)
+        const r = seeded(31);
+        for (let i = 0; i < 16; i++) {
+          const x = r() * W, y = gy * (.08 + r() * .7), rx = W * (.18 + r() * .25), ry = rx * (.12 + r() * .08), gr = g.createRadialGradient(x, y, 0, x, y, rx);
+          gr.addColorStop(0, D ? 'rgba(70,84,112,.5)' : 'rgba(150,160,176,.4)'); gr.addColorStop(1, 'rgba(120,130,150,0)');
+          g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - rx, y - rx, rx * 2, rx * 2); g.restore();
+        }
+      } else {
+        const sx = G.hi.x, sy = G.hi.y, hr = Math.max(W, H) * (D ? .3 : .45), hg = g.createRadialGradient(sx, sy, 0, sx, sy, hr);
+        hg.addColorStop(0, D ? 'rgba(200,215,255,.3)' : 'rgba(255,250,225,.9)'); hg.addColorStop(.1, D ? 'rgba(170,190,240,.12)' : 'rgba(255,248,215,.35)'); hg.addColorStop(1, 'rgba(200,220,255,0)');
+        g.fillStyle = hg; g.fillRect(0, 0, W, H);
+      }
+    }
+    // les collines et le pré, en automne (wi = false) ou sous la neige (wi = true) : même dessin, autres couleurs
+    function paintLand(g, S, wi) {
+      const { u, gy, ground, far, mid } = G, W = S.W, H = S.H, D = S.dark, r = seeded(5);
+      const C = wi ? (D ? ['#4c5b7e', '#7e90b6', '#5f6f94', '#93a5c9', '#a9b9d8', '#6c7ea3'] : ['#c3cde0', '#eef3fa', '#d3dceb', '#f6f9fd', '#ffffff', '#d5e0ee'])
+        : (D ? ['#2a2140', '#4a2f45', '#3a2a35', '#57323a', '#3a2a22', '#1f1712'] : ['#9aa6c4', '#c9b48a', '#b39a5c', '#c8a65a', '#a6984c', '#7b7334']);
+      // [0] la crête lointaine (brume), [1] son haut éclairé, [2] la colline du milieu, [3] son haut, [4] le pré, [5] le bas du pré
+      const ridge = (f, c0, c1) => { const gr = g.createLinearGradient(0, gy - u * 14, 0, gy + u * 2); gr.addColorStop(0, c1); gr.addColorStop(1, c0); g.fillStyle = gr; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, f(x)); g.lineTo(W, H); g.closePath(); g.fill(); };
+      ridge(far, C[0], C[1]);
+      // la forêt lointaine sur la crête : des houppiers rouges et or (automne) ou gris poudrés de blanc (hiver)
+      const fc = wi ? (D ? ['#3b4766', '#46527a'] : ['#8d97aa', '#a3abbb']) : (D ? ['#5a2a35', '#6b3a30', '#4d2b3e'] : ['#c46a3a', '#d89a3c', '#b8503a', '#9c8a4a']);
+      // une silhouette continue de houppiers sur la crête (des disques d'une seule couleur, fondus en une forme), puis des
+      // plaques d'autres couleurs en automne, ou un givre clair sur le haut en hiver ; des disques séparés avec chacun sa
+      // calotte de neige faisaient une rangée de galets
+      const crowns = [];
+      // trois rangs de houppiers (le premier, sur la crête, aux tailles très inégales : quelques grands arbres dépassent),
+      // et la bande remplie jusqu'à la colline du milieu : une forêt, pas une guirlande
+      for (let row = 0; row < 3; row++) for (let x = -u; x < W + u; x += u * (.45 + r() * .55)) {
+        const big = row === 0 && r() < .18;
+        crowns.push([x, far(x) + u * (.6 + row * 1.3 + r() * .6) - (big ? u * .8 : 0), u * (.55 + r() * .6 + (big ? .6 : 0) + row * .15)]);
+      }
+      g.fillStyle = fc[0]; g.beginPath(); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, far(x) + u * 1.2); g.lineTo(W, mid(W) + u); g.lineTo(0, mid(0) + u); g.closePath(); g.fill();
+      const blob = (list, dy, k) => { g.beginPath(); for (const [x, y, rr] of list) { g.moveTo(x + rr * k, y + dy); g.ellipse(x, y + dy, rr * k, rr * 1.1 * k, 0, 0, Math.PI * 2); } g.fill(); };
+      g.fillStyle = fc[0]; blob(crowns, 0, 1);
+      if (wi) { g.save(); g.clip(); g.fillStyle = D ? 'rgba(170,186,220,.55)' : 'rgba(255,255,255,.85)'; blob(crowns, -u * .7, .9); g.restore(); }
+      else for (let i = 1; i < fc.length; i++) { g.fillStyle = fc[i]; blob(crowns.filter(() => r() < .35), u * .15, .8); }
+      ridge(mid, C[2], C[3]);
+      ridge(ground, C[5], C[4]);
+      // le pré : des touffes d'herbe (automne) ou des creux bleutés dans la neige (hiver)
+      for (let i = 0; i < W / u * 2.2; i++) {
+        const x = r() * W, y0 = ground(x), y = y0 + (H - y0) * Math.pow(r(), 1.6) + u * .4, s = u * (.4 + (y - y0) / (H - y0 + 1) * .8);
+        if (wi) { g.fillStyle = D ? 'rgba(40,52,84,.18)' : 'rgba(150,170,205,.18)'; ell(g, x, y, s * 3, s * .5); g.fill(); continue; }
+        g.strokeStyle = D ? 'rgba(20,14,10,.5)' : `rgba(${r() < .5 ? '96,90,36' : '150,130,60'},.6)`; g.lineWidth = Math.max(1, s * .18);
+        g.beginPath(); for (let k = -1; k <= 1; k++) { g.moveTo(x + k * s * .3, y); g.lineTo(x + k * s * .7, y - s * (1.2 + r())); } g.stroke();
+      }
+    }
+    // les feuilles mortes au pied de l'arbre (et poussées par le vent vers la gauche) : elles arrivent quand l'arbre se dénude
+    function paintLitter(g, S) {
+      const { u, ground, tx } = G, W = S.W, H = S.H, r = seeded(9), D = S.dark;
+      for (let i = 0; i < 520; i++) {
+        const near = r() < .6, x = near ? tx + gauss() * G.th * .4 : r() * W, y0 = ground(x), y = y0 + u * .3 + (H - y0) * Math.pow(r(), 1.3);
+        if (x < -u || x > W + u) continue;
+        g.globalAlpha = D ? .55 : .9; g.drawImage(leafSpr[Math.floor(r() * leafSpr.length)], x - u * .5, y - u * .35, u * (.8 + r() * .5), u * (.5 + r() * .35));
+      }
+      g.globalAlpha = 1;
+    }
+    // le tronc, les branches et la clôture (ce qui ne change pas avec les saisons)
+    function paintStruct(g, S) {
+      const { u, ground, tree, fence, base, tx } = G, D = S.dark;
+      const bark = D ? '#1d1513' : '#4e3a2e', rim = D ? 'rgba(214,120,80,.45)' : 'rgba(190,160,130,.55)';
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      // les racines qui s'évasent
+      g.fillStyle = bark; g.beginPath(); g.moveTo(tx - G.th * .11, base + u * .3); g.quadraticCurveTo(tx - G.th * .04, base - u * .4, tx - G.th * .035, base - G.th * .12); g.lineTo(tx + G.th * .035, base - G.th * .12); g.quadraticCurveTo(tx + G.th * .04, base - u * .4, tx + G.th * .12, base + u * .3); g.closePath(); g.fill();
+      for (const s of tree.segs) {
+        g.strokeStyle = bark; g.lineWidth = s.wd; g.beginPath(); g.moveTo(s.x, s.y); g.quadraticCurveTo(s.xm, s.ym, s.x1, s.y1); g.stroke();
+        if (s.depth < 3) { g.strokeStyle = rim; g.lineWidth = s.wd * .22; g.beginPath(); g.moveTo(s.x - s.wd * .3, s.y); g.quadraticCurveTo(s.xm - s.wd * .3, s.ym, s.x1 - s.wd * .25, s.y1); g.stroke(); }
+      }
+      // la clôture de bois : des piquets un peu de travers, deux lisses
+      const wood = D ? '#241a17' : '#6b5040', woodHi = D ? 'rgba(160,100,80,.35)' : 'rgba(200,170,130,.6)';
+      for (const p of fence) { g.fillStyle = wood; g.save(); g.translate(p.x, p.y); g.rotate(p.lean); g.fillRect(-u * .32, -p.h, u * .64, p.h + u * .6); g.fillStyle = woodHi; g.fillRect(-u * .32, -p.h, u * .16, p.h); g.restore(); }
+      g.strokeStyle = wood; g.lineWidth = u * .42;
+      for (const k of [.38, .72]) { g.beginPath(); fence.forEach((p, i) => (i ? g.lineTo(p.x, p.y - p.h * k) : g.moveTo(p.x, p.y - p.h * k))); g.stroke(); }
+    }
+    // la neige posée sur les branches presque horizontales, sur la clôture et au pied du tronc
+    function paintStructSnow(g, S) {
+      const { u, tree, fence } = G, D = S.dark, snow = D ? '#c7d4ec' : '#ffffff', shade = D ? 'rgba(90,110,150,.6)' : 'rgba(160,180,210,.7)';
+      g.lineCap = 'round';
+      for (const s of tree.segs) {
+        const flat = Math.abs(Math.cos(s.ang));
+        if (flat < .25 || s.depth > 5) continue;
+        const t = Math.min(s.wd * .7, u * .9) * (.5 + flat * .6);
+        for (const [col, dy, k] of [[shade, -s.wd * .35, 1.05], [snow, -s.wd * .5 - t * .2, 1]]) {
+          g.strokeStyle = col; g.lineWidth = t * k; g.beginPath(); g.moveTo(s.x, s.y + dy); g.quadraticCurveTo(s.xm, s.ym + dy, s.x1, s.y1 + dy); g.stroke();
+        }
+      }
+      for (const p of fence) { g.fillStyle = snow; ell(g, p.x + Math.sin(p.lean) * p.h, p.y - p.h - u * .15, u * .55, u * .38); g.fill(); }
+      for (const k of [.38, .72]) { g.strokeStyle = snow; g.lineWidth = u * .3; g.beginPath(); fence.forEach((p, i) => (i ? g.lineTo(p.x, p.y - p.h * k - u * .3) : g.moveTo(p.x, p.y - p.h * k - u * .3))); g.stroke(); }
+    }
+    // la couche de neige au sol : son bord haut fait des congères (au pied du tronc, contre les piquets) ; elle monte en
+    // glissant vers le haut à mesure que la neige s'épaissit
+    function paintBlanket(g, S) {
+      const { u, ground, tx, fence, snowH } = G, W = S.W, H = S.H, D = S.dark;
+      const top = x => {
+        let y = ground(x) - snowH * (.85 + .1 * Math.sin(x / W * Math.PI * 3.1 + .7) + .06 * Math.sin(x / W * Math.PI * 8.3 + 2.1));
+        y -= snowH * 1.1 * Math.exp(-Math.pow((x - tx) / (G.th * .14), 2));
+        // contre la clôture, une congère douce et continue (une bosse par piquet faisait des festons réguliers)
+        if (fence.length) { const a = fence[0].x - u * 2, b = fence[fence.length - 1].x + u * 3; y -= snowH * .2 * smooth01((x - a) / (u * 4)) * smooth01((b - x) / (u * 5)); }
+        return y;
+      };
+      G.snowTop = top;
+      const gr = g.createLinearGradient(0, G.gy - snowH * 2, 0, H);
+      (D ? [[0, '#b8c7e4'], [.35, '#90a3c9'], [1, '#5d6f98']] : [[0, '#ffffff'], [.4, '#eef3fb'], [1, '#d4def0']]).forEach(([q, c]) => gr.addColorStop(q, c));
+      g.fillStyle = gr; g.beginPath(); g.moveTo(0, H + 2); for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, top(x)); g.lineTo(W, H + 2); g.closePath(); g.fill();
+      // la lèvre éclairée de la congère, puis une ombre bleue juste dessous (l'épaisseur)
+      g.strokeStyle = D ? 'rgba(225,235,255,.55)' : 'rgba(255,255,255,1)'; g.lineWidth = u * .35; g.beginPath(); for (let x = 0; x <= W + 6; x += 6) (x ? g.lineTo(x, top(x)) : g.moveTo(x, top(x))); g.stroke();
+      g.strokeStyle = D ? 'rgba(60,76,120,.35)' : 'rgba(170,190,220,.45)'; g.lineWidth = u * .5; g.beginPath(); for (let x = 0; x <= W + 6; x += 6) (x ? g.lineTo(x, top(x) + u * .7) : g.moveTo(x, top(x) + u * .7)); g.stroke();
+    }
+    // le feuillage visible : les grappes dont le seuil est sous a (repeint seulement quand ce nombre change)
+    function paintCanopy(n) {
+      const cv = G.canopy, g = cv.g;
+      g.clearRect(cv.x, cv.y, cv.w, cv.h);
+      for (let i = 0; i < G.clusters.length; i++) { const c = G.clusters[i]; if (c.th >= n) continue; g.globalAlpha = c.al; g.drawImage(G.cspr[c.v], c.x - c.s / 2, c.y - c.s / 2, c.s, c.s); }
+      g.globalAlpha = 1;
+    }
+    // une feuille qui se détache (de la grappe donnée, ou d'une grappe encore là)
+    function dropLeaf(S, c, burst) {
+      if (leaves.length > G.maxLeaves) return;
+      if (!c) { const vis = G.clusters.filter(k => k.th < P.a); if (!vis.length) return; c = vis[Math.floor(R() * vis.length)]; }
+      const sz = G.u * rnd(.9, 1.4);
+      leaves.push({ x: c.x + rnd(-.3, .3) * c.s, y: c.y + rnd(-.3, .3) * c.s, vy: G.u * rnd(3, 5.2), vx: burst ? -G.u * rnd(4, 12) : 0, ph: R() * 7, fs: rnd(1.6, 3.2), sw: G.u * rnd(2.5, 5), rot: R() * 6.3, vr: rnd(-2.5, 2.5), sz, spr: leafSpr[Math.floor(R() * leafSpr.length)], t: 0, land: -1 });
+    }
+    const newFlake = (S, y) => { const z = Math.pow(R(), 1.6); return { x: R() * (S.W + G.u * 20) - G.u * 4, y: y == null ? -G.u * 2 : y, z, r: G.u * (.16 + .5 * z * z), vy: G.u * (1.5 + 4.2 * z), ph: R() * 7, sw: G.u * (.5 + 1.6 * z), fs: rnd(.4, 1.1) }; };
+    // un paquet de neige qui glisse d'une branche (la fonte au soleil, ou un coup de vent)
+    function dropChunk(S) {
+      const segs = G.tree.segs.filter(s => s.depth >= 2 && s.depth <= 4 && Math.abs(Math.cos(s.ang)) > .45);
+      if (!segs.length) return;
+      const s = segs[Math.floor(R() * segs.length)], x = s.xm, y = s.ym - s.wd;
+      for (let i = 0; i < 6; i++) chunks.push({ x: x + rnd(-1, 1) * G.u, y, vx: rnd(-1, 1) * G.u * 1.5, vy: rnd(0, 2) * G.u, r: G.u * rnd(.25, .55) });
+      puffs.push({ x, y, t: 0 });
+    }
+
+    const st = stage(layer, 'wmp', {
+      layout(S) {
+        const W = S.W, H = S.H, portrait = H > W * 1.1, D = S.dark, u = clamp(Math.min(W, H) / 100, 3.6, 11);
+        const gy = H * (portrait ? .85 : .79);
+        const ground = x => gy + u * 1.4 * Math.sin(x / W * Math.PI * 1.4 + .5) + u * .5 * Math.sin(x / W * Math.PI * 4.2 + 1.3);
+        const far = x => gy - u * (portrait ? 7 : 9) + u * 2.6 * Math.sin(x / W * Math.PI * 2.1 + 1.1) + u * 1.2 * Math.sin(x / W * Math.PI * 5.3 + .3);
+        const mid = x => gy - u * (portrait ? 3 : 4) + u * 1.8 * Math.sin(x / W * Math.PI * 1.6 + 2.6) + u * .7 * Math.sin(x / W * Math.PI * 6.1);
+        // l'arbre au bord droit : sa couronne doit rester hors de la zone du texte (une première version, plus grande,
+        // passait derrière le slogan et les réglages du tirage, illisibles en thème clair)
+        // (téléphone : un arbre plus petit, à moitié hors de l'écran, qui encadre la scène sans passer sous les réglages)
+        const th = portrait ? Math.min(H * .27, W * .72) : Math.min(H * .58, W * .36), tx = W * (portrait ? .99 : .885);
+        G = { portrait, u, gy, ground, far, mid, th, tx, base: ground(tx) + u * .6, snowH: u * (portrait ? 2.6 : 3.2),
+          sun: { x: W * (portrait ? .16 : .13), y: portrait ? H * .2 : gy - H * .2 }, hi: { x: W * (portrait ? .18 : .14), y: H * (portrait ? .09 : .14) },
+          maxLeaves: portrait ? 18 : 30 };
+        G.tree = growTree(S);
+        // la clôture, à gauche
+        const r = seeded(3), x0 = W * .02, x1 = W * (portrait ? .42 : .3);
+        G.fence = [];
+        for (let x = x0; x <= x1; x += u * (portrait ? 6 : 7)) G.fence.push({ x, y: ground(x) + u * .5, h: u * (4.6 + r() * .8), lean: (r() - .5) * .08 });
+        // les grappes du feuillage : au bout des branches et dans la couronne ; chacune a son seuil (elle tombe quand la
+        // saison passe dessous) et une variante de couleurs
+        const tips = G.tree.tips, cs = th * .24;
+        G.clusters = [];
+        const cx = tx, cy = G.base - th * .66, rx = th * .46, ry = th * .36;
+        for (const [x, y] of tips) G.clusters.push({ x, y, s: cs * (.75 + r() * .35) });
+        for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * .8; G.clusters.push({ x: cx + Math.cos(a) * rx * d, y: cy + Math.sin(a) * ry * d, s: cs * (.9 + r() * .3) }); }
+        // chaque grappe : son seuil (elle tombe quand la saison passe dessous), sa variante, et un voile près du texte
+        G.clusters.forEach(c => { c.th = r(); c.v = Math.floor(r() * 6); c.al = D ? 1 - .35 * quiet(S, c.x, c.y) : 1 - Math.min(.92, 2 * Math.pow(quiet(S, c.x, c.y), .8)); }); // clair : le gris du site sur l'orange se lisait mal
+        // de bas en haut : les grappes du haut (au soleil) passent devant
+        G.clusters.sort((a, b) => b.y - a.y);
+        G.cspr = Array.from({ length: 6 }, (_, i) => clusterSpr(Math.ceil(cs), D, i));
+        // les calques, de l'arrière vers l'avant
+        for (const e of els) e.remove();
+        els.length = 0;
+        let landTop = H; for (let x = 0; x <= W; x += 8) landTop = Math.min(landTop, far(x));
+        landTop = Math.max(0, landTop - u * 4);
+        G.skyW = lay(S, 'wmp-sky', 0, gy + u * 4, .25); paintSky(G.skyW.g, S, 'w');
+        G.skyC = lay(S, 'wmp-sky', 0, gy + u * 4, .25); paintSky(G.skyC.g, S, 'c');
+        G.landA = lay(S, 'wmp-land', landTop, H - landTop); paintLand(G.landA.g, S, false); G.landA.c.style.opacity = '1';
+        G.litter = lay(S, 'wmp-land', gy - u * 4, H - gy + u * 4); paintLitter(G.litter.g, S);
+        G.landW = lay(S, 'wmp-land', landTop, H - landTop); paintLand(G.landW.g, S, true);
+        const treeTop = Math.max(0, Math.min(cy - ry - cs, ...G.clusters.map(c => c.y - c.s * .6), ...G.tree.segs.map(q => q.y1 - q.wd)));
+        // les branches aussi s'effacent derrière le texte (sur un téléphone en thème clair, une branche brune passait
+        // derrière « Watch the trailer », gris)
+        const veil = g => { g.save(); g.globalCompositeOperation = 'destination-out'; calm(g, S, '0,0,0', D ? .3 : .75); g.restore(); };
+        G.struct = lay(S, 'wmp-tree', treeTop, H - treeTop); paintStruct(G.struct.g, S); veil(G.struct.g); G.struct.c.style.opacity = '1';
+        // le feuillage : seulement le rectangle de la couronne
+        // le rectangle des grappes (les bouts de branches dépassent l'ellipse de la couronne : une première version coupait
+        // le feuillage net sur la gauche)
+        { const k = Math.min(root.devicePixelRatio || 1, 1.25), cl = G.clusters;
+          const bx = Math.floor(Math.min(...cl.map(c => c.x - c.s * .6))), by = Math.floor(Math.min(...cl.map(c => c.y - c.s * .6)));
+          const bw = Math.ceil(Math.max(...cl.map(c => c.x + c.s * .6)) - bx), bh = Math.ceil(Math.max(...cl.map(c => c.y + c.s * .6)) - by), c = sprite(bw * k, bh * k), g = c.getContext('2d');
+          g.scale(k, k); g.translate(-bx, -by);
+          put(c, 'wmp-canopy', `left:${bx}px;top:${by}px;width:${bw}px;height:${bh}px;`);
+          G.canopy = { c, g, x: bx, y: by, w: bw, h: bh };
+          // le feuillage du soir est éclairé par la lune rousse, celui du jour par le soleil (en haut à gauche)
+          G.canopyLight = D ? 'rgba(255,140,90,.18)' : 'rgba(255,230,160,.22)'; }
+        shown = -1;
+        G.snow = lay(S, 'wmp-tree', treeTop, H - treeTop); paintStructSnow(G.snow.g, S); veil(G.snow.g);
+        const bTop = gy - G.snowH * 4 - u * 4;
+        G.blanket = lay(S, 'wmp-snow', bTop, H - bTop); paintBlanket(G.blanket.g, S);
+        // quelques étincelles sur la neige au soleil : des points du bord des congères et du pré
+        G.glints = Array.from({ length: portrait ? 14 : 26 }, () => { const x = R() * W; return { x, dy: R() * (H - gy) * .9, ph: R() * 7, sp: rnd(.7, 1.6) }; });
+        G.stars = twinklers(portrait ? 30 : 46, .55);
+        S.fgTop = 0; S.fgH = 0;
+        // les flocons et les feuilles survivent à un changement de thème ; au premier montage, on remplit le ciel
+        G.flakeMax = Math.round(clamp(W * H / 9000, 30, 130));
+        if (!flakes.length) for (let i = 0, n = Math.round(G.flakeMax * P.w * (1 - .85 * P.s)); i < n; i++) flakes.push(newFlake(S, R() * H));
+        if (!leaves.length && P.a > .1) for (let i = 0; i < (portrait ? 3 : 5); i++) { dropLeaf(S); const l = leaves[leaves.length - 1]; if (l) { l.y += R() * (gy - l.y) * .8; l.x -= R() * u * 10; } }
+        calmKey = '';
+      },
+      paint(S, g) { paintSky(g, S, 'a'); },
+      update(S, dt) {
+        P = mapleSeason(minutes());
+        const W = S.W, H = S.H, u = G.u;
+        if (gust && (gust.t += dt) > 2.6) gust = null;
+        const gk = gust ? gust.k * (gust.t < .3 ? gust.t / .3 : Math.exp(-(gust.t - .3) / .8)) : 0;
+        wind = -u * (.8 + 1.2 * P.w) - u * 14 * gk;
+        // les feuilles : quelques-unes en plein automne, beaucoup pendant que l'arbre se dénude (chaque grappe qui disparaît
+        // en lâche plusieurs, dans paint du feuillage), plus aucune quand il est nu
+        if (P.a > .02 && R() < dt * (.45 + 1.4 * (1 - P.a))) dropLeaf(S);
+        for (const l of leaves) {
+          l.t += dt;
+          if (l.land >= 0) { l.land += dt; continue; }
+          l.vx += (wind * .6 - l.vx) * Math.min(1, dt * 1.5);
+          l.x += (l.vx + Math.sin(l.t * l.fs + l.ph) * l.sw) * dt; l.y += l.vy * (.75 + .35 * Math.cos(l.t * l.fs * 2 + l.ph)) * dt; l.rot += l.vr * dt;
+          const gyx = G.snowTop && P.d > .15 ? Math.min(G.ground(l.x), G.snowTop(l.x) + G.snowH * (1 - smooth01((P.d - .1) / .9)) * 1.05) : G.ground(l.x);
+          if (l.y > gyx + u * .3 + (l.ph % 1) * (H - gyx) * .5) l.land = 0;
+        }
+        leaves = leaves.filter(l => l.land < 3.5 && l.x > -u * 4 && l.y < H + u * 4);
+        // les flocons : autant que l'hiver le veut (le soleil en laisse une poignée qui volette)
+        const want = Math.round(G.flakeMax * P.w * (1 - .85 * P.s));
+        for (const f of flakes) {
+          f.x += (wind * (.4 + .8 * f.z) + Math.sin(S.T * f.fs + f.ph) * f.sw) * dt; f.y += f.vy * dt;
+          if (f.x < -u * 6) f.x += W + u * 12;
+          if (f.y > (f.z < .35 ? G.gy - u * 2 + f.z * u * 20 : H + u * 2)) f.dead = true;
+        }
+        flakes = flakes.filter(f => !f.dead);
+        while (flakes.length < want && R() < .9) flakes.push(newFlake(S));
+        // la fonte au soleil : des paquets glissent des branches, des gouttes tombent des bouts (le jour)
+        const branchSnow = smooth01((P.d - .15) / .5);
+        if (P.s > .2 && branchSnow > .3 && S.T > nextChunk) { dropChunk(S); nextChunk = S.T + rnd(5, 11) / P.s; }
+        if (!S.dark && P.s > .3 && branchSnow > .3 && S.T > nextDrop) { const t = G.tree.tips[Math.floor(R() * G.tree.tips.length)]; drops.push({ x: t[0], y: t[1], vy: 0 }); nextDrop = S.T + rnd(.6, 1.6) / P.s; }
+        for (const c of chunks) { c.vy += u * 26 * dt; c.x += c.vx * dt + wind * .2 * dt; c.y += c.vy * dt; if (c.y > (G.snowTop ? G.snowTop(c.x) + G.snowH * .3 : H)) c.dead = true; }
+        chunks = chunks.filter(c => !c.dead);
+        for (const p of puffs) p.t += dt;
+        puffs = puffs.filter(p => p.t < 1.4);
+        for (const d of drops) { d.vy += u * 30 * dt; d.y += d.vy * dt; if (d.y > G.ground(d.x)) d.dead = true; }
+        drops = drops.filter(d => !d.dead);
+      },
+      draw(S, g) {
+        if (S.still) P = mapleSeason(minutes());
+        const D = S.dark, T = S.T, W = S.W, u = G.u, { a, w, s, d } = P;
+        // 1. les calques : le ciel gris puis dégagé, l'herbe qui jaunit sous les feuilles, la neige qui blanchit tout,
+        // celle des branches, la couche au sol qui monte
+        setSt(G.skyW.c, 'opacity', (w * (1 - s)).toFixed(3));
+        setSt(G.skyC.c, 'opacity', s.toFixed(3));
+        setSt(G.litter.c, 'opacity', (smooth01((1 - a) * 1.3) * (1 - smooth01(d / .35))).toFixed(3));
+        setSt(G.landW.c, 'opacity', smooth01(d / .3).toFixed(3));
+        setSt(G.snow.c, 'opacity', (smooth01((d - .15) / .5) * (1 - .3 * s)).toFixed(3));
+        const dd = smooth01((d - .1) / .9);
+        setSt(G.blanket.c, 'opacity', smooth01(d / .2).toFixed(3));
+        setSt(G.blanket.c, 'transform', `translateY(${((1 - dd) * G.snowH * 1.05).toFixed(1)}px)`);
+        // 2. le feuillage : repeint quand une grappe tombe (au plus deux fois par seconde) ; elle lâche ses feuilles
+        const n = Math.round(a * 200) / 200;
+        if (n !== shown && (S.still || T - shownAt > .5 || shown < 0)) {
+          if (shown > n && !S.still) for (const c of G.clusters) if (c.th < shown && c.th >= n) for (let i = 0; i < 4; i++) dropLeaf(S, c);
+          shown = n; shownAt = T; paintCanopy(n);
+          // la lumière sur la couronne (le côté éclairé)
+          const cv = G.canopy, cg = cv.g;
+          cg.globalCompositeOperation = 'source-atop';
+          const lg = cg.createLinearGradient(cv.x, cv.y, cv.x + cv.w, cv.y + cv.h);
+          lg.addColorStop(0, G.canopyLight); lg.addColorStop(.55, 'rgba(0,0,0,0)'); lg.addColorStop(1, D ? 'rgba(10,4,16,.45)' : 'rgba(60,15,10,.25)');
+          cg.fillStyle = lg; cg.fillRect(cv.x, cv.y, cv.w, cv.h); cg.globalCompositeOperation = 'source-over';
+        }
+        setSt(G.canopy.c, 'opacity', n > 0 ? '1' : '0');
+        // la zone calme derrière le texte prend la couleur du ciel du moment (rarement repeinte : par paliers)
+        const key = [a > .5, w > .5 ? 1 : 0, s > .5 ? 1 : 0].join('');
+        if (key !== calmKey) {
+          calmKey = key;
+          const rgb = s > .5 ? (D ? '10,22,48' : '214,234,250') : w > .5 ? (D ? '22,32,54' : '214,219,228') : (D ? '30,24,52' : '226,236,240');
+          calmEl(layer, S, rgb, D ? .5 : .7);
+        }
+        // 3. le canevas du dessus : étoiles et lune (ciel dégagé, nuit), soleil (ciel dégagé, jour), flocons, feuilles,
+        // paquets de neige, gouttes, étincelles
+        if (s > .01) {
+          const hx = G.hi.x, hy = G.hi.y;
+          if (D) {
+            twinkle(g, G.stars, W, G.gy, '230,236,255', .85 * s, T);
+            const mr = u * 2.4; g.globalAlpha = s; g.fillStyle = '#eef2ff'; ell(g, hx, hy, mr, mr); g.fill(); g.fillStyle = 'rgba(160,170,200,.35)'; ell(g, hx + mr * .3, hy - mr * .25, mr * .25, mr * .2); g.fill(); ell(g, hx - mr * .3, hy + mr * .3, mr * .18, mr * .15); g.fill(); g.globalAlpha = 1;
+          } else {
+            const sr = u * 2.4; g.globalAlpha = s; g.drawImage(GLOW, hx - sr * 4, hy - sr * 4, sr * 8, sr * 8); g.fillStyle = '#fffef6'; ell(g, hx, hy, sr, sr); g.fill(); g.globalAlpha = 1;
+          }
+        }
+        const FL = D ? FLAKE.d : FLAKE.l;
+        const flakeAt = f => { const q = 1 - .55 * quiet(S, f.x, f.y), sz = f.r * 2.4; g.globalAlpha = (.55 + .45 * f.z) * q; g.drawImage(FL, f.x - sz / 2, f.y - sz / 2, sz, sz); };
+        for (const f of flakes) if (f.z < .5) flakeAt(f);
+        for (const l of leaves) {
+          const q = 1 - .45 * quiet(S, l.x, l.y), fade = l.land >= 0 ? Math.max(0, 1 - l.land / 3.5) : 1, flip = l.land >= 0 ? .55 : Math.cos(l.t * l.fs + l.ph);
+          g.globalAlpha = q * fade * (D ? .85 : 1);
+          g.save(); g.translate(l.x, l.y); g.rotate(l.rot); g.scale(Math.max(.12, Math.abs(flip)), 1);
+          g.drawImage(l.spr, -l.sz, -l.sz, l.sz * 2, l.sz * 2); g.restore();
+        }
+        for (const f of flakes) if (f.z >= .5) flakeAt(f);
+        g.globalAlpha = 1;
+        g.fillStyle = D ? '#c7d4ec' : '#ffffff';
+        for (const c of chunks) { ell(g, c.x, c.y, c.r, c.r * .85); g.fill(); }
+        for (const p of puffs) { const r = u * (1 + p.t * 3), al = (1 - p.t / 1.4) * .5; g.globalAlpha = al; g.drawImage(GLOW, p.x - r, p.y - r * .6, r * 2, r * 1.6); }
+        g.globalAlpha = 1;
+        g.fillStyle = 'rgba(170,205,240,.85)';
+        for (const dr of drops) { ell(g, dr.x, dr.y, u * .12, u * .2); g.fill(); }
+        if (s > .05 && d > .3 && G.snowTop) {
+          const lift = (1 - dd) * G.snowH * 1.05;
+          for (const gl of G.glints) {
+            const tw = Math.pow(Math.max(0, Math.sin(T * gl.sp + gl.ph)), 8), y = G.snowTop(gl.x) + lift + u * .5 + gl.dy * .25;
+            if (tw < .05) continue;
+            const r = u * (.35 + .5 * tw), al = tw * s * (D ? .7 : .95);
+            g.strokeStyle = `rgba(255,255,255,${al.toFixed(3)})`; g.lineWidth = Math.max(1, u * .1);
+            g.beginPath(); g.moveTo(gl.x - r, y); g.lineTo(gl.x + r, y); g.moveTo(gl.x, y - r); g.lineTo(gl.x, y + r); g.stroke();
+          }
+        }
+      },
+      roll(S, tier, n, rank) {
+        // un coup de vent sur les bons tirages : des feuilles (ou de la poudreuse) s'envolent de l'arbre
+        if (S.still || rank == null || rank < 3) return;
+        gust = { t: 0, k: rank >= 6 ? 1 : .55 };
+        if (P.a > .05) for (let i = 0; i < 2 + rank; i++) dropLeaf(S, null, true);
+        if (smooth01((P.d - .15) / .5) > .3) { dropChunk(S); if (rank >= 6) dropChunk(S); }
+      },
+      stop() { clearInterval(timer); for (const e of els) e.remove(); const c = layer.querySelector(':scope > .wcalm'); if (c) c.remove(); },
+      // pour les films : « m12 » avance la saison à 12 minutes ; un nom de rareté fait un tirage
+      debug(S, what) {
+        if (/^m\d+$/.test(what)) { mapleSkip += Number(what.slice(1)) - minutes(); P = mapleSeason(minutes()); st.redraw(); return P; }
+        if (what in TIER_N) st.roll(what, 1, TIER_N[what]);
+        return { P, leaves: leaves.length, flakes: flakes.length };
+      },
+    });
+    // image fixe (mouvement réduit, mode performance) : la saison avance quand même, l'image est redessinée chaque minute
+    timer = setInterval(() => { if (st.S.still && st.alive()) st.redraw(); else if (!st.alive()) clearInterval(timer); }, 60000);
+    return st;
+  };
+
+  /* ---------------------------------------------------------------------------------------------------------------
+   * 🌌 Aurora Village (Fête d'hiver, 2026-11-12 : la récompense du milieu de la route d'hiver, le plus beau des fonds
+   * d'hiver) : un petit village du Grand Nord au bord d'un lac gelé, sous des aurores boréales. Des maisons de bois
+   * (rouge, ocre, bleu ardoise) aux toits chargés de neige, fenêtres chaudes et cheminées qui fument, une tour, un sapin
+   * décoré sur la place, des réverbères ; des sapins noirs encadrent le premier plan, des montagnes enneigées ferment la
+   * vallée. Les aurores : trois rideaux qui ondulent lentement (des plis passent le long du rideau, les rayons
+   * frémissent), vert vif au bord bas, violet en haut, et le lac gelé les reflète. Une neige légère tombe.
+   * À chaque révélation, l'aurore baisse un instant (anticipation), puis une vague de la couleur de la rareté court le long
+   * des rideaux de gauche à droite et retombe. Mythic et mieux : l'aurore s'embrase dans tout le ciel (les rideaux montent
+   * avec un dépassement, du milieu vers les bords, sur une lueur de la couleur de la rareté) et le village s'allume fenêtre
+   * par fenêtre ; Divine et mieux : deux vagues ;
+   * Infinite : l'arc-en-ciel. Trash et pire : l'aurore s'éteint presque un moment.
+   * Sombre : la nuit polaire ; clair : l'heure bleue (le ciel reste assez foncé en haut pour que l'aurore se voie).
+   * Coût : l'aurore est dessinée dans un tout petit canevas (un quart de la largeur au plus) que le navigateur agrandit
+   * (le flou est gratuit) ; tout le reste du décor est peint une fois.
+   */
+  SCENES.auroravillage = layer => {
+    const R = Math.random;
+    let G = {}, pulses = [], crowns = [], fades = [], puffs = [], flakes = [], shoot = null, nextShoot = 12, hue = 0;
+    const els = [], put = putter(layer, 'wau-fg', els);
+    const WARM = halo('255,196,110'), WHITE = halo('255,255,255');
+    const FL = { d: snowFlakeSpr(false), l: snowFlakeSpr(true) };
+    // un rayon d'aurore : une bande verticale, la plus vive tout en bas (le bord net des vraies aurores), verte, puis
+    // sarcelle, puis violette en haut. Les rayons teintés (un tirage) gardent un cœur blanc en bas.
+    // light : la version du thème clair, dessinée en mélange normal (en mélange additif, sur un ciel pâle, les rayons
+    // tournaient au blanc brûlé) : pas de cœur blanc, des verts plus profonds
+    function raySpr(rgb, light) {
+      const c = sprite(4, 128), g = c.getContext('2d'), gr = g.createLinearGradient(0, 128, 0, 0);
+      // (le bas du sprite : 4 % de fondu sous le bord vif, pour qu'il ne coupe pas le ciel net ; le haut, pâle et court :
+      // un voile plus haut et plus fort éclaircissait tout le ciel et faisait passer le dessous des rideaux pour des collines)
+      const st = light ? (rgb ? [[0, `rgba(${rgb},0)`], [.04, `rgba(${rgb},.85)`], [.1, `rgba(${rgb},.6)`], [.3, `rgba(${rgb},.25)`], [.6, `rgba(${rgb},.06)`], [1, `rgba(${rgb},0)`]]
+        : [[0, 'rgba(30,190,120,0)'], [.04, 'rgba(60,210,140,.8)'], [.1, 'rgba(30,190,120,.55)'], [.26, 'rgba(25,160,140,.22)'], [.5, 'rgba(110,80,200,.08)'], [1, 'rgba(150,70,200,0)']])
+        : rgb ? [[0, `rgba(${rgb},0)`], [.04, 'rgba(255,255,255,1)'], [.08, `rgba(${rgb},.95)`], [.26, `rgba(${rgb},.5)`], [.55, `rgba(${rgb},.14)`], [1, `rgba(${rgb},0)`]]
+          : [[0, 'rgba(110,255,170,0)'], [.04, 'rgba(200,255,225,1)'], [.08, 'rgba(110,255,170,.92)'], [.22, 'rgba(50,225,140,.5)'], [.42, 'rgba(30,175,150,.15)'], [.68, 'rgba(120,80,215,.06)'], [1, 'rgba(170,70,210,0)']];
+      st.forEach(([q, col]) => gr.addColorStop(q, col));
+      g.fillStyle = gr; g.fillRect(0, 0, 4, 128); return c;
+    }
+    let RAY = raySpr(null, !dark());
+    const tints = new Map();
+    const tintRay = rgb => { const key = rgb + (RAY.light ? 'l' : 'd'); if (!tints.has(key)) { if (tints.size > 14) tints.clear(); tints.set(key, raySpr(rgb, RAY.light)); } return tints.get(key); };
+    // les trois rideaux : hauteur du bord bas (fraction de l'écran), amplitude, longueur des rayons, étendue, vitesses
+    const CURTAINS = [
+      { y: .34, amp: .055, len: .3, x0: -.1, x1: 1.1, f: 1.3, s: .045, f2: 3.1, s2: .07, ph: .4, a: 1 },
+      { y: .25, amp: .045, len: .2, x0: .05, x1: .75, f: 1.9, s: -.06, f2: 4.3, s2: .05, ph: 2.1, a: .6 },
+      { y: .43, amp: .035, len: .15, x0: .45, x1: 1.15, f: 2.4, s: .05, f2: 3.7, s2: -.08, ph: 4.2, a: .55 },
+    ];
+
+    // une maison : murs de planches, toit à deux pans sous une épaisse couche de neige (qui déborde et fait des
+    // glaçons), fenêtres chaudes à croisillons, une porte, parfois une cheminée (on garde son sommet pour la fumée)
+    function house(g, S, x, by, w, h, col, r, chimney) {
+      const { u } = G, D = S.dark, rh = w * (.42 + r() * .16), wall = D ? mixHex(col, '#0a0f22', .55) : col;
+      g.fillStyle = wall; g.fillRect(x - w / 2, by - h, w, h);
+      g.strokeStyle = D ? 'rgba(0,0,0,.25)' : 'rgba(0,0,0,.12)'; g.lineWidth = Math.max(.6, u * .06);
+      for (let yy = by - h + u * .45; yy < by; yy += u * .45) { g.beginPath(); g.moveTo(x - w / 2, yy); g.lineTo(x + w / 2, yy); g.stroke(); }
+      // les fenêtres (une ou deux, parfois un étage) et la porte
+      const nw = w > u * 6 ? 2 : 1, ww = u * .95, wh = u * 1.2;
+      for (let i = 0; i < nw; i++) {
+        const wx = x + (nw === 1 ? (r() < .5 ? -1 : 1) * w * .2 : (i ? 1 : -1) * w * .24), wy = by - h * .62;
+        G.windows.push({ x: wx, y: wy, s: ww });
+        g.fillStyle = D ? '#ffd27a' : '#ffe6a6'; g.fillRect(wx - ww / 2, wy - wh / 2, ww, wh);
+        g.strokeStyle = D ? '#3a2412' : '#6b4a2e'; g.lineWidth = Math.max(.7, u * .12); g.strokeRect(wx - ww / 2, wy - wh / 2, ww, wh);
+        g.beginPath(); g.moveTo(wx, wy - wh / 2); g.lineTo(wx, wy + wh / 2); g.moveTo(wx - ww / 2, wy); g.lineTo(wx + ww / 2, wy); g.stroke();
+        g.fillStyle = D ? '#eef3ff' : '#ffffff'; g.fillRect(wx - ww * .65, wy + wh / 2, ww * 1.3, u * .22); // la neige sur l'appui
+      }
+      const dx = nw === 1 ? -Math.sign(G.windows[G.windows.length - 1].x - x || 1) * w * .22 : 0;
+      g.fillStyle = D ? '#140c08' : '#4a3020'; g.fillRect(x + dx - u * .55, by - u * 2.1, u * 1.1, u * 2.1);
+      if (D) { g.fillStyle = 'rgba(255,200,120,.9)'; ell(g, x + dx + u * .9, by - u * 2.3, u * .18, u * .18); g.fill(); }
+      // la cheminée (derrière le toit), puis le toit et sa neige
+      if (chimney) {
+        const cx = x + w * (r() < .5 ? -.22 : .22), ct = by - h - rh * .75;
+        g.fillStyle = D ? '#2a1d1d' : '#7a4a3a'; g.fillRect(cx - u * .45, ct, u * .9, rh * .7);
+        g.fillStyle = D ? '#dfe8fb' : '#ffffff'; ell(g, cx, ct, u * .62, u * .3); g.fill();
+        G.chimneys.push({ x: cx, y: ct - u * .2, t: R() * 2 });
+      }
+      const ov = u * .6;
+      g.fillStyle = D ? '#1c1418' : '#5b3b33';
+      g.beginPath(); g.moveTo(x - w / 2 - ov, by - h + u * .2); g.lineTo(x, by - h - rh); g.lineTo(x + w / 2 + ov, by - h + u * .2); g.closePath(); g.fill();
+      const sn = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+      sn.addColorStop(0, D ? '#f4f7ff' : '#ffffff'); sn.addColorStop(.5, D ? '#d7e2fa' : '#f6f8ff'); sn.addColorStop(.52, D ? '#9fb0d6' : '#d9def2'); sn.addColorStop(1, D ? '#8496c0' : '#cbd2ea');
+      g.fillStyle = sn; const t = u * .55;
+      g.beginPath(); g.moveTo(x - w / 2 - ov - u * .2, by - h + u * .1); g.quadraticCurveTo(x - w * .3, by - h - rh * .45 - t, x, by - h - rh - t * 1.1);
+      g.quadraticCurveTo(x + w * .3, by - h - rh * .45 - t, x + w / 2 + ov + u * .2, by - h + u * .1);
+      g.quadraticCurveTo(x + w / 2 + ov, by - h + u * .7, x + w / 2, by - h + u * .45); g.lineTo(x - w / 2, by - h + u * .45); g.quadraticCurveTo(x - w / 2 - ov, by - h + u * .7, x - w / 2 - ov - u * .2, by - h + u * .1); g.fill();
+      // des glaçons sous le bord du toit
+      g.fillStyle = D ? 'rgba(210,225,255,.8)' : 'rgba(225,235,250,.95)';
+      for (let ix = x - w / 2; ix < x + w / 2; ix += u * (.5 + r() * .5)) { const l = u * (.3 + r() * .7); g.beginPath(); g.moveTo(ix - u * .12, by - h + u * .45); g.lineTo(ix + u * .12, by - h + u * .45); g.lineTo(ix, by - h + u * .45 + l); g.fill(); }
+      // la congère au pied
+      g.fillStyle = D ? '#c3cfe8' : '#ffffff'; ell(g, x, by + u * .1, w * .62, u * .7); g.fill();
+    }
+    // un sapin chargé de neige (étages de branches, la neige posée sur chaque étage)
+    function pine(g, S, x, by, h, dark, snowA) {
+      const D = S.dark, w = h * .42, n = 4;
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n, yb = by - h * t0 * .85, yt = yb - h * .42, ww = w * (1 - t0 * .72);
+        g.fillStyle = dark; g.beginPath(); g.moveTo(x - ww, yb); g.quadraticCurveTo(x - ww * .3, yb - h * .08, x, yt); g.quadraticCurveTo(x + ww * .3, yb - h * .08, x + ww, yb); g.closePath(); g.fill();
+        g.fillStyle = D ? `rgba(215,228,255,${snowA})` : `rgba(255,255,255,${snowA})`;
+        g.beginPath(); g.moveTo(x - ww * .9, yb - h * .03); g.quadraticCurveTo(x - ww * .2, yb - h * .14, x, yt + h * .02); g.quadraticCurveTo(x + ww * .1, yb - h * .2, x + ww * .5, yb - h * .08); g.quadraticCurveTo(x, yb - h * .1, x - ww * .9, yb - h * .03); g.fill();
+      }
+      g.fillStyle = dark; g.fillRect(x - h * .03, by - h * .05, h * .06, h * .08);
+    }
+    // une chaîne de montagnes : des sommets et des cols tirés au hasard, puis une arête dentelée (déplacement du point
+    // milieu) ; la roche en dégradé, les versants tournés vers la droite à l'ombre, une calotte de neige au bord bas
+    // irrégulier. (Une première version en dents de scie régulières, avec un liseré blanc sur toute l'arête, faisait carton.)
+    function range_(g, S, base, hgt, seed, n, C) {
+      const W = S.W, r = seeded(seed), anchors = [];
+      for (let i = 0; i <= n * 2; i++) { const x = (i / (n * 2)) * (W + 60) - 30, peak = i % 2 === 1; anchors.push([x + (r() - .5) * W / n * .3, base - hgt * (peak ? .55 + r() * .45 : .12 + r() * .25), peak]); }
+      let pts = anchors.map(([x, y]) => [x, y]);
+      for (let k = 0; k < 4; k++) { const q = [pts[0]]; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], d = Math.hypot(x1 - x0, y1 - y0); q.push([(x0 + x1) / 2 + (r() - .5) * d * .08, (y0 + y1) / 2 + (r() - .5) * d * .22]); q.push(pts[i]); } pts = q; }
+      const path = () => { g.beginPath(); g.moveTo(pts[0][0], base + 2); for (const [x, y] of pts) g.lineTo(x, y); g.lineTo(pts[pts.length - 1][0], base + 2); g.closePath(); };
+      const gr = g.createLinearGradient(0, base - hgt, 0, base); gr.addColorStop(0, C[0]); gr.addColorStop(1, C[1]);
+      g.fillStyle = gr; path(); g.fill();
+      g.save(); path(); g.clip();
+      // les versants à l'ombre : du sommet au col suivant
+      g.fillStyle = C[3];
+      for (let i = 1; i < anchors.length - 1; i += 2) { const [px, py] = anchors[i], [vx] = anchors[i + 1]; g.beginPath(); g.moveTo(px, py); g.lineTo(vx, base); g.lineTo(px + (vx - px) * .15, base); g.closePath(); g.fill(); }
+      // la neige : sous l'arête, sur une épaisseur qui dépend de l'altitude, au bord bas dentelé
+      g.fillStyle = C[2]; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+      for (const [x, y] of pts) g.lineTo(x, y);
+      for (let i = pts.length - 1; i >= 0; i--) { const [x, y] = pts[i], h = base - y; g.lineTo(x, y + Math.max(0, h - hgt * .3) * (.45 + r() * .35)); }
+      g.closePath(); g.fill();
+      g.fillStyle = C[3]; g.globalAlpha = .55;
+      for (let i = 1; i < anchors.length - 1; i += 2) { const [px, py] = anchors[i], [vx] = anchors[i + 1]; g.beginPath(); g.moveTo(px, py); g.lineTo(vx, base); g.lineTo(px + (vx - px) * .15, base); g.closePath(); g.fill(); }
+      g.restore(); g.globalAlpha = 1;
+    }
+
+    function paintLand(g, S) {
+      const { u, hz, lakeB, portrait } = G, W = S.W, H = S.H, D = S.dark, r = seeded(17);
+      G.windows = []; G.chimneys = []; G.lamps = [];
+      // les montagnes : une chaîne lointaine pâle (éclairée par l'aurore) et une plus proche
+      // thème clair : des montagnes pâles (l'air de l'heure bleue), sinon le texte gris posé devant devenait illisible ;
+      // sombre : une neige au clair de lune, bleutée, pas blanche (le texte blanc passe devant sur les téléphones)
+      range_(g, S, hz - u * 2, H * (portrait ? .13 : .21), 4, portrait ? 3 : 5, D ? ['#33466f', '#1a2544', '#8ea2c9', 'rgba(8,14,34,.35)'] : ['#c6cbe8', '#d6d9ef', '#f3f4fc', 'rgba(120,128,180,.18)']);
+      range_(g, S, hz, H * (portrait ? .07 : .11), 8, portrait ? 4 : 7, D ? ['#1f2c52', '#111a33', '#7b8db8', 'rgba(5,10,26,.4)'] : ['#b6bcdf', '#c9cde8', '#f7f8fd', 'rgba(110,118,170,.2)']);
+      // la forêt de sapins sur la pente derrière le village
+      const fy = x => hz - u * (portrait ? 3.4 : 4.4) - u * 1.2 * Math.sin(x / W * Math.PI * 3 + 1);
+      g.fillStyle = D ? '#cfdaf2' : '#f2f4fb'; g.beginPath(); g.moveTo(0, hz + u); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, fy(x) + u * 1.5); g.lineTo(W, hz + u); g.closePath(); g.fill();
+      for (let x = -u; x < W + u; x += u * (.9 + r() * .9)) pine(g, S, x, fy(x) + u * 1.6, u * (2.6 + r() * 2), D ? '#0d1a2a' : '#3f5468', .75);
+      // le sol enneigé du village, jusqu'au bord du lac (un liseré qui déborde un peu sur la glace)
+      const shore = x => hz + u * .6 + u * .5 * Math.sin(x / W * Math.PI * 5 + .7);
+      G.shore = shore;
+      const sg = g.createLinearGradient(0, hz - u * 4, 0, hz + u);
+      sg.addColorStop(0, D ? '#bfcbe6' : '#ffffff'); sg.addColorStop(1, D ? '#8a9ac0' : '#e3e7f6');
+      g.fillStyle = sg; g.beginPath(); g.moveTo(0, hz - u * 3); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, fy(x) + u * 2.6); g.lineTo(W, hz - u); for (let x = W; x >= -8; x -= 8) g.lineTo(x, shore(x)); g.closePath(); g.fill();
+      // les maisons : deux rangs (le rang du fond plus petit), regroupées à gauche et à droite (le milieu de l'écran est
+      // sous les panneaux du site), quelques-unes au milieu ; une tour, le sapin de la place, des réverbères
+      const COLS = ['#9a3b32', '#b5852f', '#4f6a86', '#d8c9a8', '#7c4b3a', '#5e7a6a'];
+      const spots = portrait ? [[.02, .42, 4], [.58, .98, 4]] : [[.0, .3, 5], [.36, .62, 2], [.68, 1, 5]];
+      const back = [], front = [];
+      for (const [a, b, n] of spots) for (let i = 0; i < n; i++) { const x = W * (a + (b - a) * (i + .5) / n) + (r() - .5) * u * 2; (i % 2 ? back : front).push(x); }
+      for (const x of back) { const s = .72; house(g, S, x, hz - u * 2.4, u * (5.2 + r() * 2) * s, u * (3.4 + r()) * s, COLS[Math.floor(r() * COLS.length)], r, r() < .7); }
+      // la tour (à droite, ou au milieu de la moitié droite en portrait) : une flèche pointue, une horloge ronde allumée
+      { const x = W * (portrait ? .74 : .8), by = hz - u * 1.6, w = u * 3.4, h = u * 9;
+        g.fillStyle = D ? '#2b2a3e' : '#8d7f8f'; g.fillRect(x - w / 2, by - h, w, h);
+        g.fillStyle = D ? '#ffd27a' : '#fff0c0'; ell(g, x, by - h * .7, u * .9, u * .9); g.fill();
+        G.windows.push({ x, y: by - h * .7, s: u * 1.4 });
+        g.strokeStyle = D ? '#3a2412' : '#5a4030'; g.lineWidth = Math.max(.7, u * .1); g.beginPath(); g.moveTo(x, by - h * .7); g.lineTo(x, by - h * .7 - u * .6); g.moveTo(x, by - h * .7); g.lineTo(x + u * .45, by - h * .7); g.stroke();
+        g.fillStyle = D ? '#1c1418' : '#5b3b33'; g.beginPath(); g.moveTo(x - w / 2 - u * .4, by - h); g.lineTo(x, by - h - u * 6); g.lineTo(x + w / 2 + u * .4, by - h); g.closePath(); g.fill();
+        g.fillStyle = D ? '#e3ebfd' : '#ffffff'; g.beginPath(); g.moveTo(x - w / 2 - u * .5, by - h + u * .1); g.lineTo(x - u * .3, by - h - u * 5); g.lineTo(x, by - h - u * 6); g.lineTo(x - w * .1, by - h + u * .1); g.closePath(); g.fill();
+        g.fillStyle = D ? '#ffd27a' : '#fff0c0'; g.fillRect(x - u * .5, by - h * .32, u, u * 1.4); G.windows.push({ x, y: by - h * .32 + u * .7, s: u }); }
+      for (const x of front) { house(g, S, x, hz - u * .2, u * (5.6 + r() * 2.6), u * (3.8 + r() * 1.2), COLS[Math.floor(r() * COLS.length)], r, r() < .8); }
+      // le sapin de la place, à gauche ; ses guirlandes clignotent sur le canevas du dessus
+      { const x = W * (portrait ? .3 : .2), by = hz + u * .2, h = u * 8;
+        pine(g, S, x, by, h, D ? '#123222' : '#2f6b4a', .55);
+        G.xmas = { x, by, h, lights: Array.from({ length: 16 }, (_, i) => { const t = (i + .5) / 16, yy = by - h * t * .9, ww = h * .42 * (1 - t * .8); return { x: x + (r() * 2 - 1) * ww * .8, y: yy - h * .05, c: ['255,80,80', '255,210,90', '120,200,255', '140,255,160'][i % 4], ph: r() * 7 }; }) }; }
+      // les réverbères le long du lac
+      for (const fx of portrait ? [.1, .5, .9] : [.08, .28, .45, .56, .72, .93]) {
+        const x = W * fx, by = shore(x) - u * .5;
+        g.strokeStyle = D ? '#0b0d18' : '#3a3f55'; g.lineWidth = Math.max(1, u * .22); g.beginPath(); g.moveTo(x, by); g.lineTo(x, by - u * 3.6); g.stroke();
+        g.fillStyle = D ? '#ffe2a6' : '#fff2cc'; g.fillRect(x - u * .3, by - u * 4.1, u * .6, u * .6);
+        G.lamps.push({ x, y: by - u * 3.8 });
+        if (D) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55; g.drawImage(WARM, x - u * 2.4, by - u * 6.2, u * 4.8, u * 4.8); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      }
+      // la lueur des fenêtres (la nuit) : un halo chaud autour de chacune
+      if (D) { g.globalCompositeOperation = 'lighter'; for (const w of G.windows) { const s = w.s * 3.4; g.globalAlpha = .4; g.drawImage(WARM, w.x - s / 2, w.y - s / 2, s, s); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      // le premier plan : la berge enneigée devant le lac, et de grands sapins noirs sur les côtés
+      const bank = x => lakeB + u * 1.2 * Math.sin(x / W * Math.PI * 2.3 + 2) + u * .6 * Math.sin(x / W * Math.PI * 7);
+      const bg2 = g.createLinearGradient(0, lakeB - u * 2, 0, H);
+      bg2.addColorStop(0, D ? '#a8b7da' : '#ffffff'); bg2.addColorStop(.4, D ? '#6e7fa8' : '#e7ebf8'); bg2.addColorStop(1, D ? '#3d4a70' : '#c9d1ea');
+      g.fillStyle = bg2; g.beginPath(); g.moveTo(0, H + 2); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, bank(x)); g.lineTo(W, H + 2); g.closePath(); g.fill();
+      g.strokeStyle = D ? 'rgba(220,232,255,.6)' : 'rgba(255,255,255,1)'; g.lineWidth = u * .3; g.beginPath(); for (let x = 0; x <= W + 8; x += 8) (x ? g.lineTo(x, bank(x)) : g.moveTo(x, bank(x))); g.stroke();
+      const big = portrait ? [[-.02, 1.3], [.1, .9], [1.0, 1.25], [.9, .85]] : [[-.01, 1.5], [.06, 1.05], [.99, 1.4], [.93, 1]];
+      for (const [fx, k] of big) pine(g, S, W * fx, H + u * 2, Math.min(H * .34, u * 30) * k, D ? '#050b14' : '#22344a', .6);
+    }
+    // le ciel (dans le canevas du fond) : dégradé, étoiles, une lueur verte basse (l'air qui luit sous l'aurore) ; puis la
+    // glace du lac, ses reflets de fenêtres et quelques fissures
+    function paintSky(g, S) {
+      const { u, hz, lakeB } = G, W = S.W, H = S.H, D = S.dark;
+      const sky = g.createLinearGradient(0, 0, 0, hz);
+      (D ? [[0, '#02040f'], [.4, '#071433'], [.8, '#0e2244'], [1, '#1b3150']] : [[0, '#2a3a78'], [.3, '#53669f'], [.55, '#b3badf'], [.75, '#e2e3f2'], [1, '#f3e4ec']]).forEach(([q, c]) => sky.addColorStop(q, c));
+      // (clair : le bas du ciel presque blanc, là où le site pose ses réglages en gris ; un lavande moyen les rendait illisibles)
+      g.fillStyle = sky; g.fillRect(0, 0, W, hz + 2);
+      starfield(g, W, hz * .8, Math.round(W * hz / (D ? 3500 : 9000)), 23, '235,240,255', D ? .55 : .35);
+      const ag = g.createLinearGradient(0, H * .2, 0, hz);
+      ag.addColorStop(0, 'rgba(40,220,140,0)'); ag.addColorStop(.6, D ? 'rgba(40,220,140,.09)' : 'rgba(60,220,160,.1)'); ag.addColorStop(1, 'rgba(40,220,140,0)');
+      g.fillStyle = ag; g.fillRect(0, H * .2, W, hz - H * .2);
+      const ice = g.createLinearGradient(0, hz, 0, lakeB + u * 2);
+      (D ? [[0, '#162a48'], [1, '#0b162c']] : [[0, '#8b97c4'], [1, '#b7c0de']]).forEach(([q, c]) => ice.addColorStop(q, c));
+      g.fillStyle = ice; g.fillRect(0, hz, W, lakeB - hz + u * 3);
+      // les reflets des fenêtres : des traînées chaudes verticales, floues
+      g.globalCompositeOperation = D ? 'lighter' : 'source-over';
+      for (const w of G.windows) { if (w.y < hz - G.u * 8) continue; const s = w.s * 1.6, l = (lakeB - hz) * .5; g.globalAlpha = D ? .22 : .25; g.drawImage(WARM, w.x - s / 2, hz + (hz - w.y) * .4, s, l); }
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      const r = seeded(41);
+      g.strokeStyle = D ? 'rgba(160,190,230,.12)' : 'rgba(255,255,255,.35)'; g.lineWidth = 1;
+      for (let i = 0; i < 18; i++) { const y = hz + (lakeB - hz) * (.15 + r() * .8), x = r() * W, l = W * (.05 + r() * .18); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l, y + (r() - .5) * u); g.stroke(); }
+    }
+    const newFlake = (S, y) => { const z = Math.pow(R(), 1.6); return { x: R() * (S.W + G.u * 10) - G.u * 2, y: y == null ? -G.u * 2 : y, z, r: G.u * (.14 + .42 * z * z), vy: G.u * (1.2 + 3.4 * z), ph: R() * 7, sw: G.u * (.4 + 1.3 * z), fs: rnd(.4, 1.1) }; };
+
+    const st = stage(layer, 'wau', {
+      layout(S) {
+        const W = S.W, H = S.H, portrait = H > W * 1.1, u = clamp(Math.min(W, H) / 100, 3.6, 11);
+        // téléphones courts (320 × 640, 375 × 667) : le texte du site descend plus bas, le village aussi
+        const short = portrait && H < 720, hz = H * (short ? .9 : portrait ? .84 : .73), lakeB = H * (short ? .965 : portrait ? .92 : .87);
+        G = { portrait, u, hz, lakeB };
+        RAY = raySpr(null, !S.dark); RAY.light = !S.dark;
+        for (const e of els) e.remove();
+        els.length = 0;
+        // l'aurore et son reflet : de tout petits canevas, agrandis par le navigateur
+        const aw = Math.min(260, Math.ceil(W / 4)), k = aw / W, ah = Math.ceil(hz * k);
+        G.k = k;
+        G.aur = sprite(aw, ah); G.ag = G.aur.getContext('2d');
+        put(G.aur, 'wau-aur', `left:0;top:0;width:${W}px;height:${hz.toFixed(0)}px;`);
+        G.glow = put(doc.createElement('div'), 'wau-glow', `left:0;top:0;width:${W}px;height:${hz.toFixed(0)}px;opacity:0;`); G.glowFor = null;
+        const rh = Math.max(4, Math.ceil((lakeB - hz + u * 3) * k));
+        G.refl = sprite(aw, rh); G.rg = G.refl.getContext('2d');
+        put(G.refl, 'wau-refl', `left:0;top:${hz.toFixed(0)}px;width:${W}px;height:${(lakeB - hz + u * 3).toFixed(0)}px;opacity:${S.dark ? .5 : .42};`);
+        // le décor (montagnes, village, berge) : peint une fois, transparent au-dessus des montagnes et sur le lac
+        const top = Math.floor(hz - H * .27), kk = Math.min(root.devicePixelRatio || 1, 1.5), land = sprite(W * kk, (H - top) * kk), lg = land.getContext('2d');
+        lg.scale(kk, kk); lg.translate(0, -top);
+        paintLand(lg, S);
+        // le lac : on efface la bande entre la rive et la berge (la glace et son reflet sont dessous)
+        lg.globalCompositeOperation = 'destination-out'; lg.beginPath(); lg.moveTo(0, hz + u * 3);
+        for (let x = 0; x <= W + 8; x += 8) lg.lineTo(x, G.shore(x) + u * .3);
+        lg.lineTo(W, lakeB - u * 3); lg.lineTo(0, lakeB - u * 3); lg.closePath(); lg.fill();
+        // téléphone : le village passe sous la fin du texte du site (sur 320 × 640, « Watch the trailer » tombait sur les
+        // toits) ; on l'efface un peu dans la zone du texte, comme les branches de Maple → Snow
+        if (portrait) { lg.globalCompositeOperation = 'destination-out'; const k2 = 1.15, cx = W / 2, cy = H * .38, rx = Math.max(W * .62, 280) * k2, ry = H * .42 * k2;
+          lg.save(); lg.translate(cx, cy); lg.scale(1, ry / rx); const gr = lg.createRadialGradient(0, 0, 0, 0, 0, rx); gr.addColorStop(0, `rgba(0,0,0,${S.dark ? .45 : .7})`); gr.addColorStop(.7, `rgba(0,0,0,${S.dark ? .3 : .5})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); lg.fillStyle = gr; lg.fillRect(-rx, -rx, rx * 2, rx * 2); lg.restore(); }
+        lg.globalCompositeOperation = 'source-over';
+        put(land, 'wau-land', `left:0;top:${top}px;width:${W}px;height:${(H - top).toFixed(0)}px;`);
+        G.stars = twinklers(portrait ? 24 : 40, .5);
+        G.flakeMax = Math.round(clamp(W * H / 16000, 16, 70));
+        if (!flakes.length) for (let i = 0; i < G.flakeMax; i++) flakes.push(newFlake(S, R() * H));
+        pulses = pulses.filter(p => p.frozen);
+        calmEl(layer, S, S.dark ? '4,10,30' : '232,234,248', S.dark ? .55 : .7, portrait ? 1.15 : 1);
+        S.fgTop = 0; S.fgH = 0;
+      },
+      paint(S, g) { paintSky(g, S); },
+      update(S, dt) {
+        hue += dt * 110;
+        for (const p of pulses) p.t += dt;
+        pulses = pulses.filter(p => p.frozen || p.t < 6);
+        for (const c of crowns) c.t += dt;
+        crowns = crowns.filter(c => c.t < 4.5);
+        for (const f of fades) f.t += dt;
+        fades = fades.filter(f => f.t < 3.4);
+        const W = S.W, H = S.H, u = G.u;
+        for (const c of G.chimneys) if ((c.t -= dt) < 0) { c.t = rnd(1.1, 2); puffs.push({ x: c.x, y: c.y, t: 0, life: rnd(6, 8), dr: rnd(.5, 1.1) }); }
+        for (const p of puffs) p.t += dt;
+        puffs = puffs.filter(p => p.t < p.life);
+        for (const f of flakes) { f.x += (-u * .6 * (.4 + .8 * f.z) + Math.sin(S.T * f.fs + f.ph) * f.sw) * dt; f.y += f.vy * dt; if (f.x < -u * 4) f.x += W + u * 8; if (f.y > (f.z < .35 ? G.hz + f.z * u * 10 : H + u * 2)) f.dead = true; }
+        flakes = flakes.filter(f => !f.dead);
+        while (flakes.length < G.flakeMax && R() < .9) flakes.push(newFlake(S));
+        if (S.dark) {
+          if (shoot) { shoot.t += dt; if (shoot.t > 1.1) { shoot = null; nextShoot = S.T + rnd(25, 55); } }
+          else if (S.T > nextShoot) shoot = { x: W * rnd(.1, .9), y: H * rnd(.05, .2), a: rnd(.35, .6) * (R() < .5 ? 1 : -1), t: 0 };
+        }
+      },
+      draw(S, g) {
+        const D = S.dark, T = S.T, W = S.W, H = S.H, u = G.u, k = G.k, ag = G.ag, aw = G.aur.width, ah = G.aur.height;
+        // 1. l'aurore : chaque colonne du petit canevas reçoit un rayon de chaque rideau, posé sur le bord bas ondulant ;
+        // son éclat suit des plis qui glissent le long du rideau et un frémissement par rayon
+        let dim = 0, top = null, lit = 0;
+        for (const f of fades) { const t = f.t, e = t < .45 ? easeOut(t / .45) : t < 1.5 ? 1 : Math.max(0, 1 - (t - 1.5) / 1.9); dim = Math.max(dim, e * .8); }
+        for (const p of pulses) { if (p.frozen) { lit = Math.max(lit, p.k); top = p; continue; } if (p.t < .14) dim = Math.max(dim, .45 * p.t / .14); }
+        const base = (1 - dim) * (D ? 1 : 1.1), stepX = 1;
+        ag.globalCompositeOperation = 'source-over'; ag.clearRect(0, 0, aw, ah);
+        ag.globalCompositeOperation = D ? 'lighter' : 'source-over';
+        const tintOf = p => tintRay(p.inf ? wrTone(hslRGB(Math.round(hue / 30) * 30, 90, 62), true) : p.rgb);
+        // la flambée (Mythic+) : la plus récente ; elle part du milieu du ciel vers les bords
+        let fl = null;
+        for (const c of crowns) if (!fl || c.t < fl.t) fl = c;
+        const flareAt = fx => { if (!fl) return 0; const t = fl.t - .15 - Math.abs(fx - .5) * .7; return t < 0 ? 0 : t < .5 ? easeOutBack(t / .5) : Math.exp(-(t - .5) / 1.6); };
+        for (const c of CURTAINS) {
+          const xa = Math.max(0, Math.floor(c.x0 * aw)), xb = Math.min(aw, Math.ceil(c.x1 * aw));
+          for (let x = xa; x < xb; x += stepX) {
+            const X = x / k, fx = X / W, edge = smooth01((fx - c.x0) / .18) * smooth01((c.x1 - fx) / .18);
+            if (edge < .01) continue;
+            const yb = H * (c.y + c.amp * Math.sin(fx * Math.PI * 2 * c.f + T * c.s + c.ph) + c.amp * .45 * Math.sin(fx * Math.PI * 2 * c.f2 - T * c.s2 * 1.3 + c.ph * 2));
+            const fold = (.55 + .45 * Math.sin(fx * Math.PI * 2 * (c.f * 2.3) + T * .21 + c.ph)) * (.7 + .3 * Math.sin(fx * Math.PI * 2 * 7.1 - T * .37 + c.ph));
+            const shimmer = .78 + .22 * Math.sin(x * 1.7 + T * (2.2 + hash2(x, 3) * 2) + c.ph);
+            const len = H * c.len * (.75 + .25 * Math.sin(fx * Math.PI * 2 * 1.7 + T * .13 + c.ph));
+            // derrière le texte du site, l'aurore baisse nettement (un pli vif qui passait derrière le slogan blanc le rendait
+            // illisible) ; on regarde deux hauteurs du rayon : son bord vif et son milieu
+            const q = 1 - .8 * Math.max(quiet(S, X, yb), quiet(S, X, yb - len * .4));
+            // courbe d'éclat : les plis faibles presque éteints, les forts plus vifs (avec un éclat linéaire, même les plis
+            // faibles traçaient un bord bas continu sur toute la largeur, comme une colline sombre dans le ciel)
+            let I = Math.min(1.2, Math.pow(fold * shimmer, 1.7) * 1.45) * c.a * edge * q * base;
+            // la vague d'un tirage : elle court de gauche à droite (0,8 s pour traverser)
+            let wv = 0, wp = null;
+            for (const p of pulses) { if (p.frozen) { if (p.k > wv) { wv = p.k * .55; wp = p; } continue; } for (let j = 0; j < p.waves; j++) { const e = pulseEnv(p.t - .14 - fx * .8 - j * .9, .001, .3, p.decay); if (e * p.k > wv) { wv = e * p.k; wp = p; } } }
+            const F = flareAt(fx);
+            if (F * .9 > wv) { wv = F * .9; wp = fl; }
+            ag.globalAlpha = Math.min(1, I * (1 + .5 * wv + .4 * F));
+            const L = len * (1 + .3 * wv + .65 * F) * k, yy = yb * k;
+            ag.drawImage(RAY, x, yy - L * .96, stepX * 1.6, L);
+            if (wv > .02) { ag.globalAlpha = Math.min(1, I * wv * 1.6); ag.drawImage(tintOf(wp), x, yy - L * .96, stepX * 1.6, L); }
+          }
+        }
+        // la lueur du ciel derrière les rideaux pendant la flambée (un calque : seule son opacité change)
+        { const t = fl ? fl.t - .15 : -1, o = t < 0 ? 0 : t < .4 ? t / .4 : Math.exp(-(t - .4) / 1.4);
+          if (fl && G.glowFor !== fl) { G.glowFor = fl; const rgb = fl.inf ? '200,160,255' : fl.rgb; G.glow.style.background = `radial-gradient(ellipse 60% 70% at 50% 15%,rgba(${rgb},${D ? .42 : .3}),rgba(${rgb},.12) 55%,rgba(${rgb},0) 80%)`; }
+          setSt(G.glow, 'opacity', o.toFixed(3)); }
+        ag.globalAlpha = 1; ag.globalCompositeOperation = 'source-over';
+        // 2. le reflet dans la glace : le ciel retourné et tassé, plus pâle vers la berge
+        const rg = G.rg, rw = G.refl.width, rh = G.refl.height;
+        rg.globalCompositeOperation = 'source-over'; rg.clearRect(0, 0, rw, rh);
+        rg.save(); rg.translate(0, rh); rg.scale(1, -1); rg.drawImage(G.aur, 0, ah * .2, aw, ah * .8, 0, 0, rw, rh * 1.1); rg.restore();
+        rg.globalCompositeOperation = 'destination-out';
+        const fg2 = rg.createLinearGradient(0, 0, 0, rh); fg2.addColorStop(0, 'rgba(0,0,0,0)'); fg2.addColorStop(1, 'rgba(0,0,0,.9)');
+        rg.fillStyle = fg2; rg.fillRect(0, 0, rw, rh);
+        // 3. le canevas du dessus : étoiles qui scintillent, étoile filante, fumées, guirlandes, fenêtres qui s'allument, neige
+        if (D) twinkle(g, G.stars, W, G.hz, '235,240,255', .8 * (1 - dim * .5), T);
+        if (shoot) {
+          const p = shoot.t / 1.1, x = shoot.x + Math.cos(shoot.a) * u * 40 * p * Math.sign(shoot.a), y = shoot.y + Math.abs(Math.sin(shoot.a)) * u * 40 * p, al = Math.sin(Math.PI * p) * (1 - .7 * quiet(S, x, y));
+          const tx = x - Math.cos(shoot.a) * u * 8 * Math.sign(shoot.a), ty = y - Math.abs(Math.sin(shoot.a)) * u * 8;
+          const gr = g.createLinearGradient(tx, ty, x, y); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${(.85 * al).toFixed(3)})`);
+          g.strokeStyle = gr; g.lineWidth = Math.max(1, u * .14); g.beginPath(); g.moveTo(tx, ty); g.lineTo(x, y); g.stroke();
+        }
+        for (const p of puffs) {
+          const q = p.t / p.life, r = u * (.5 + q * 2.4), al = (D ? .2 : .32) * Math.min(1, p.t / .6) * (1 - q);
+          g.globalAlpha = al; g.drawImage(WHITE, p.x + q * u * 5 * p.dr - r, p.y - q * u * 9 - r, r * 2, r * 2);
+        }
+        g.globalAlpha = 1;
+        { const X = G.xmas; g.globalCompositeOperation = D ? 'lighter' : 'source-over';
+          for (const l of X.lights) { const tw = .5 + .5 * Math.sin(T * 2.3 + l.ph); g.fillStyle = `rgba(${l.c},${(.45 + .55 * tw).toFixed(3)})`; ell(g, l.x, l.y, u * .22, u * .22); g.fill(); if (D) { g.globalAlpha = .25 * tw; g.drawImage(WARM, l.x - u, l.y - u, u * 2, u * 2); g.globalAlpha = 1; } }
+          const sy = X.by - X.h * 1.02, sr = u * (.55 + .1 * Math.sin(T * 1.7));
+          g.globalAlpha = .8; g.drawImage(WARM, X.x - sr * 3, sy - sr * 3, sr * 6, sr * 6); g.globalAlpha = 1;
+          g.fillStyle = '#ffe48a'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? sr * .45 : sr; g.lineTo(X.x + Math.cos(a) * rr, sy + Math.sin(a) * rr); } g.closePath(); g.fill();
+          g.globalCompositeOperation = 'source-over'; }
+        // les fenêtres : deux ou trois qui vacillent comme une bougie ; Mythic+ : elles s'allument une à une de gauche à droite
+        let wave = 0, crown = null;
+        for (const c of crowns) if (!crown || c.t < crown.t) crown = c;
+        g.globalCompositeOperation = D ? 'lighter' : 'source-over';
+        G.windows.forEach((w, i) => {
+          let e = i % 7 === 3 ? .25 + .25 * Math.sin(T * 5.3 + i) * Math.sin(T * 2.1 + i * 3) : 0;
+          if (crown) { const t = crown.t - .3 - (w.x / W) * 1.2; wave = t < 0 ? 0 : t < .15 ? t / .15 : Math.exp(-(t - .15) / 1.2); e = Math.max(e, wave); }
+          if (e < .02) return;
+          const s = w.s * (3 + 2 * e); g.globalAlpha = Math.min(1, e) * (D ? .9 : .6); g.drawImage(WARM, w.x - s / 2, w.y - s / 2, s, s);
+        });
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        const FS = D ? FL.d : FL.l;
+        for (const f of flakes) { const q = 1 - .55 * quiet(S, f.x, f.y), sz = f.r * 2.4; g.globalAlpha = (.5 + .5 * f.z) * q; g.drawImage(FS, f.x - sz / 2, f.y - sz / 2, sz, sz); }
+        g.globalAlpha = 1;
+      },
+      roll(S, tier, n, rank) {
+        rank = rank == null ? 1 : rank;
+        const inf = tier === 'infinite', rgb = wrTone(tierRGB(tier, hue), true), k = PULSE_K[Math.max(0, Math.min(10, rank))];
+        // image fixe : l'aurore garde un peu de la couleur du dernier tirage
+        if (S.still) { pulses = rank >= 1 ? [{ frozen: true, k: k * .6, rgb, inf: false }] : []; return; }
+        if (rank <= 0) { fades.push({ t: 0 }); if (fades.length > 2) fades.shift(); return; }
+        pulses.push({ t: 0, k, rgb, inf, waves: rank >= 8 ? 2 : 1, decay: rank >= 6 ? 1.6 : 1.1 });
+        if (pulses.length > 3) pulses.shift();
+        if (rank >= 6) { crowns.push({ t: 0, rgb, inf }); if (crowns.length > 2) crowns.shift(); }
+      },
+      stop() { for (const e of els) e.remove(); const c = layer.querySelector(':scope > .wcalm'); if (c) c.remove(); },
+      debug(S, what) { if (what in TIER_N) st.roll(what, 1, TIER_N[what]); return { pulses: pulses.length, crowns: crowns.length, fades: fades.length, windows: G.windows.length, chimneys: G.chimneys.length }; },
+    });
+    return st;
+  };
+
   let cur = null;
   // Pose (ou garde) la scène du fond id dans layer. Sans scène pour cet id : arrête l'ancienne.
   function mount(layer, id, ctx) {

@@ -378,6 +378,114 @@
     const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647);
     return S.sum(...Array.from({ length: n }, (_, k) => S.delayed(S.gain(S.bell(f * [1, 1.5, 2, 1.25][k % 4], .22 + .2 * rand(), 1.5), .4 + .6 * rand()), k * .07 + .05 * rand())));
   };
+  // ---- Pack Woof (idée d'Arlo, 2026-11-12, assorti au pack Meow) : un aboiement synthétisé, aucun enregistrement.
+  // Une voix en dent de scie dont la hauteur saute puis retombe vite, rendue rugueuse par une modulation à la moitié de
+  // sa fréquence (le grain d'une gorge de chien), une attaque râpeuse (souffle filtré) et deux formants qui s'ouvrent du
+  // « ou » au « a » puis se referment (« wouf »). f : la hauteur du chiffre (la montée de la gamme reste) ; len : court
+  // pour un « arf », long pour un « WOUF » ; big : plus de corps et de souffle.
+  const bark = (f, len = .15, seed = 5, big = 0) => {
+    const amp = t => Math.min(1, t / .005) * Math.pow(Math.max(0, 1 - t / len), 1.5 - .5 * big);
+    const v = S.shape(S.osc(len, t => { const u = t / len; return f * (.8 + .5 * Math.sin(Math.PI * Math.min(1, u * 2.4)) * Math.exp(-u * 1.4) - .12 * u); }, amp, saw), t => .62 + .38 * Math.sin(Math.PI * f * t));
+    const open = t => Math.sin(Math.PI * Math.min(1, (t / len) * 1.3));
+    const rasp = S.shape(S.filter(S.noise(len, seed), 'bp', t => 1100 + 900 * open(t), 1.3), t => amp(t) * (.25 + .75 * Math.exp(-t / .025)));
+    return S.sum(S.gain(S.filter(v, 'bp', t => 380 + 420 * open(t), 2), 1.2), S.gain(S.filter(v, 'bp', t => 950 + 650 * open(t), 3), .75),
+      S.gain(S.filter(v, 'lp', 450), .3 + .2 * big), S.gain(rasp, .22 + .12 * big));
+  };
+  // Hurlement (les raretés les plus hautes) : la même gorge, mais la note monte doucement, tient en tremblant et retombe ;
+  // les formants glissent du « a » au « ou » (« aouuu »).
+  const howl = (f, len = .9, seed = 7) => {
+    const amp = t => Math.min(1, t / .09) * Math.min(1, Math.max(0, (len - t) / (len * .4)));
+    const v = S.osc(len, t => { const u = t / len; return f * (.85 + .2 * Math.min(1, u * 3) - .18 * Math.max(0, u - .65)) * (1 + .02 * Math.sin(2 * Math.PI * 5.5 * t) * Math.min(1, t / .3)); }, amp, saw);
+    const vow = t => Math.min(1, t / len * 1.4);
+    return S.sum(S.gain(S.filter(v, 'bp', t => 750 - 380 * vow(t), 2.4), 1.1), S.gain(S.filter(v, 'bp', t => 1250 - 520 * vow(t), 3.5), .55), S.gain(S.shape(S.filter(S.noise(len, seed), 'bp', 1400, 2), amp), .05));
+  };
+  // Gémissement (un raté) : un petit couinement aigu qui retombe en tremblant, puis un soupir grave par le nez.
+  const whine = (f, len = .55) => S.sum(
+    S.filter(S.osc(len, t => f * (1.06 - .3 * t / len) * (1 + .03 * Math.sin(2 * Math.PI * 8 * t)), t => Math.min(1, t / .04) * Math.pow(Math.max(0, 1 - t / len), .8), ph => Math.sin(ph) + .2 * Math.sin(2 * ph)), 'lp', 2200),
+    S.delayed(S.gain(S.shape(S.filter(S.noise(.35, 91), 'lp', 600), t => Math.min(1, t / .03) * Math.exp(-t / .1)), .5), len + .05));
+  // ---- Pack Clock (promis à korbinluck, 2026-11-12) : une horloge, tout calculé ici. L'échappement : deux petits chocs
+  // métalliques à quelques millisecondes (la roue frappe l'ancre, puis la dent retombe) et la caisse en bois qui résonne
+  // un instant. tock : plus grave et plus mat que tick ; low (0 à 1) : plus grave encore (le remontoir, un raté).
+  const escapement = (seed, tock = 0, low = 0) => {
+    const f = (tock ? 1900 : 2700) * (1 - .4 * low);
+    const hit = d => S.shape(S.filter(S.noise(.012, seed * 3 + d), 'bp', f * (1 + .18 * d), 3.5), S.expo(.0011, .0001));
+    const box = S.osc(.05, () => (tock ? 480 : 700) * (1 - .35 * low), S.expo(.009 + .006 * low, .0005));
+    return S.sum(hit(0), S.delayed(S.gain(hit(1), .45), .006 + .002 * tock), S.gain(box, .3 + .2 * low));
+  };
+  // Timbre d'horloge : une cloche de laiton frappée (partiels inharmoniques qui s'éteignent plus vite que la note).
+  // bright, de 0 à 1 : plus de partiels aigus et, au-dessus de .5, le bourdon grave d'un gong de comtoise qui bat
+  // lentement sous la note : le carillon s'enrichit avec la rareté. Chaque partiel s'arrête 30 dB sous son attaque, et
+  // ceux qui dépasseraient 5 kHz sont baissés plutôt que filtrés : le calcul reste court (la rareté se calcule pendant
+  // le tirage).
+  const clockBell = (f, len = .9, bright = 0) => {
+    const parts = [[1, 1, 1], [2, .3 + .2 * bright, .55], [2.76, .1 + .22 * bright, .4], [4.07, .03 + .15 * bright, .25], [5.4, .015 + .08 * bright, .15]]
+      .map(([m, a, d]) => S.gain(S.osc(len * d * 3.5, () => f * m, S.expo(len * d, .002)), f * m > 5000 ? a * .3 : a));
+    const hum = bright > .5 ? [S.gain(S.osc(len * 2.2, t => f / 2 * (1 + .002 * Math.sin(2 * Math.PI * 1.3 * t)), S.expo(len * .7, .01)), .5 * (bright - .3))] : [];
+    return S.sum(...parts, ...hum);
+  };
+  // Un chiffre : l'aiguille avance d'un cran (l'échappement, plus appuyé) et un petit « ting » accordé sur le chiffre ;
+  // final : le timbre sonne vraiment, un peu plus grave et plus long.
+  const clockLock = (f, k, final = 0) => S.sum(S.gain(escapement(40 + k, k % 2, .2), .8), S.delayed(final ? S.gain(clockBell(f * .5, .9, .35), .5) : S.gain(clockBell(f, .22, 0), .7), .012));
+  // Un raté : l'horloge se dérègle. Quatre tic-tac de plus en plus lents et graves, le ressort qui saute (une note qui
+  // dégringole en vibrant) et le balancier qui cogne la caisse.
+  const windDown = () => S.sum(...[0, .16, .36, .62].map((at, j) => S.delayed(escapement(70 + j, j % 2, .25 * j), at)),
+    S.delayed(S.gain(S.osc(.55, t => 900 * Math.exp(-t / .2) * (1 + .18 * Math.sin(2 * Math.PI * 22 * t) * Math.exp(-t / .3)), S.expo(.16, .002), ph => Math.sin(ph) + .3 * Math.sin(3 * ph)), .55), .82),
+    S.delayed(S.gain(thud(), .9), 1.05));
+  // ---- Son de raté « dessin animé » (idée de Windows10/2010, Discord, 2026-11-11 ; réglage « Bad roll sound »). Une
+  // trompette bouchée qui se plaint : une dent de scie (le cuivre) passée par un filtre « wah » qui s'ouvre et se referme
+  // (la sourdine qu'on écarte du pavillon). Deux « womp » qui descendent d'un ton, puis un long qui s'affaisse en
+  // tremblant (« womp womp wommmp ») : intervalles, durées et timbre calculés ici, rien d'emprunté. low : Garbage et
+  // Land Waste, plus grave et plus lent.
+  const wah = (f, len, wahs = 1, sag = 0, wobble = 0) => {
+    const amp = t => Math.min(1, t / .02) * Math.min(1, Math.max(0, (len - t) / .07));
+    const v = S.osc(len, t => f * (1 - sag * Math.pow(t / len, 1.6)) * (1 + wobble * Math.sin(2 * Math.PI * 6 * t) * Math.min(1, t / .3)), amp, saw);
+    const open = t => 380 + 1000 * Math.pow(Math.sin(Math.PI * wahs * Math.min(1, t / len)), 2);
+    return S.sum(S.gain(S.filter(v, 'bp', open, 2.4), 1.3), S.gain(S.filter(v, 'lp', 700), .3));
+  };
+  const failSting = (low = 0) => {
+    const f = low ? 185 : 220, k = low ? 1.2 : 1, tone = Math.pow(2, -2 / 12);
+    return S.sum(wah(f, .24 * k, 1), S.delayed(wah(f * tone, .24 * k, 1), .32 * k),
+      S.delayed(wah(f * tone * tone, 1.05 * k, 2.5, .1, .03), .64 * k),
+      ...(low ? [S.delayed(S.gain(thud(), .8), .64 * k + 1.05 * k - .05)] : []));
+  };
+  // ---- Pack Fireworks (idée de rnfinitg, 2026-11-11, pour le Nouvel An) : un feu d'artifice, tout calculé ici.
+  // Le crépitement des étoiles qui retombent : des dizaines de micro-claquements écrits dans un seul tampon puis filtrés
+  // une fois (un filtre par grain coûtait trop : la rareté se calcule pendant le tirage). n : le nombre de grains,
+  // len : la durée de la pluie, at : son départ.
+  const fwCrackle = (seed, n, len, at = 0, f = 2600) => {
+    let r = seed * 7919 + 17;
+    const rand = () => ((r = (r * 16807) % 2147483647) / 2147483647), SR = S.SR, out = new Float32Array(Math.ceil((at + len + .02) * SR));
+    for (let g = 0; g < n; g++) {
+      const i0 = Math.round((at + len * Math.pow(rand(), 1.3)) * SR), tau = (.0004 + .0012 * rand()) * SR, a = .35 + .65 * rand(), m = Math.min(out.length - i0, Math.round(tau * 5));
+      for (let j = 0; j < m; j++) out[i0 + j] += (rand() * 2 - 1) * a * Math.exp(-j / tau);
+    }
+    return S.filter(out, 'bp', f, .8);
+  };
+  // La détonation : un coup grave qui tombe (la charge), un claquement de bruit dont le filtre se referme vite et un
+  // souffle. big, de 0 à 1 : plus de corps et une traîne plus longue.
+  const fwBang = (seed, big = 0) => S.sum(
+    S.gain(S.osc(.35 + .4 * big, t => 48 + (70 + 40 * big) * Math.exp(-t / .035), S.expo(.07 + .1 * big, .0015)), .9),
+    S.gain(S.shape(S.filter(S.noise(.18 + .25 * big, seed), 'lp', t => 280 + 3200 * Math.exp(-t / (.012 + .01 * big))), S.expo(.025 + .035 * big, .0006)), .85),
+    S.gain(S.shape(S.filter(S.noise(.5 + .4 * big, seed + 1), 'bp', 900, .7), S.expo(.08 + .12 * big, .004)), .12 + .1 * big));
+  // Une étincelle accordée : une petite note claire qui s'éteint vite (la gamme monte toujours avec les chiffres).
+  const fwGlint = (f, len = .3) => S.osc(len * 2.5, () => f, S.expo(len * .45, .002), ph => Math.sin(ph) + .2 * Math.sin(3 * ph));
+  // La fusée qui monte : un sifflement dont la note grimpe, et le souffle de la poudre. f : sa hauteur de départ.
+  const fwWhistle = (seed, f = 700, len = .42) => {
+    const amp = t => Math.min(1, t / .05) * Math.pow(Math.max(0, 1 - t / len), .7);
+    return S.sum(S.gain(S.osc(len, t => f * (1 + 1.2 * Math.pow(t / len, 1.3)) * (1 + .008 * Math.sin(2 * Math.PI * 23 * t)), amp), .55),
+      S.gain(S.shape(S.filter(S.noise(len, seed), 'bp', t => 1500 + 1300 * t / len, 1.2), amp), .45));
+  };
+  // Un chiffre : un « pop » de petite fusée, une étincelle accordée et quelques grésillements ; final : une vraie
+  // détonation et sa pluie d'étoiles.
+  const fwPop = (f, k, final = 0) => final
+    ? S.sum(S.gain(fwBang(80 + k, .45), .7), S.delayed(S.gain(fwCrackle(90 + k, 70, .55, 0, 2900), .4), .07), S.delayed(S.gain(fwGlint(f, .45), .2), .02))
+    : S.sum(S.gain(fwBang(60 + k, 0), .75), S.delayed(S.gain(fwCrackle(70 + k, 12, .16, 0, 3200), .4), .05), S.delayed(S.gain(fwGlint(f, .22), .2), .01));
+  // Une gerbe de la rareté : chaque bombe éclate plus fort et pleut plus longtemps que la précédente (n monte).
+  const fwBurst = (n, seed) => { const b = Math.min(1, Math.max(0, (n - 3) / 12)); return S.sum(fwBang(seed, .35 + .65 * b), S.delayed(S.gain(fwCrackle(seed + 7, Math.round(40 + 110 * b), .5 + .7 * b, 0, 2400 + 600 * b), .45 + .15 * b), .09), S.delayed(S.gain(fwGlint(S.note(n + 5), .5), .14), .03)); };
+  // Un raté : la fusée monte, s'étouffe à mi-course (« pfff ») et retombe en trois grésillements.
+  const fwDud = () => S.sum(S.gain(fwWhistle(300, 520, .34), .9),
+    S.delayed(S.gain(S.shape(S.filter(S.noise(.3, 301), 'lp', 900), t => Math.min(1, t / .01) * Math.exp(-t / .07)), .6), .3),
+    S.delayed(S.gain(fwCrackle(302, 5, .5, 0, 1500), .35), .45));
   const PACKS = {
     // Meow : un petit « mew » par chiffre, un vrai « meow » au dernier ; la rareté monte en miaous ; un raté, un « mrrrow »
     // grognon qui descend et un ronron vexé.
@@ -386,6 +494,14 @@
       level: .28, tierGain: .7,
       note: (n, len) => meow(S.note(n + 6), Math.max(.18, len * 2.6), 40 + n),
       miss: () => S.sum(meow(S.note(3), .55, 9), S.delayed(S.gain(purr(.6), 1.4), .35)), missLevel: .3,
+    },
+    // Woof (idée d'Arlo, 2026-11-12, assorti à Meow) : un petit « arf » par chiffre, un gros « WOUF » au dernier ; la
+    // rareté monte en aboiements, et les plus hautes finissent en hurlements ; un raté, un gémissement et un soupir.
+    woof: {
+      lock: (i, final) => final ? S.sum(bark(S.note(i + 1), .3, 30 + i, 1), S.delayed(S.gain(bark(S.note(i + 3), .13, 40 + i), .5), .26)) : bark(S.note(i + 3), .13, 20 + i),
+      level: .62, tierGain: .7, // aboiements très brefs (peu d'énergie) : mesurés contre Meow (énergie par chiffre)
+      note: (n, len) => n >= 12 ? howl(S.note(n - 5), Math.max(.8, len * 11), 60 + n) : bark(S.note(n + 1), Math.max(.14, len * 2.2), 50 + n),
+      miss: () => whine(S.note(9)), missLevel: .15,
     },
     arcade: {
       lock: (i, final) => final ? S.sum(chip(S.note(i + 5), S.note(i + 5), .07, .25, 1.2), S.delayed(chip(S.note(i + 10), S.note(i + 10), .12, .25, 1.5), .07)) : chip(S.note(i + 5), S.note(i + 5), .09, .25, 1.6),
@@ -501,10 +617,45 @@
       note: (n, len) => { const v = 2 + Math.min(3, Math.floor(n / 4)), d = Math.max(1.4, len * 20); return S.sum(choir(S.note(n + 2), d, n % 3 === 1 ? 'o' : 'a', v, 60 + n, .12), ...(n >= 7 ? [S.delayed(S.gain(sparkle(70 + n, Math.min(6, n - 5), S.note(Math.min(19, n + 9))), .1 + .02 * Math.min(6, n - 7)), .15)] : [])); },
       miss: () => S.sum(choir(S.note(4), 1.1, 'o', 3, 90, .08, -.32), S.gain(choir(S.note(-1), 1.1, 'u', 2, 91, .1, -.3), .6)), missLevel: .16,
     },
+    // Clock (promis à korbinluck, 2026-11-12) : il change aussi le cliquetis (comme Gravel). Pendant le tirage, un
+    // tic-tac (un cliquetis sur trois, ~165 ms : tic, puis tac) ; sur le dernier rouleau, le remontoir cliquette à chaque
+    // cran, de plus en plus grave et fort. Chaque chiffre : l'aiguille avance et un petit « ting » ; le dernier sonne le
+    // timbre. La rareté : un carillon de plus en plus riche (plus de partiels, puis le gong grave de la comtoise) ; un
+    // raté, l'horloge qui se dérègle.
+    clock: {
+      tick: (k, soft, last) => {
+        const lvl = soft ? .55 : 1;
+        if (last) return [[escapement(200 + last, last % 2, .35 + .4 * last / 8), 0, (.11 + .14 * last / 8) * lvl, ((last % 2) - .5) * .3, .06]];
+        if (k % 3) return [];
+        return [[escapement(100 + k, k % 6 ? 1 : 0), 0, .2 * lvl, k % 6 ? .15 : -.15, .08]];
+      },
+      lock: (i, final) => clockLock(S.note(i + 7), i, final),
+      level: .34, tierGain: .5, // le carillon porte (partiels longs) : la gerbe plus bas
+      note: (n, len) => { const b = Math.min(1, Math.max(0, (n - 3) / 12)); return clockBell(S.note(n + 2), Math.max(.5, len * 6) + .45 * b, b); },
+      miss: windDown, missLevel: .3,
+    },
+    // Fireworks (idée de rnfinitg, 2026-11-11, Nouvel An, limité) : il change aussi le cliquetis. Pendant le tirage, une
+    // fusée part en sifflant un cliquetis sur quatre (~220 ms, trois hauteurs) ; sur le dernier rouleau, la mèche
+    // grésille de plus en plus fort. Chaque chiffre : un « pop » ; le dernier, une détonation et sa pluie d'étoiles. La
+    // rareté : un bouquet de bombes, de plus en plus grosses et nombreuses ; un raté, une fusée qui fait « pfff ».
+    fireworks: {
+      tick: (k, soft, last) => {
+        const lvl = soft ? .5 : 1;
+        if (last) return [[S.filter(S.filter(fwCrackle(400 + last, 6 + 2 * last, .07, 0, 1100 + 90 * last), 'lp', 2200), 'lp', 2200), 0, (.2 + .35 * last / 8) * lvl, ((last % 2) - .5) * .4, .08]];
+        if (k % 4) return [];
+        return [[fwWhistle(410 + k, 620 + 60 * (k % 3), .4 + .03 * (k % 3)), 0, .035 * lvl, (k / 4 - 1) * .5, .25]];
+      },
+      lock: (i, final) => fwPop(S.note(i + 10), i, final),
+      level: .55, tierGain: .9, gapK: 1.9, // des bombes plus espacées qu'une gerbe de notes : on entend chacune éclater
+      note: n => fwBurst(n, 500 + n),
+      miss: fwDud, missLevel: .3,
+    },
   };
-  // Une gerbe de notes du pack, en montant (steps : leurs places dans la gamme).
-  const flourish = (P, steps, level, dt = 0, gap = .08) => steps.map((n, k) => [P.note(n, gap), dt + k * gap, level * (P.tierGain || 1), ((k * 37) % 9) / 18 - .25, .4]);
-  // Le son de rareté d'un pack, avec la même escalade que le son d'origine.
+  // Une gerbe de notes du pack, en montant (steps : leurs places dans la gamme). gapK : un pack peut espacer ses notes
+  // (Fireworks : une bombe par note, 2026-11-12).
+  const flourish = (P, steps, level, dt = 0, gap = .08) => steps.map((n, k) => [P.note(n, gap), dt + k * gap * (P.gapK || 1), level * (P.tierGain || 1), ((k * 37) % 9) / 18 - .25, .4]);
+  // Le son de rareté d'un pack, avec la même escalade que le son d'origine. classic : une fonction qui rend le son
+  // d'origine, calculé seulement quand il sert (Epic et au-dessus ; avant le 2026-11-12, il l'était pour chaque rareté).
   function packTier(P, tier, classic) {
     if (tier === 'trash' || tier === 'garbage' || tier === 'landwaste') return [[P.miss(), 0, P.missLevel * (tier === 'trash' ? 1 : 1.3), 0, .2]];
     if (tier === 'common') return flourish(P, [3], P.level * 1.2);
@@ -512,8 +663,9 @@
     if (tier === 'rare') return flourish(P, [3, 5, 7, 8], P.level * 1.25);
     // Epic et au-dessus : l'impact d'origine (un peu plus bas), puis la gerbe du pack, plus longue avec la rareté.
     const big = { epic: [5, 7, 8, 10], anomaly: [5, 7, 8, 10, 12], mythic: [5, 7, 8, 10, 12, 13] }[tier] || [5, 7, 8, 10, 12, 13, 15];
-    return classic.map(([x, dt, lvl, pan, wet]) => [x, dt, lvl * .85, pan, wet]).concat(flourish(P, big, P.level * .8, .12, .07));
+    return classic().map(([x, dt, lvl, pan, wet]) => [x, dt, lvl * .85, pan, wet]).concat(flourish(P, big, P.level * .8, .12, .07));
   }
+  const FAIL_LEVEL = .19; // mesuré contre le raté du pack Meme, le plus fort des packs (énergie et crête)
   const FISH = { cast: .14, splash: .2, reel: .05, mark: .07, catch: .13, bite: .26, snap: .16 };
   const RECIPES = {
     // Pêche. Lancer : la canne fouette (glissé qui descend) et le fil siffle.
@@ -584,8 +736,10 @@
       return voices;
     },
     // La rareté se révèle : d'un coup sourd pour un tirage raté à l'impact du trailer pour un Mythic.
-    tier: ({ tier, pack, skin }) => {
-      if (PACKS[pack]) return packTier(PACKS[pack], tier, RECIPES.tier({ tier }));
+    // fail : le réglage « Bad roll sound: Cartoon » (Windows10/2010, 2026-11-11) remplace le son d'un raté, quel que soit le pack.
+    tier: ({ tier, pack, skin, fail }) => {
+      if (fail && (tier === 'trash' || tier === 'garbage' || tier === 'landwaste')) return [[failSting(tier === 'trash' ? 0 : 1), 0, FAIL_LEVEL * (tier === 'trash' ? 1 : 1.2), 0, .2]];
+      if (PACKS[pack]) return packTier(PACKS[pack], tier, () => RECIPES.tier({ tier }));
       // Overture : la rareté joue son accord au piano (un raté, une grappe qui sonne faux) ; dès Mythic, un grave dessous.
       if (skin === 'overture' && OVERTURE_CHORDS[tier]) {
         const p = ['mythic', 'celestial', 'divine', 'godlike', 'infinite'].indexOf(tier), ch = OVERTURE_CHORDS[tier];
@@ -775,6 +929,7 @@
   root.Sound = {
     play, stop, unlock, enable, warm,
     setLoud(on) { loud = !!on; applyLoud(); },
+    LOUD, // gain de « Loud », que la musique de fond (js/app.js Music) suit aussi (idée de Kag, 2026-11-12)
     // Douze cliquetis différents tournent, pour ne pas sonner comme une mitraillette.
     // pack : gardé seulement s'il a son propre cliquetis (Gravel) ; sinon le même son serait refabriqué pour chaque pack.
     tick(o = {}) { const p = PACKS[o.pack] && PACKS[o.pack].tick ? o.pack : undefined; play('tick', Object.assign({ k: o.last ? 0 : turn++ % 12 }, o, { pack: p })); },

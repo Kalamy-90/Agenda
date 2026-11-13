@@ -64,6 +64,15 @@
       <g class="em em-bounce">${cube()}${arcEyes(47, true)}${smile(13)}
         <g class="em em-thumb"><rect x="77" y="38" width="9" height="17" rx="4.5" fill="#fff6e6" ${S} stroke-width="3"/><rect x="72" y="50" width="18" height="16" rx="6" fill="#fff6e6" ${S} stroke-width="3"/></g></g>
       <g class="em em-pop"><rect x="6" y="6" width="34" height="20" rx="7" fill="#fde047" ${S} stroke-width="3"/><text x="23" y="21.5" text-anchor="middle" font-size="14" font-weight="900" font-family="Inter, system-ui, sans-serif" fill="${INK}">GG</text></g>`),
+    // EZ (idée de G8_floppa, 2026-11-12, « same as GG with another text ») : le dessin de GG, mais l'air content de lui
+    // (paupières mi-closes, un sourcil levé, sourire en coin), écusson orange et pastille verte « EZ » qui saute.
+    ez: () => wrap(`${badge('#ea580c', '#fdba74')}
+      <g class="em em-bounce">${cube()}
+        ${[40, 60].map(x => `<circle cx="${x}" cy="45" r="6" fill="#fff" ${S} stroke-width="3"/><circle cx="${x + 1.5}" cy="46.5" r="2.4" fill="${INK}"/><path d="M${x - 6.5} 44.5 Q${x} 38.5 ${x + 6.5} 44.5 Z" fill="#fff6e6" ${S} stroke-width="3"/>`).join('')}
+        <path d="M34 36 Q40 33 46 35" fill="none" ${S} stroke-width="3.2"/><path d="M54 33 Q60 28 66 32" fill="none" ${S} stroke-width="3.2"/>
+        <path d="M42 57 Q52 61 60 53" fill="none" ${S} stroke-width="3.4"/>
+        <g class="em em-thumb"><rect x="77" y="38" width="9" height="17" rx="4.5" fill="#fff6e6" ${S} stroke-width="3"/><rect x="72" y="50" width="18" height="16" rx="6" fill="#fff6e6" ${S} stroke-width="3"/></g></g>
+      <g class="em em-pop"><rect x="6" y="6" width="34" height="20" rx="7" fill="#a3e635" ${S} stroke-width="3"/><text x="23" y="21.5" text-anchor="middle" font-size="14" font-weight="900" font-family="Inter, system-ui, sans-serif" fill="${INK}">EZ</text></g>`),
     // Zzz : il dort, respire doucement, les Z montent.
     sleep: () => wrap(`${badge('#4338ca', '#a5b4fc')}
       <g class="em em-breathe">${cube()}${arcEyes(46, false)}<ellipse cx="50" cy="61" rx="4" ry="5" fill="#7a1f2b" ${S} stroke-width="2.6"/>
@@ -185,6 +194,29 @@
           <path d="M78.5 22.6 l1.2 2.6 2.8 .3 -2.1 1.9 .6 2.8 -2.5 -1.4 -2.5 1.4 .6 -2.8 -2.1 -1.9 2.8 -.3 Z" fill="#fff" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/></g>
         <circle cx="68.5" cy="17" r="2.6" fill="#fbbf24" ${S} stroke-width="1.8"/></g>
       ${snowPuff(63, 65, 'em-sf-puff em-sf-puff-l')}${snowPuff(76, 63, 'em-sf-puff')}`),
+    // Snowman (Winter Festival, étape 2 de la Winter Road, Sacha, 2026-11-12) : écusson bleu glacier, nuit de neige. Le
+    // bonhomme de neige a pour tête le dé de la mascotte (bonnet vert à pompon, nez carotte, joues rougies), une grosse
+    // boule de neige pour corps, des boutons de charbon et une écharpe rouge. Il fait coucou de son bras en branche
+    // (anticipation : le bras recule ; impact : grand salut ; repos : il retombe), le corps se dandine, le pan de
+    // l'écharpe suit, des flocons tombent. Au repos : le bras levé, prêt à saluer.
+    snowman: () => wrap(`${badge('#0e7490', '#a5f3fc')}
+      ${[[16, 22, 0], [30, 14, .7], [84, 24, 1.3], [72, 12, .35]].map(([x, y, d]) => `<circle class="em em-fall" style="animation-delay:${d}s;animation-duration:2.4s !important" cx="${x}" cy="${y}" r="1.9" fill="#fff" stroke="${INK}" stroke-width="1"/>`).join('')}
+      <path d="M8 84 Q28 77 50 81 Q72 77 92 84 L84 93 H16 Z" fill="#f8fafc" ${S} stroke-width="2.6"/>
+      <g class="em em-sm-body">
+        <path d="M34 66 L19 55 M22.5 57.5 L19 51.5 M22.5 57.5 L16 58" fill="none" stroke="#7c4a1e" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="50" cy="73" r="17" fill="#fff" ${S} stroke-width="3.2"/>
+        <path d="M35 79 Q50 92 65 79 Q62 88 50 89.5 Q38 88 35 79 Z" fill="#dbeafe"/>
+        <circle cx="50" cy="66.5" r="2" fill="${INK}"/><circle cx="50" cy="74" r="2" fill="${INK}"/><circle cx="50" cy="81.5" r="2" fill="${INK}"/>
+        <g class="em em-sm-arm"><path d="M66 66 L81 52 M77.5 55.5 L78 48.5 M77.5 55.5 L84.5 55" fill="none" stroke="#7c4a1e" stroke-width="3" stroke-linecap="round"/></g>
+        <g transform="translate(20 9) scale(.6)">${cube('#ffffff', '#dbeafe')}${arcEyes(45, true)}
+          <ellipse cx="32" cy="55" rx="5" ry="3" fill="#ff8fa3" opacity=".8"/><ellipse cx="68" cy="55" rx="5" ry="3" fill="#ff8fa3" opacity=".8"/>
+          <path d="M48 53 L68 57 L48 60 Z" fill="#f97316" ${S} stroke-width="3"/>
+          <path d="M40 63 Q50 69 60 63" fill="none" ${S} stroke-width="3.2"/>
+          <path d="M27 33 Q50 2 73 33 Z" fill="#16a34a" ${S} stroke-width="3.4"/><rect x="25" y="28" width="50" height="10" rx="4.5" fill="#86efac" ${S} stroke-width="3.2"/>
+          <path d="M33 29 v8 M41 29 v8 M50 29 v8 M59 29 v8 M67 29 v8" stroke="#16a34a" stroke-width="2" opacity=".6"/><circle cx="50" cy="12" r="6" fill="#fff" ${S} stroke-width="3"/></g>
+        <path d="M36 55.5 Q50 61 64 55.5 L64.5 60.5 Q50 66 35.5 60.5 Z" fill="#ef4444" ${S} stroke-width="2.6"/>
+        <g class="em em-sm-scarf"><path d="M56 60 L60 73 L65.5 71 L61.5 59 Z" fill="#dc2626" ${S} stroke-width="2.4"/><path d="M58.5 69 l5 -1.8" stroke="#fecaca" stroke-width="1.6" stroke-linecap="round"/></g>
+      </g>`),
   };
 
   const cache = new Map();

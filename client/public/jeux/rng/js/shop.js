@@ -84,11 +84,34 @@
     { id: 'gingerbread', name: 'Gingerbread', emoji: '🍪', price: 1100, desc: 'Every digit is a gingerbread cookie: cutters press the dough while you roll, then the icing is piped on with a sparkle of sugar · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Noël (événement de Noël, 2026-11-01) : un pull de Noël tricoté, chiffres en laine crème ; limité jusqu'au 26 décembre.
     { id: 'sweater', name: 'Ugly Sweater', emoji: '🧶', price: 999, desc: 'Your digits get knitted row by row in cream wool on a festive red sweater with snowflakes, trees and a pom-pom; rare rolls get sequins and tinsel · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    // Noël (Winter Festival, 2026-11-12) : trois skins promis aux joueurs, limités comme les autres (jusqu'au 26 décembre,
+    // jamais dans une caisse). Idée d'Arlo (2026-11-10) : le sapin s'allume plus selon la rareté, l'étoile dès Epic, et en
+    // mode difficile la lune devient pleine dès Epic.
+    { id: 'xmastree', name: 'Christmas Tree', emoji: '🎄', price: 1500, added: '2026-11-12', idea: 'Arlo', desc: 'Your digits are golden ornaments hanging on a big tree under the night sky: the better the roll, the more lights come on, the star lights up on Epic or better, and in Hard mode an Epic or better turns the moon full · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    // Idée de Jguz01 (2026-11-10) : un sucre d'orge, fond enneigé, chiffres rayés rouge et blanc.
+    { id: 'candycane', name: 'Candy Cane', emoji: '🍬', price: 1224, added: '2026-11-12', idea: 'Jguz01', desc: 'Red and white striped candy digits on a snowy evening: each one hides under a spinning peppermint that swirls away to reveal it; great rolls rain peppermints and candy canes · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    // Idée d'Idkwhatnamemyself (2026-11-10) : un bonnet de Père Noël soulevé révèle chaque chiffre.
+    { id: 'santahat', name: 'Santa Hats', emoji: '🎅', price: 1100, added: '2026-11-12', idea: 'Idkwhatnamemyself', desc: 'Every fluffy digit wears a Santa hat: it wiggles while you roll, then gets lifted off by its pom-pom and lands back on crooked; great rolls get golden fur and a shower of hats, bad ones slip over their eyes · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    // Nouvel An (idée de rnfinitg, 2026-11-11 : « un skin boule à facettes » ; Gray alt avait aussi imaginé une boule qui
+    // envoie ses faisceaux autour du nombre et grandit avec la rareté) : limité, nouvel événement newyear, jusqu'au
+    // 4 janvier 2027 0 h UTC, jamais dans une caisse. 2 027 pièces (l'année). Les chiffres sont des mosaïques de miroirs :
+    // css/premium.css (.skin-discoball), js/skinfx.js (SCENES.discoball : la boule, les taches de lumière, la piste).
+    { id: 'discoball', name: 'Disco Ball', emoji: '🪩', price: 2027, idea: 'rnfinitg', added: '2026-11-12', desc: 'A mirror ball spins over a glowing dance floor: light spots sweep across your mirror-tiled digits and every digit flashes as it lands; Epic+ rolls fire colored beams, Mythic+ rolls drop a giant ball with lasers and confetti, and bad rolls cut the power · until January 3', until: '2027-01-04T00:00:00Z', event: 'newyear' },
     // Thanksgiving (2026-11-26) : idée d'Idkwhatnamemyself (« une dinde qui se fait rôtir dans le nombre », 2026-11-01, à qui
     // revient la part de 5 %), avec R77 (les plumes, le look de dinde) et Kj13 (feuilles d'automne, limité jusqu'au soir de
     // Thanksgiving). Limité, jamais dans une caisse, jusqu'à la fin du 27 novembre heure du Pacifique (28 novembre 8 h UTC) :
     // le jeudi soir de Thanksgiving est passé partout aux États-Unis. 1 126 pièces (11/26).
     { id: 'turkey', name: 'Turkey Roast', emoji: '🦃', price: 1126, idea: 'Idkwhatnamemyself', desc: 'Your digits roast golden-brown in front of a turkey\'s fanned tail, with autumn leaves falling; rare rolls throw feathers everywhere · until November 27', until: '2026-11-28T08:00:00Z', event: 'thanksgiving' },
+    // Hanoukka (idée de Jacksonw, 2026-11-09 ; fête de l'hiver, 2026-11-12) : une toupie par chiffre, qui tourne et
+    // s'arrête sur son chiffre ; des pièces en chocolat (gelt) pleuvent dès Mythic. Respectueux : seules les quatre
+    // lettres de la toupie (נ ג ה ש) apparaissent, aucun autre texte religieux. Limité jusqu'au lendemain de la fin de
+    // Hanoukka 2026 (4–12 décembre), jamais dans une caisse. 1 204 pièces (le 4 décembre, premier soir).
+    { id: 'dreidel', name: 'Dreidel', emoji: '🪙', price: 1204, idea: 'Jacksonw', added: '2026-11-12', desc: 'A dreidel spins for every digit and stops on it, on a table set for Hanukkah; Mythic rolls make gold chocolate coins rain like confetti · until December 13', until: '2026-12-14T00:00:00Z', event: 'hanukkah' },
+    // Noël (idée de Kj13, 2026-11-06 ; fête de l'hiver, 2026-11-12) : une chaussette pend sur chaque chiffre, accrochée à
+    // une corde dans l'atelier des lutins ; un lutin surgit d'en bas et la fait sauter pour révéler le chiffre. Tout
+    // l'inverse de Christmas Morning (cadeaux sous le sapin, la nuit) et du fond Cozy Fireplace (cheminée en briques).
+    // Charbon pour les mauvais tirages, bonbons puis étoiles d'or selon la rareté. 1 224 pièces (le soir du 24).
+    { id: 'stocking', name: 'Christmas Stocking', emoji: '🧦', price: 1224, idea: 'Kj13', added: '2026-11-12', desc: 'A stocking hangs over every digit in the elves\' workshop, and an elf jumps up to knock each one off; bad rolls get coal, rare rolls candy and gold stars · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Idée d'un joueur (2026-10-14) : un skin pas cher, que de la mayonnaise et des flacons qui en giclent.
     { id: 'mayo', name: 'Mayo', emoji: '🥫', price: 250, desc: 'Squeeze bottles, piped mayonnaise, splat' },
     // Idée de Gunnar (2026-10-16) : les cousins du Mayo.
@@ -399,6 +422,12 @@
     // est une constellation sur une vieille carte du ciel : css/premium.css (.skin-constellation), js/skinfx.js
     // (SCENES.constellation : les étoiles, leurs traits, la grande figure, la nébuleuse et la supernova).
     { id: 'constellation', name: 'Constellation', emoji: '✨', price: 0, road: 250, premium: true, added: '2026-11-11', desc: 'XP Road reward at level 250: every digit is a constellation on an old star chart, its stars joined line by line with a soft chime of light; Epic+ rolls make the lines blaze, Mythic+ rolls link them into one great figure over a blooming nebula, Divine+ rolls end in a supernova, and bad rolls make the stars wink out one by one' },
+    // Frost Crown (Winter Festival, 2026-11-12) : la dernière récompense de la Winter Road (WINTER-PLAN.md). Des chiffres de
+    // glace claire où le givre pousse en fougères, une couronne de glace qui se forme au-dessus, une flèche par chiffre :
+    // css/premium.css (.skin-frostcrown), js/skinfx.js (SCENES.frostcrown). price: 0 et hidden : jamais en vente (api/shop.js
+    // refuse « not for sale ») ni visible dans la boutique tant que l'agent « event core » n'a pas ajouté winter: <étape>,
+    // le gain et le verrou ; il retire alors hidden.
+    { id: 'frostcrown', name: 'Frost Crown', emoji: '👑', price: 0, hidden: true, premium: true, added: '2026-11-12', desc: 'The final reward of the Winter Road: your digits are carved in clear ice and frost ferns grow over them as they land, while a crown of ice builds itself above your number, one spire per digit; Epic+ rolls set its gems alight, Mythic+ rolls raise it in a storm of diamond dust between great snowflakes, Divine+ rolls crown it with an aurora, and bad rolls crack it and make it drip' },
   ];
   SKINS.sort((a, b) => a.price - b.price); // boutique rangée du moins cher au plus cher (tri stable)
   // Skin du créateur : hors boutique, donné par le serveur au seul compte Owner (rubis et signature en béryl rouge).
@@ -611,6 +640,11 @@
     // Route d'XP, phase 2 (Sacha, 2026-11-11) : Above the Clouds (niveau 75) et Starway (niveau 200), scènes dans js/wallfx.js
     { id: 'aboveclouds', name: 'Above the Clouds', emoji: '☁️', price: 0, road: 75, premium: true, added: '2026-11-11', desc: 'Sunrise high above an endless sea of clouds, with snowy peaks breaking through, birds and a far plane gliding by; every roll tints the sky in its rarity colour, Mythic+ rolls make the sun break through with a circular rainbow on the clouds, and bad rolls bring in a grey cloud' },
     { id: 'starway', name: 'Starway', emoji: '🌠', price: 0, road: 200, premium: true, added: '2026-11-11', desc: 'A road of starlight stretching across the galaxy toward deep space, under the Milky Way and soft nebulas; every roll lights the path from near to far in its rarity colour, Mythic+ rolls send a wave of light that makes a galaxy flare at the horizon, Divine+ rolls jump to warp speed, and bad rolls make the path flicker' },
+    // Fête d'hiver (Sacha, 2026-11-12) : Aurora Village, le fond exclusif de la route d'hiver (Winter Road), au milieu de
+    // la route. price 0, premium (il réagit aux tirages) : jamais en vente ni dans une caisse ; le champ `winter`, le don
+    // et le cadenas sont ajoutés par la branche de l'événement. En attendant, le serveur refuse de vendre un fond à 0
+    // pièce (api/shop.js, buywall). Scène dans js/wallfx.js (SCENES.auroravillage).
+    { id: 'auroravillage', name: 'Aurora Village', emoji: '🌌', price: 0, premium: true, added: '2026-11-12', desc: 'A snowy village by a frozen lake under slow northern lights, with warm windows, chimney smoke and the aurora mirrored in the ice; every roll makes the aurora ripple in its rarity colour, Mythic+ rolls set the whole sky ablaze and light up the village window by window, and bad rolls make the aurora fade for a moment' },
     // Idée de qwertyuiop : une dimension infernale, plutôt orange et rouge clair (un paysage, aucun symbole).
     { id: 'avernus', name: 'Avernus', emoji: '🌋', price: 1100, idea: 'qwertyuiop', desc: 'A volcanic dimension under orange smoke: rivers of lava flow, embers rise, rocks float and a lava geyser erupts now and then' },
     // Trois idées de jia jun : un pays en bonbons, un écran cassé, des liasses de billets (id « moneystacks » et
@@ -636,6 +670,11 @@
     // Fond de Noël (événement de Noël, 2026-11-01) : un traîneau tiré par des rennes traverse le ciel étoilé toutes les
     // ~20 s. Limité comme les fonds d'Halloween (onglet Limités, hors caisse), jusqu'au 26 décembre.
     { id: 'sleighnight', name: 'Sleigh Ride', emoji: '🛷', price: 1031, desc: 'A sleigh pulled by reindeer crosses a starry winter sky · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    // Idée de Big Sexy (2026-11-06) : « des feuilles qui tombent d'un érable coloré, puis un pays enneigé aux arbres sans
+    // feuilles, et plus tu restes en ligne, plus la neige s'accumule ; puis le soleil revient et la neige fond si tu restes
+    // assez longtemps ». Le temps passé sur la page fait avancer la saison (plafonné, repart à l'automne au rechargement) :
+    // automne, l'arbre se dénude, la neige tombe et monte, puis le soleil et un début de fonte. Limité (Noël, 2026-11-12).
+    { id: 'maplesnow', name: 'Maple → Snow', emoji: '🍁', price: 1225, idea: 'Big Sexy', added: '2026-11-12', desc: 'A big maple tree drops its red and gold leaves, then the longer you stay, the more it turns to winter: bare branches, snow that falls and slowly piles up, and at last the sun comes out and the snow starts to melt · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Fond de Thanksgiving (2026-11-26) : idée de qwertyuiop (« un dîner de Thanksgiving, la nourriture sur une table »,
     // 2026-11-01), avec les feuilles d'automne de Kj13 derrière les fenêtres. Limité (onglet Limités, hors caisse), jusqu'à
     // la même date que le skin Turkey Roast. Comme pour tous les fonds, pas de part de 5 %.
@@ -650,6 +689,10 @@
     { id: 'halloween', name: 'Halloween', emoji: '🎃', ends: '2026-11-01T00:00:00Z', last: 'October 31' },
     { id: 'thanksgiving', name: 'Thanksgiving', emoji: '🦃', ends: '2026-11-28T08:00:00Z', last: 'November 27' },
     { id: 'christmas', name: 'Christmas event', emoji: '🎄', ends: '2026-12-26T00:00:00Z', last: 'December 25' },
+    // Hanoukka 2026 : du 4 au soir du 12 décembre ; en vente jusqu'à la fin du 13 (fête de l'hiver, 2026-11-12).
+    { id: 'hanukkah', name: 'Hanukkah', emoji: '🕎', ends: '2026-12-14T00:00:00Z', last: 'December 13' },
+    // Nouvel An (Winter Festival, 2026-11-12) : la boule à facettes et le pack de sons Fireworks, jusqu'au 3 janvier inclus.
+    { id: 'newyear', name: 'New Year', emoji: '🎉', ends: '2027-01-04T00:00:00Z', last: 'January 3' },
   ];
   const eventById = new Map(EVENTS.map(e => [e.id, e]));
   const caseOnly = c => (c.wall || c.btn || c.snd || c.emo ? [] : SKINS.filter(s => s.caseOnly === c.id));
@@ -693,7 +736,7 @@
   ];
   // wall : true pour un fond d'écran, 'btn' pour un bouton (caisse de boutons), 'snd' pour un pack de sons, sinon un skin.
   // Les fonds exclusifs de la route d'XP (road, rebirth : prix 0, jamais vendus) sont rangés en Legendary (2026-11-11).
-  const rarityOf = (id, wall) => (wall === 'emo' ? EMO_RARITIES : wall === 'snd' ? SND_RARITIES : wall === 'btn' ? BTN_RARITIES : wall ? WALL_RARITIES : RARITIES).find(r => { const x = (wall === 'emo' ? emoteById : wall === 'snd' ? soundById : wall === 'btn' ? buttonById : wall ? wallById : byId).get(id) || { price: 0 }; return (x.road || x.rebirth ? Infinity : x.price) <= r.max; });
+  const rarityOf = (id, wall) => (wall === 'emo' ? EMO_RARITIES : wall === 'snd' ? SND_RARITIES : wall === 'btn' ? BTN_RARITIES : wall ? WALL_RARITIES : RARITIES).find(r => { const x = (wall === 'emo' ? emoteById : wall === 'snd' ? soundById : wall === 'btn' ? buttonById : wall ? wallById : byId).get(id) || { price: 0 }; return (x.road || x.rebirth || x.winter ? Infinity : x.price) <= r.max; });
   // Fonds d'écran : mêmes couleurs, paliers resserrés sur leurs prix (500 à 1 200).
   const WALL_RARITIES = [
     { id: 'blue', name: 'Common', max: 600, color: '#4b69ff' },
@@ -800,6 +843,10 @@
     { id: 'hungry', name: 'Hungry', price: 500, idea: 'Monokromati' }, // idée de Monokromati (2026-11-01) : le dé bave, fourchette et couteau en main
     // idée d'Arlo (2026-11-10, « A disappointing face emoji ») : le dé déçu soupire ; émote simple, au prix de GG et Zzz.
     { id: 'disappointed', name: 'Disappointed', price: 300, idea: 'Arlo' },
+    // idée de G8_floppa (2026-11-12, « same as GG with another text ») : le dessin de GG, l'air content de lui, et une
+    // pastille « EZ ». 350 et pas 300 comme GG : une émote de plus à 300 faisait passer la caisse d'émotes au-dessus de
+    // 80 % de sa valeur moyenne (350 / 435), la règle de toutes les caisses (tools/test-api.mjs).
+    { id: 'ez', name: 'EZ', price: 350, idea: 'G8_floppa' },
     // Émotes en image (Sacha, 2026-11-03) : la mascotte des six de base, dessinée avec ChatGPT d'après elles
     // (img/emotes/<id>.png, 192 px). img: true → le site montre l'image, pas un dessin de js/emotes.js. Fixes, donc moins
     // chères que les animées. Pas de GG, Zzz ni Clown en image : leurs versions animées sont déjà vendues.
@@ -816,6 +863,9 @@
     // Route XP, phase 2 (Sacha, 2026-11-11) : gagnée au niveau 40 (road). Le dé plante un drapeau au sommet d'un pic
     // enneigé (js/emotes.js).
     { id: 'summitflag', name: 'Summit Flag', price: 0, road: 40 },
+    // Winter Festival (Sacha, 2026-11-12) : étape 2 de la Winter Road partagée (winter, voir WINTER_ITEMS), jamais vendue. Un
+    // bonhomme de neige à tête de dé, bonnet et écharpe, qui fait coucou sous la neige (js/emotes.js).
+    { id: 'snowman', name: 'Snowman', emoji: '⛄', price: 0, winter: 2, added: '2026-11-12' },
   ];
   const emoteById = new Map(EMOTES.map(e => [e.id, e]));
 
@@ -845,6 +895,16 @@
     // Idée de baby boy (2026-11-01) : un miaou à chaque chiffre, assorti au skin Cat. Il le voulait à 15 000 pièces ;
     // vendu au prix normal des packs. Les packs ne versent pas de part : crédit ici.
     { id: 'meow', name: 'Meow', emoji: '🐱', price: 500, desc: 'A little meow on every digit, a big one on the last, and purrs for rare rolls' },
+    // Idée d'Arlo (2026-11-12) : le pendant du pack Meow, même structure et même prix. Tout synthétisé (js/sound.js,
+    // PACKS.woof) ; les packs ne versent pas de part : idea sert au crédit.
+    { id: 'woof', name: 'Woof', emoji: '🐶', price: 500, added: '2026-11-12', idea: 'Arlo', desc: 'A little arf on every digit, a big woof on the last, and howls for the rarest rolls' },
+    // Promis à korbinluck (2026-11-12) : un tic-tac pendant que les chiffres tournent et un carillon qui s'enrichit avec
+    // la rareté. Il change aussi le cliquetis (comme Gravel), d'où le prix de Space. Tout synthétisé (js/sound.js, PACKS.clock).
+    { id: 'clock', name: 'Clock', emoji: '🕰️', price: 650, added: '2026-11-12', idea: 'korbinluck', desc: 'A ticking clock while the digits spin, a little ting on every digit and a chime that grows richer with rarity' },
+    // Nouvel An (idée de rnfinitg, 2026-11-11 : « des feux d'artifice qui éclatent comme son ») : le premier pack limité
+    // (until + event, comme les skins : en vente jusqu'au 4 janvier 2027, jamais dans une caisse, gardé pour toujours).
+    // Il change aussi le cliquetis (des fusées qui sifflent), comme Clock. Tout synthétisé (js/sound.js, PACKS.fireworks).
+    { id: 'fireworks', name: 'Fireworks', emoji: '🎆', price: 700, added: '2026-11-12', idea: 'rnfinitg', desc: 'Rockets whistle up while the digits spin, every digit pops, and the reveal bursts into a firework show that grows with rarity · until January 3', until: '2027-01-04T00:00:00Z', event: 'newyear' },
     // Route XP (Sacha, 2026-11-11) : exclusif, gagné au niveau 15 (road), jamais vendu. Des pas sur le gravier, tout
     // synthétisé (js/sound.js, PACKS.gravel).
     { id: 'gravel', name: 'Gravel', emoji: '🥾', price: 0, road: 15, desc: 'Footsteps crunching on gravel, a stick tap on every digit and hiking-bell chimes' },
@@ -874,7 +934,8 @@
   // Collection complète (titre Collectible Connoisseur, idée de kaz, 2026-10-20) : tous les skins sauf les limités.
   // Classic est le skin gratuit de départ : jamais rangé dans skins:<id>, il ne compte pas (PRISMA123 bloqué, 2026-10-22).
   // XP Road (Sacha, 2026-11-11) : les objets exclusifs de la route n'y comptent pas (ils se gagnent au niveau, pas en pièces).
-  const collectible = () => SKINS.filter(k => !k.until && k.id !== 'classic' && !exclusive(k)).map(k => k.id);
+  // Un skin caché (hidden : pas en vente, comme Frost Crown en attendant sa place sur la Winter Road, 2026-11-12) n'y compte pas.
+  const collectible = () => SKINS.filter(k => !k.until && !k.hidden && k.id !== 'classic' && !exclusive(k)).map(k => k.id);
   // Badges de collection (idée de PRISMA123, 2026-10-22) : tous les boutons, toutes les émotes, tous les fonds hors limités.
   const collectibleSets = { buttons: () => BUTTONS.filter(b => !b.until && !b.hidden && !exclusive(b)).map(b => b.id), emotes: () => EMOTES.filter(e => !e.until && !e.hidden && !exclusive(e)).map(e => e.id), walls: () => WALLPAPERS.filter(w => !w.until && !w.hidden && w.price && !exclusive(w)).map(w => w.id),
     sounds: () => SOUNDS.filter(p => p.price && !p.until && !p.hidden && !exclusive(p)).map(p => p.id) }; // Sound Collector (idée de dailycb, 2026-10-27)
@@ -890,10 +951,21 @@
   // renaissances (rebirth: <n>), avec price: 0. Jamais vendus, jamais dans une caisse ni un code ni un cadeau : seul
   // api/quests.js (action « level ») les range dans l'inventaire. Une fois à soi, ils s'équipent comme les autres.
   // Genres = ceux du hash « owners » (skins, walls, buttons, sounds, emotes), aussi ceux de ROAD_ITEMS (js/quests.js).
-  const exclusive = item => !!(item && (item.road || item.rebirth));
+  // Winter Festival (Sacha, 2026-11-12) : récompenses de la Winter Road (api/_winter.js ROAD), winter: <étape>. Posé ici
+  // aussi pour les objets faits dans d'autres branches (fond auroravillage, skin frostcrown) : quel que soit le prix
+  // écrit dans leur fiche, ils deviennent exclusifs (prix 0, ni vente, ni caisse, ni code, ni cadeau). Un objet absent
+  // est simplement ignoré. tools/test-api.mjs vérifie que la liste suit la route.
+  const WINTER_ITEMS = [['emotes', 'snowman', 2], ['walls', 'auroravillage', 8], ['skins', 'frostcrown', 13]];
+  {
+    const lists = { skins: SKINS, walls: WALLPAPERS, emotes: EMOTES };
+    // hidden enlevé : frostcrown arrive caché de sa branche (pour rester hors vente) ; exclusif, il se montre verrouillé,
+    // et un joueur qui l'a gagné doit pouvoir le voir et le porter (api/shop.js écarte les skins hidden).
+    for (const [kind, id, step] of WINTER_ITEMS) { const it = lists[kind].find(x => x.id === id); if (it) Object.assign(it, { winter: step, price: 0, hidden: false }); }
+  }
+  const exclusive = item => !!(item && (item.road || item.rebirth || item.winter));
   const KIND_MAPS = { skins: byId, walls: wallById, buttons: buttonById, sounds: soundById, emotes: emoteById };
   const kindItem = (kind, id) => (KIND_MAPS[kind] && KIND_MAPS[kind].get(id)) || null;
-  const api = { exclusive, kindItem, FINISHES, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
+  const api = { WINTER_ITEMS, exclusive, kindItem, FINISHES, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);

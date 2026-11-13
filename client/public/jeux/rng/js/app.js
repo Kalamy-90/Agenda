@@ -240,7 +240,9 @@
     // Tournoi du jour (api/_tournament.js, par /api/room) : en POST, le secret prouve qui regarde (ses tirages cachés).
     tourney(op, extra = {}) {
       const p = Store.player;
-      return this.request('/api/room', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action: 'tourney', op, ...extra }) });
+      // Un compte par appareil et par jour (Sacha, 2026-11-12) : le jeton d'appareil part avec l'inscription, et seulement elle.
+      const dev = op === 'join' ? tnDevice() : '';
+      return this.request('/api/room', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action: 'tourney', op, ...extra, ...(dev ? { device: dev } : {}) }) });
     },
     shopCase(id, free) {
       const p = Store.player;
@@ -252,6 +254,11 @@
     questAction(action, quest) {
       const p = Store.player;
       return this.request('/api/quests', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action, quest }) });
+    },
+    // Winter Festival (2026-11-12) : op 'week' (avec week) ou 'road' (api/_winter.js).
+    winter(op, week) {
+      const p = Store.player;
+      return this.request('/api/quests', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action: 'winter', op, week }) });
     },
     // Boîte à suggestions et fréquentation (api/site.js) ; toujours en POST.
     site(action, extra = {}) {
@@ -404,7 +411,7 @@
   // Seules les images acceptées par le créateur sont publiques : une carte nom → jeton (relue toutes les 5 min), puis
   // l'image par jeton, en cache long. Sans image : l'initiale du joueur sur un rond coloré. Taille fixe (aucun saut).
   const Avatars = {
-    map: {}, at: 0, busy: null,
+    map: {}, at: 0, busy: null, fails: 0, retry: 0, imgFails: {}, imgTimer: 0,
     url(tok) { return `${API_BASE || API_SAME}/api/profile?avatar=${tok}`; },
     tok(name) { return name && Object.prototype.hasOwnProperty.call(this.map, name) ? this.map[name] : null; },
     hue(name) { let h = 0; for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) % 360; return h; },
@@ -416,8 +423,21 @@
       if (this.busy) return this.busy;
       if (!force && Date.now() - this.at < 300000) return Promise.resolve();
       this.at = Date.now();
-      this.busy = Online.request('/api/profile?avatars=1').then(d => { this.map = (d && d.map) || {}; this.paint(); }).catch(() => {}).finally(() => { this.busy = null; });
+      // signalé par hazelfox (2026-11-12) : après la panne du site, plus aucune photo. Un échec bloquait tout nouvel
+      // essai 5 min, et seulement au changement de page. Maintenant : nouvel essai tout seul après 15 s, 30 s, 1 min,
+      // puis toutes les 2 min tant que le serveur ne répond pas, et les ronds déjà affichés sont repeints à l'arrivée.
+      this.busy = Online.request('/api/profile?avatars=1').then(d => { this.map = (d && d.map) || {}; this.fails = 0; this.paint(); }).catch(() => {
+        this.at = 0; this.fails++;
+        clearTimeout(this.retry); this.retry = setTimeout(() => this.load(), Math.min(120000, 15000 * 2 ** (this.fails - 1)));
+      }).finally(() => { this.busy = null; });
       return this.busy;
+    },
+    // Une image qui n'a pas chargé (serveur en panne) est retirée ; on la remet jusqu'à 3 fois, de plus en plus tard.
+    // Une image vraiment retirée par le créateur disparaît de la carte au prochain chargement, donc on s'arrête là.
+    imgFailed(src) {
+      const k = this.imgFails[src] = (this.imgFails[src] || 0) + 1;
+      if (k > 3 || this.imgTimer) return;
+      this.imgTimer = setTimeout(() => { this.imgTimer = 0; this.paint(); }, 20000 * k);
     },
     // Met à jour les ronds déjà affichés (carte arrivée après le dessin de la page).
     paint(root = document) {
@@ -433,7 +453,7 @@
     },
   };
   // Image introuvable (retirée entre-temps) : l'initiale reste.
-  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('av')) t.remove(); }, true);
+  document.addEventListener('error', e => { const t = e.target; if (t && t.tagName === 'IMG' && t.parentElement && t.parentElement.classList.contains('av')) { Avatars.imgFailed(t.getAttribute('src')); t.remove(); } }, true);
   // Bouton du joueur en haut à droite : sa photo acceptée à la place de l'icône.
   function syncHeaderAvatar() {
     const b = document.getElementById('player-btn'); if (!b) return;
@@ -492,7 +512,12 @@
     const text = p >= 50 ? `Top ${precisePct(100 - p)}%` : `Bottom ${precisePct(p)}%`;
     const color = p >= 95 ? '#eab308' : p >= 80 ? '#22c55e' : p >= 50 ? '#10b981' : p >= 20 ? '#f97316' : '#ef4444';
     // « environ 1 tirage sur N » aussi bon (ou aussi mauvais), dès que c'est rare (idée de PRISMA123, 2026-10-20).
-    const share = p >= 50 ? 100 - p : p, n = share > 0 ? Math.round(100 / share) : 0;
+    // Percentile exactement 0 (les pires scores, sous la 2e entrée de la table) : plus de « ~1 in N » (signalé par Fwm,
+    // 2026-11-12, n°1 du Trash en Hard). « Aussi mauvais ou pire » = la part des tirages sous la 2e entrée, soit son
+    // percentile (1re valeur non nulle de la table du mode : ~1 sur 19 231 en Normal, ~1 sur 16,7 millions en Hard).
+    let share = p >= 50 ? 100 - p : p;
+    if (share <= 0 && p < 50) { const row = (window.SCORE_PERCENTILES || []).find(r => r[1] > 0); share = row ? row[1] : 0; }
+    const n = share > 0 ? Math.round(100 / share) : 0;
     const odds = share <= 10 && n >= 10 ? ` <span class="one-in" title="${esc(`About 1 roll in ${fmt(n)} is this ${p >= 50 ? 'good' : 'bad'} or ${p >= 50 ? 'better' : 'worse'}`)}">· ~1 in ${fmt(n)}</span>` : '';
     return `<span class="top" style="color:${color}">${text}${odds}</span>`;
   }
@@ -606,12 +631,13 @@
     Store.setSetting('soundPack', state.sound || 'classic'); // pas 'sound' : ce réglage-là, c'est le son coupé ou non
     Store.setSetting('skinsOwned', state.owned || []);
     Store.setSetting('fins', state.fins || {});
+    Store.setSetting('finOff', state.finOff || []); // finitions cachées (idée de Paulindustry, 2026-11-12)
     Store.setSetting('wall', state.wall || '');
     paintWallpaper();
     paintRollButtons();
     // Le skin Owner n'appartient qu'au créateur : c'est lui, on surveille sa boîte à suggestions.
     Room.isOwner = (state.owned || []).includes('owner');
-    if ((state.owned || []).includes('owner') || Store.settings.hasSugg) Inbox.watch();
+    if ((state.owned || []).includes('owner') || Store.settings.hasSugg || Store.settings.imaApplied) Inbox.watch();
     Messages.watch();
   }
   // Skin Slots : une manette sur le côté de la machine, qu'on abaisse au lancement (voir .slot-lever dans le CSS).
@@ -620,7 +646,8 @@
   const slotsHTML = str => str.split('').map(c => `<span class="slot">${c}</span>`).join('');
   // Finitions de skins (Sacha, 2026-11-09) : niveau 1 Foil, 2 Gold, 3 Prismatic, posé par-dessus le skin (css « finitions
   // de skins ») : une classe sur la carte et un ou deux calques à la fin de la carte.
-  const finLv = (skin, fins = Store.settings.fins) => { const lv = Number((fins || {})[Shop.resolve(skin)]) || 0; return lv >= 1 && lv <= 3 ? lv : 0; };
+  // off : les skins dont le joueur a caché la finition (idée de Paulindustry, 2026-11-12) ; elle reste à lui, sans s'afficher.
+  const finLv = (skin, fins = Store.settings.fins, off = Store.settings.finOff) => { const id = Shop.resolve(skin), lv = Number((fins || {})[id]) || 0; return lv >= 1 && lv <= 3 && !(off || []).includes(id) ? lv : 0; };
   const finClass = lv => (lv ? ` fin-${lv}` : '');
   const finLayers = lv => (lv ? `<i class="sk-fin" aria-hidden="true"></i>${lv === 3 ? '<i class="sk-fin2" aria-hidden="true"></i>' : ''}` : '');
 
@@ -936,6 +963,31 @@
   // XP à vie et nombre de tirages : seuls comptent ceux que le serveur a tirés (les mêmes qu'au classement). Un tirage
   // fait hors ligne (4e case à 1, voir Store.addRoll) reste dans l'historique, marqué, sans s'ajouter au total.
   const lifetimeEP = () => Store.rolls.reduce((acc, r) => acc + (r[3] ? 0 : r[1]), 0);
+  // Pièces rapportées par chaque tirage, dans History (idée de Jacksonw, 2026-11-12 : voir le taux d'après 2 000 tirages).
+  // Seulement le montant exact dit par le serveur à ce tirage (taux du jour et Weekend Rush compris), gardé sur
+  // l'appareil par heure du tirage et par mode (rnginf.coins, les CAP derniers). Les tirages plus anciens et ceux d'un
+  // autre appareil n'ont rien : le taux dépend du numéro du tirage dans la journée (tous appareils et modes confondus) et
+  // des règles du moment, un calcul après coup pourrait être faux. Rien n'est montré plutôt qu'un chiffre faux.
+  const RollCoins = {
+    KEY: 'rnginf.coins', CAP: 5000, data: null,
+    load() {
+      if (this.data) return this.data;
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { /* stockage bloqué */ }
+      this.data = d && typeof d === 'object' ? d : {};
+      for (const m of ['normal', 'hard']) if (!this.data[m] || typeof this.data[m] !== 'object') this.data[m] = {};
+      return this.data;
+    },
+    add(t, coins, mode = Mode.name) {
+      if (!Number.isFinite(t) || !Number.isInteger(coins) || coins < 0) return;
+      const d = this.load(), m = d[mode === 'hard' ? 'hard' : 'normal'];
+      m[t] = coins;
+      const ks = Object.keys(m);
+      if (ks.length > this.CAP) ks.sort((a, b) => a - b).slice(0, ks.length - this.CAP).forEach(k => { delete m[k]; });
+      try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* plein : le chiffre reste pour cette visite */ }
+    },
+    get(t, mode = Mode.name) { const v = this.load()[mode === 'hard' ? 'hard' : 'normal'][t]; return Number.isInteger(v) ? v : null; },
+  };
   // Totaux à vie du serveur (« Stats bug », 2026-10-26) : l'appareil ne garde pas tous les tirages et leur XP enregistrée
   // date du tirage, d'où trois chiffres différents (accueil, Stats, classement). On montre ceux du serveur dès qu'on les a.
   // Pseudo de l'appareil resté à l'ancien (A Dude, 2026-10-30 : pseudo changé ailleurs, ou gardé ici quand le serveur
@@ -1234,8 +1286,12 @@
       godlike: { count: 360, speed: 14, colors: ['#fb7185', '#fde047', '#ffffff', '#f43f5e', '#fbbf24'], waves: 4, flash: 'rgba(251,113,133,.6), rgba(253,224,71,.4) 40%, rgba(255,255,255,.18) 70%' },
       infinite: { count: 380, speed: 15, colors: ['#f472b6', '#c084fc', '#60a5fa', '#34d399', '#fde047', '#fb923c', '#ffffff'], waves: 5, flash: 'rgba(255,255,255,.75), rgba(192,132,252,.45) 35%, rgba(96,165,250,.2) 70%' },
     };
+    // Effacer tout le canevas, pas innerWidth × innerHeight (signalé par roan2, 2026-11-12) : après un zoom à deux doigts,
+    // innerWidth/innerHeight deviennent la petite zone zoomée sans évènement resize, et seul le coin en haut à gauche était
+    // effacé ; les confettis tombés ailleurs restaient collés à l'écran.
+    function wipe() { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore(); }
     function tick() {
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      wipe();
       parts = parts.filter(p => p.life < p.max);
       for (const p of parts) {
         p.life++;
@@ -1295,7 +1351,7 @@
       parts = [];
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      wipe();
     }
     return { celebrate, clear };
   })();
@@ -1549,6 +1605,7 @@
         <div style="margin-top:.9rem"><span class="num-card lg" data-tier="${a.tier}">${a.str}</span></div>
         <div class="result-meta">${tierPill(a.tier)}<span class="dot">•</span>${percentileHTML(a.percentile)}</div>
         <div class="ep-big">${fmt(a.total)} XP</div>
+        ${!r[3] && RollCoins.get(r[2]) !== null ? `<p class="rd-coin">+🪙 <span class="mono">${fmt(RollCoins.get(r[2]))}</span> <span>${RollCoins.get(r[2]) === 1 ? 'coin earned' : 'coins earned'}</span></p>` : ''}
         ${tierShortHTML(a, false)}
         ${occ.length > 1 ? `<p class="repeat-note">Rolled ${occ.length}× in your history: ${occ.map(i => `<a href="javascript:void 0" data-roll="${i}">#${fmt(i + 1)}</a>`).join(', ')}</p>` : ''}
         <div class="result-actions"><button class="btn" data-share>${shareIcon()} Share</button><button class="btn" data-rewatch>▶ Rewatch</button>${Store.player.name && !r[3] ? '<button class="btn" data-showcase>📌 Show on my profile</button>' : ''}</div>
@@ -1665,6 +1722,23 @@
     const x = fresh[fresh.length - 1];
     toast(`♟️ ${x.name} challenges you to chess · tap to answer`, 7000, 'achv', () => { Gamble.tab = 'chess'; if (currentView === 'gamble') renderGamble(); else location.hash = '#/gamble'; });
   }
+  // Invitation d'un ami dans un duel (api/_duelinv.js, idées de korbinluck et DylanWAZAP, 2026-11-12), lue avec la relève
+  // des cadeaux : une alerte qui fait entrer dans le salon, une seule fois par invitation sur cet appareil. Elle reste aussi
+  // dans les messages privés (ligne « invitation » avec Join).
+  const duelInvSeen = new Set();
+  function announceDuelInvite(list) {
+    const fresh = list.filter(x => !duelInvSeen.has(x.code));
+    fresh.forEach(x => duelInvSeen.add(x.code));
+    const x = fresh[fresh.length - 1];
+    if (!x || (currentView === 'room' && Room.code === x.code)) return;
+    toast(`⚔️ ${x.name} invites you to a duel · tap to join`, 9000, 'achv', () => joinInvite(x.code, x.stake));
+  }
+  // Rejoindre depuis une invitation : d'un geste sans mise ; avec une mise, on ouvre le salon (elle y est écrite, et le
+  // bouton Join la fait payer), jamais de pièces dépensées sans les voir.
+  function joinInvite(code, stake) {
+    closeModal();
+    if (stake) location.hash = roomHref(code); else joinRoom(code);
+  }
   function announceBigRolls(rows) {
     if (!rows.length || Store.settings.friendAlerts === 'off') return;
     rows.forEach((r, i) => {
@@ -1699,6 +1773,7 @@
       <div class="field"><label>Roll key</label><button class="btn" id="set-rollkey" type="button"><kbd>${esc(keyName())}</kbd> · change</button></div>
       <div class="field"><label>Sound</label>${seg('sound', ['on', 'off'], soundOn() ? 'on' : 'off')}</div>
       <div class="field"><label>Sound volume</label>${seg('loud', ['normal', 'loud'], s.loud === 'loud' ? 'loud' : 'normal', { normal: 'Normal', loud: 'Loud' })}<span class="panel-note" style="display:block;margin-top:.25rem">Loud: for quiet speakers (idea by Kag)</span></div>
+      <div class="field"><label>Bad roll sound</label>${seg('failSound', ['normal', 'cartoon'], s.failSound === 'cartoon' ? 'cartoon' : 'normal', { normal: 'Normal', cartoon: 'Cartoon' })}<span class="panel-note" style="display:block;margin-top:.25rem">Cartoon: a funny “womp womp” on Trash, Garbage and Land Waste rolls, with any sound pack (idea by Windows10/2010)</span></div>
       <div class="field"><label>Music</label>${seg('music', ['on', 'off'], Store.settings.music === 'off' ? 'off' : 'on')}<span class="panel-note" style="display:block;margin-top:.25rem">🎵 “Distant Odds” by Phong67</span></div>
       <div class="field"><label>Performance mode</label>${seg('perf', ['on', 'off'], s.perf === 'on' || (osReducedMotion && s.perf !== 'off') ? 'on' : 'off')}${osReducedMotion && s.perf !== 'off' ? '<span class="panel-note" style="display:block;margin-top:.25rem">Your device asks for less motion, so animations are reduced. Choose Off to show them anyway.</span>' : ''}<span class="panel-note" style="display:block;margin-top:.25rem">Fewer animations and effects, for tablets and devices that lag. Your rolls stay the same.</span></div>
       <div class="field"><label>Global chat</label>${seg('gchat', ['show', 'hide'], chatOff() ? 'hide' : 'show', { show: 'Show', hide: 'Hide' })}<span class="panel-note" style="display:block;margin-top:.25rem">Hide: no chat button, red dot or chat alerts. Private messages from friends still arrive.</span></div>
@@ -1757,6 +1832,8 @@
           if (group.dataset.seg === 'gchat') applyChatOff();
           if (group.dataset.seg === 'perf') { applyPerf(); if (window.RNGWallFX) RNGWallFX.mount(null); paintWallpaper(); } // les fonds en JS décident au montage
           if (group.dataset.seg === 'loud' && Sound.setLoud) { Sound.setLoud(btn.dataset.v === 'loud'); Sound.play('lock', { i: 3 }); }
+          if (group.dataset.seg === 'loud') Music.sync(); // la musique suit Loud (Kag, 2026-11-12)
+          if (group.dataset.seg === 'failSound') { Sound.stop(); Sound.play('tier', btn.dataset.v === 'cartoon' ? { tier: 'trash', fail: 1 } : { tier: 'trash' }); } // on l'entend tout de suite
         });
       });
       m.querySelector('#set-done').addEventListener('click', closeModal);
@@ -1884,7 +1961,8 @@
     Store.signOut();
     Collection.built = false;
     HdrCoins.set(0); // l'ancien solde restait affiché (caché tant que le nouveau joueur n'a pas de pseudo)
-    const keep = new Set(['rnginf.v1', 'rnginf.hard', 'rng-lang', 'rng-first-visit', 'rng-last-visit', 'rng-first-src']);
+    // rng-tn-device : jeton d'appareil des tournois (Sacha, 2026-11-12), il reste à l'appareil, pas au compte.
+    const keep = new Set(['rnginf.v1', 'rnginf.hard', 'rng-lang', 'rng-first-visit', 'rng-last-visit', 'rng-first-src', 'rng-tn-device']);
     try {
       const keys = [];
       for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
@@ -2065,8 +2143,11 @@
           ${sessRollsHTML()}
           <p class="online-now" id="online-now" hidden></p>
           ${soloAutoHTML()}
-          <button class="btn ghost trailer-btn" data-trailer>${playIcon()} Watch the trailer</button>
-          <div class="home-row"><div id="quests-slot"></div><div data-fund-slot></div><div id="event-side"></div></div>
+          <div id="winter-slot"></div>${/* Festival d'hiver sous l'auto-roll, au-dessus des quêtes (Sacha, 2026-11-12 : « une petite carte qui dit que l'événement arrive le 1er décembre, pour hyper les gens », puis « under auto-roll but over quest ») */ ''}
+          ${rolls.length ? '' : `<button class="btn ghost trailer-btn" data-trailer>${playIcon()} Watch the trailer</button>`}${/* déjà joué : la bande-annonce passe en bas */ ''}
+          ${/* Placement revu (Sacha, 2026-11-12 : « I love the base style … review the placement of the stuff and the size ») : le Live, la cagnotte, les quêtes et l'événement dans une seule rangée. Téléphone :
+             Live compact, cagnotte, quêtes, événement ; grand écran : Live à gauche, quêtes au centre, cagnotte et événement à droite. */ ''}
+          <div class="home-row hm-row"><section class="lf-strip" id="lf-home" aria-label="Live great rolls"></section><div id="quests-slot"></div><div data-fund-slot></div><div id="event-side"></div></div>
           <div id="tn-banner-slot"></div>
           <div id="today-slot"></div>
           <div class="duel-entry">
@@ -2085,6 +2166,7 @@
               <div class="eyebrow">Recent rolls</div>
               <div class="chips">${recent.map(({ r, i }) => `<button class="num-card sm" data-tier="${Engine.cardTier(r[1])}" data-roll="${i}">${r[0]}</button>`).join('')}</div>
             </div>` : ''}
+          ${rolls.length ? `<button class="btn ghost trailer-btn hm-trailer" data-trailer>${playIcon()} Watch the trailer</button>` : ''}
           <p class="credit">Based on <a href="https://www.rngdle.com" target="_blank" rel="noopener">rngdle.com</a>, without the daily limit</p>
         </section>
       </div>`;
@@ -2094,10 +2176,36 @@
     if (pick) pick.addEventListener('click', openSettings);
     loadTodayCard($('#today-slot'));
     loadOnlineNow($('#online-now'));
+    LiveFeed.mount(); // fil « 📡 Live » (2026-11-12)
     drawTourneyBanner($('#tn-banner-slot'));
     loadQuests($('#quests-slot'));
     Fund.load();
     $('#room-join-form').addEventListener('submit', e => { e.preventDefault(); joinRoom($('#room-code').value); });
+  }
+
+  // Quêtes repliées (Sacha, 2026-11-12 : revoir la taille des quêtes) : les 5 du jour restent à l'écran ; la
+  // série, les quêtes de la semaine et le coffre passent sous un bouton (la carte faisait près de deux écrans de
+  // téléphone). Un 🎁 sur le bouton dit qu'il y a quelque chose à réclamer dedans, « ✓ 2/5 » où on en est.
+  const HM_QKEY = 'rng-hm-quests-open';
+  function hmFoldQuests(slot, state) {
+    const card = slot.querySelector('.quests-card');
+    if (!card) return;
+    const head = card.querySelector('.quests-head'), n = state.quests.length, got = state.quests.filter(q => q.claimed).length;
+    if (head && head.firstElementChild) head.firstElementChild.insertAdjacentHTML('afterend', `<span class="hm-qcount mono" title="Daily quests claimed">✓ ${got}/${n}</span>`);
+    const extra = [...card.querySelectorAll('.qstreak, .wq-head, .wq, .qchest')];
+    if (!extra.length) return;
+    const ready = extra.filter(e => e.querySelector('button[data-wquest], button[data-chest]')).length;
+    let open = false; try { open = localStorage.getItem(HM_QKEY) === '1'; } catch (e) { open = false; }
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'hm-qmore';
+    const paint = () => {
+      card.classList.toggle('hm-qopen', open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.innerHTML = `${open ? '▾' : '▸'} <span>${open ? 'Hide weekly quests' : 'Weekly quests, streak and chest'}</span>${!open && ready ? ` <b class="hm-qready">🎁 ${ready}</b>` : ''}`;
+    };
+    extra[0].before(btn);
+    btn.addEventListener('click', () => { open = !open; try { localStorage.setItem(HM_QKEY, open ? '1' : '0'); } catch (e) { /* stockage bloqué */ } paint(); });
+    paint();
   }
 
   // « 🟢 N players online » (idée de Thermonuclear Bomb, 2026-11-01 ; aussi Jguz01 et KMC) : compté par le serveur
@@ -2133,6 +2241,83 @@
     },
   };
 
+  // Fil « 📡 Live » (Winter Festival, approuvé par Sacha le 2026-11-12) : les grands tirages de tout le monde au moment où
+  // ils tombent (Celestial ou mieux en Normal, Anomaly ou mieux en difficile : ~1 tirage sur 1 000, choisi dans
+  // api/_live.js). Un bandeau repliable sur l'accueil (#lf-home) et l'onglet Live du classement (#lf-board). Relu toutes
+  // les 12 s tant qu'un des deux est à l'écran et que l'onglet est visible ; « since » : le serveur n'envoie que le neuf.
+  // Pseudos seulement, jamais d'id ; suivre UN joueur a été refusé (2026-11-05), ce n'est pas ça.
+  const LiveFeed = {
+    rows: [], rev: 0, loaded: false, failed: false, timer: null, busy: false, bound: false,
+    POLL_MS: 12000, KEY: 'rng-live-closed', HOME_N: 2, // 4 avant (Sacha, 2026-11-12 : « the live thing is too big »)
+    isOpen() { try { return localStorage.getItem(this.KEY) !== '1'; } catch (e) { return true; } },
+    setOpen(open) { try { if (open) localStorage.removeItem(this.KEY); else localStorage.setItem(this.KEY, '1'); } catch (e) { /* stockage bloqué : replié pour cette visite seulement */ } },
+    num(e) { return String(e.n).padStart(e.mode === 'hard' ? 10 : 6, '0').replace(/\B(?=(\d{3})+$)/g, ' '); },
+    // Une ligne : pseudo (vers son profil), nombre (ses badges, comme dans le chat), rareté, mode, il y a combien.
+    rowHTML(e, fresh, avatar) {
+      const hard = e.mode === 'hard';
+      return `<li class="lf-row${fresh.has(e.k) ? ' lf-in' : ''}" data-tier="${esc(e.tier)}">
+        ${avatar ? Avatars.html(e.name, 'av-sm') : ''}<a class="player-link lf-name" href="${profileHref(e.name)}" title="See ${esc(e.name)}'s profile">${esc(e.name)}</a>
+        <button type="button" class="lf-num mono" data-number="${Number(e.n)}" data-hard="${hard ? 1 : 0}" data-owner="${esc(e.name)}" data-no-i18n title="See its badges">${this.num(e)}</button>
+        ${tierPill(e.tier)}${hard ? '<span class="lf-hard" title="Hard mode">🔥 Hard</span>' : ''}
+        <span class="lf-time" title="${esc(fullDate(e.t))}">${relTime(e.t)}</span>
+      </li>`;
+    },
+    listHTML(rows, fresh, avatar) {
+      if (rows.length) return `<ol class="lf-list">${rows.map(e => this.rowHTML(e, fresh, avatar)).join('')}</ol>`;
+      return `<p class="lf-empty">${!this.loaded ? 'Loading…' : this.failed ? 'Live feed unavailable right now.' : 'Waiting for the next great roll…'}</p>`;
+    },
+    paint(fresh = new Set()) {
+      const home = $('#lf-home');
+      if (home) {
+        const open = this.isOpen();
+        home.classList.toggle('closed', !open);
+        home.innerHTML = `
+          <button type="button" class="lf-head" aria-expanded="${open}" aria-controls="lf-home-body">
+            <span class="lf-dot" aria-hidden="true"></span><b>📡 Live</b><span class="lf-sub">Great rolls from everyone</span><span class="lf-chev" aria-hidden="true">${open ? '▾' : '▸'}</span>
+          </button>
+          <div id="lf-home-body"${open ? '' : ' hidden'}>${this.listHTML(this.rows.slice(0, this.HOME_N), fresh, false)}
+            <a class="lf-more" href="#/leaderboard" data-lf-board>See the full live feed →</a></div>`;
+      }
+      const board = $('#lf-board');
+      if (board) board.innerHTML = this.listHTML(this.rows, fresh, true);
+    },
+    shown() { return !!($('#lf-board') || ($('#lf-home') && this.isOpen())); }, // bandeau replié : plus de relecture
+    async poll() {
+      if (this.busy || document.hidden || !this.shown()) return;
+      this.busy = true;
+      try {
+        const r = await Online.request(`/api/leaderboard?live=1&since=${this.rev}`);
+        this.failed = false;
+        if (r && !r.same && Array.isArray(r.entries)) {
+          const known = new Set(this.rows.map(e => e.k));
+          // Arrivées glissées en douceur, sauf au premier chargement (tout serait « neuf »).
+          const fresh = new Set(this.loaded ? r.entries.filter(e => !known.has(e.k)).map(e => e.k) : []);
+          this.rows = (r.full ? r.entries : [...r.entries, ...this.rows.filter(e => !r.entries.some(x => x.k === e.k))]).slice(0, 50);
+          this.rev = Number(r.rev) || 0; this.loaded = true;
+          this.paint(fresh);
+        } else { if (r) this.rev = Number(r.rev) || this.rev; this.loaded = true; this.paint(); } // heures « il y a » rafraîchies
+      } catch (err) { this.failed = true; this.loaded = true; this.paint(); }
+      finally { this.busy = false; }
+    },
+    // Appelé par l'accueil et l'onglet Live : affiche tout de suite ce qu'on a déjà, relit, et garde un minuteur tant
+    // qu'un des deux est à l'écran (il s'arrête tout seul ensuite).
+    mount() {
+      this.paint();
+      if (!this.bound) {
+        this.bound = true;
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && this.shown()) this.poll(); });
+        document.addEventListener('click', e => {
+          const head = e.target.closest('#lf-home .lf-head');
+          if (head) { this.setOpen(!this.isOpen()); if (this.isOpen()) this.mount(); else this.paint(); return; }
+          if (e.target.closest('[data-lf-board]')) { lbState.tab = 'live'; lbState.period = 'live'; } // le lien ouvre le classement sur l'onglet Live
+        });
+      }
+      this.poll();
+      if (this.timer || !this.shown()) return;
+      this.timer = setInterval(() => { if (!this.shown()) { clearInterval(this.timer); this.timer = null; return; } this.poll(); }, this.POLL_MS);
+    },
+  };
+
   // ---------------------------------------------------------------- quêtes du jour et bonus quotidien (accueil)
   // 5 quêtes par jour, les mêmes pour tous ; la progression et les récompenses viennent du serveur. Les finir toutes fait
   // monter la série de quêtes, avec un bonus « tout fini » (js/quests.js).
@@ -2144,6 +2329,7 @@
     }
     if (!state.daily || !Array.isArray(state.quests)) return; // réponse coupée en route (page rechargée pendant la lecture)
     QuestWatch.take(state, true);
+    drawWinter($('#winter-slot'), state.winter); // Winter Festival (2026-11-12) : grande barre de l'objectif commun
     const left = Math.max(0, state.resetAt - Date.now());
     const resetIn = left > 3600000 ? `${Math.floor(left / 3600000)} h` : `${Math.max(1, Math.ceil(left / 60000))} min`;
     const d = state.daily;
@@ -2194,9 +2380,10 @@
         ${state.chest ? questChestHTML(state.chest) : ''}
         <p class="panel-note quests-foot">New quests in ${resetIn}${state.rerolls ? ` · 🔄 ${plural(state.rerolls.left, 'reroll')} left this week` : ''} · coins buy skins and cases in the <a href="#/shop">Shop</a></p>
       </div>`;
-    // Sur grand écran, l'événement de la semaine passe sous la cagnotte (moins de choses empilées dans les quêtes).
+    // L'événement de la semaine sort des quêtes et a sa propre carte (sous la cagnotte sur grand écran ; Sacha, 2026-11-12).
     { const side = $('#event-side'), ev = slot.querySelector('.event-quest');
-      if (side) { side.innerHTML = ''; if (ev && matchMedia('(min-width: 1180px)').matches) { side.appendChild(ev); side.onclick = e => slot.onclick(e); } } }
+      if (side) { side.innerHTML = ''; if (ev) { side.appendChild(ev); side.onclick = e => slot.onclick(e); } } }
+    hmFoldQuests(slot, state); // quêtes de la semaine repliées (Sacha, 2026-11-12)
     slot.onclick = async e => {
       if (e.target.closest('[data-event-lb]')) { lbState.period = 'event'; lbState.tab = 'event'; lbState.scroll = true; return; } // le lien mène au classement, sur l'onglet Event, liste à l'écran
       // Relance d'une quête (idée de Mace_67, 2026-11-03) : demandée une fois (elles sont comptées), le serveur tire la nouvelle.
@@ -2358,8 +2545,13 @@
   const xrItem = r => Shop.kindItem(r.kind, r.id) || {};
   const xrRand = seed => () => ((seed = (seed * 9301 + 49297) % 233280) / 233280); // même décor à chaque ouverture
   // Objets exclusifs dans la boutique : à la place du prix, où les gagner (jamais en vente ni en caisse).
-  const roadTag = x => (x && x.rebirth ? `⭐ Rebirth ${x.rebirth}` : x && x.road ? `🛣️ XP Road · level ${x.road}` : '');
-  const roadHow = x => (x.rebirth ? `Exclusive: it comes with rebirth ${x.rebirth}, on the Star Path of the XP Road. It cannot be bought, won in a case or gifted.`
+  // Winter Festival (2026-11-12) : les récompenses de la Winter Road (winter: <étape>) ont leur propre étiquette.
+  // Winter Road partagée (Sacha, 2026-11-12) : objet de saison verrouillé jusqu'à une étape de la communauté
+  // (state.winterLocked, envoyé par api/shop.js : « genre:id » → étape). Le serveur refuse l'achat avant.
+  const wfLock = (state, kind, id) => (state && state.winterLocked && state.winterLocked[`${kind}:${id}`]) || 0;
+  const wfLockTag = n => `❄️ Community unlock · step ${n}`;
+  const roadTag = x => (x && x.winter ? '❄️ Winter Festival reward' : x && x.rebirth ? `⭐ Rebirth ${x.rebirth}` : x && x.road ? `🛣️ XP Road · level ${x.road}` : '');
+  const roadHow = x => (x.winter ? 'Exclusive: earn it on the Winter Road during the Winter Festival (December 1 to January 3). It cannot be bought, won in a case or gifted.' : x.rebirth ? `Exclusive: it comes with rebirth ${x.rebirth}, on the Star Path of the XP Road. It cannot be bought, won in a case or gifted.`
     : `Exclusive: reach level ${x.road} (${compact(Quests.xpForLevel(x.road))} XP) and claim it on the XP Road. It cannot be bought, won in a case or gifted.`);
   // Aperçu d'un objet exclusif : petit sur la route, grand dans la cérémonie.
   function xrPreview(r, big) {
@@ -2711,9 +2903,11 @@
   }
   // Cérémonie : chaque récompense s'ouvre à son tour. Anticipation (la caisse tremble, montée du son), impact (éclat,
   // la caisse saute), repos (l'objet se pose en grand). Avec « réduire les animations » : l'objet tout de suite.
-  function xrCeremony(next) {
-    const KEYI = { starter: '📦', premium: '🎁' }, steps = [];
-    if (next.gained || next.keys.length) steps.push({ coins: next.gained, keys: next.keys });
+  // opt (Winter Festival, 2026-11-12 : la même cérémonie pour la Winter Road) : label (récompenses en pièces), crate
+  // (emoji de la caisse), itemLabel(item) et tier(item) pour un objet, done() à la fin. next.titles : titres gagnés.
+  function xrCeremony(next, opt = {}) {
+    const KEYI = { starter: '📦', premium: '🎁' }, steps = [], titles = next.titles || [];
+    if (next.gained || next.keys.length || titles.length) steps.push({ coins: next.gained, keys: next.keys, titles });
     for (const g of next.granted || []) steps.push({ item: g });
     if (!steps.length) return;
     let i = 0;
@@ -2722,7 +2916,7 @@
       const box = m.querySelector('[data-xr-cer]');
       const show = () => {
         const s = steps[i], last = i === steps.length - 1, it = s.item ? xrItem(s.item) : null;
-        const tier = s.item ? (s.item.rb ? 'divine' : s.item.at >= 100 ? 'mythic' : 'epic') : s.keys.includes('premium') ? 'epic' : 'uncommon';
+        const tier = s.item ? (opt.tier ? opt.tier(s.item) : s.item.rb ? 'divine' : s.item.at >= 100 ? 'mythic' : 'epic') : s.keys.includes('premium') || s.titles.length ? 'epic' : 'uncommon';
         const kind = s.item && s.item.kind;
         // Section XP (2026-11-11) : habillée comme la fiche d'un objet de la boutique (titre, pastilles, rangée d'actions) ;
         // la caisse est l'emoji des caisses du jeu (🎁, ⭐ pour une renaissance), qui tremble puis éclate.
@@ -2730,14 +2924,15 @@
           <p class="eyebrow xr-cer-count">${steps.length > 1 ? `<span>Reward</span> <span class="mono">${i + 1} / ${steps.length}</span>` : '<span>Reward</span>'}</p>
           <div class="xr-cer-stage${reducedMotion ? ' still' : ''}" data-tier="${tier}">
             <span class="xr-cer-rays" aria-hidden="true"></span>
-            ${reducedMotion ? '' : `<span class="xr-cer-crate" aria-hidden="true">${s.item && s.item.rb ? '⭐' : '🎁'}</span>`}
+            ${reducedMotion ? '' : `<span class="xr-cer-crate" aria-hidden="true">${s.item && s.item.rb ? '⭐' : opt.crate || '🎁'}</span>`}
             <div class="xr-cer-item">${s.item ? xrPreview(s.item, true) : `<span class="xr-cer-coins" aria-hidden="true">🪙</span>`}</div>
           </div>
           ${s.item ? `<h2 class="xr-cer-name">${esc(it.emoji || '')} ${esc(it.name || s.item.id)}</h2>
-            <div class="shp-meta xr-cer-meta" data-tier="${tier}"><span class="shp-rar">${s.item.rb ? `Rebirth ${s.item.rb} exclusive` : `Level ${s.item.at} exclusive`}</span><span>${XR_KIND[kind]}</span></div>
+            <div class="shp-meta xr-cer-meta" data-tier="${tier}"><span class="shp-rar">${opt.itemLabel ? opt.itemLabel(s.item) : s.item.rb ? `Rebirth ${s.item.rb} exclusive` : `Level ${s.item.at} exclusive`}</span><span>${XR_KIND[kind]}</span></div>
             ${kind === 'emotes' ? '<p class="panel-note xr-cer-note">It joins your reaction bar in every duel.</p>' : ''}`
-          : `<h2 class="xr-cer-name mono">+${fmt(s.coins)} 🪙</h2>
-            <div class="shp-meta xr-cer-meta" data-tier="${tier}"><span class="shp-rar">Level rewards</span>${s.keys.length ? `<span>${s.keys.map(k => KEYI[k]).join(' ')} <span>${plural(s.keys.length, 'case key')}</span></span>` : ''}</div>`}
+          : `<h2 class="xr-cer-name${s.coins ? ' mono' : ''}">${s.coins ? `+${fmt(s.coins)} 🪙` : s.titles.map(t => `${esc(t.emoji)} <span data-no-i18n>${esc(t.name)}</span>`).join(' · ')}</h2>
+            <div class="shp-meta xr-cer-meta" data-tier="${tier}"><span class="shp-rar">${esc(opt.label || 'Level rewards')}</span>${s.keys.length ? `<span>${s.keys.map(k => KEYI[k]).join(' ')} <span>${plural(s.keys.length, 'case key')}</span></span>` : ''}${s.coins ? s.titles.map(t => `<span>${esc(t.emoji)} <span data-no-i18n>${esc(t.name)}</span></span>`).join('') : ''}</div>
+            ${s.titles.length ? `<p class="panel-note xr-cer-note">${s.titles.length > 1 ? 'New titles: equip them from your profile.' : 'New title: equip it from your profile.'}</p>` : ''}`}
           <div class="shp-actions xr-cer-actions">${kind === 'sounds' ? '<button type="button" class="btn ghost" data-xr-play>▶ <span>Listen</span></button>' : ''}${kind && kind !== 'emotes' ? `<button type="button" class="btn" data-xr-equip>${kind === 'skins' || kind === 'buttons' ? 'Equip' : 'Use it'}</button>` : ''}<button type="button" class="btn-roll small" data-xr-next>${last ? 'Awesome!' : 'Next ›'}</button></div>`;
         const stage = box.querySelector('.xr-cer-stage');
         if (reducedMotion) { stage.classList.add('done'); Sound.play('reveal', { small: 1 }); }
@@ -2750,7 +2945,7 @@
       };
       box.addEventListener('click', async e => {
         const s = steps[i];
-        if (e.target.closest('[data-xr-next]')) { if (i < steps.length - 1) { i++; show(); } else openLevelRoad(next.level, steps.some(x => x.item && x.item.rb) ? 'star' : 'road'); return; }
+        if (e.target.closest('[data-xr-next]')) { if (i < steps.length - 1) { i++; show(); } else if (opt.done) opt.done(); else openLevelRoad(next.level, steps.some(x => x.item && x.item.rb) ? 'star' : 'road'); return; }
         if (e.target.closest('[data-xr-play]')) { previewSound(s.item.id); return; }
         const eq = e.target.closest('[data-xr-equip]');
         if (!eq || eq.disabled) return;
@@ -2782,6 +2977,165 @@
   function openRoadFromShop(tab) {
     if (!Store.player.name) { closeModal(); toast('Roll once to start your level'); return; }
     Online.quests().then(q => { if (q && q.level) { QuestWatch.take(q, true); openLevelRoad(q.level, tab); } }).catch(() => toast('Unavailable right now, try again'));
+  }
+
+  // ---------------------------------------------------------------- Winter Festival (Sacha, 2026-11-12)
+  // Du 1er décembre au 4 janvier (UTC) : un objectif commun par semaine, tout le monde ensemble, et la Winter Road
+  // (points de tirage, 8 étapes, 3 exclusifs). api/_winter.js décide de tout (progression, points, réclamations) et
+  // l'envoie dans l'état des quêtes (state.winter) ; ici : la carte de l'accueil (grande barre de l'objectif), la page
+  // #/winter et les réclamations, avec la cérémonie de la route XP (xrCeremony). Avant le 1er décembre : une annonce.
+  const WinterWatch = { state: null, timer: null };
+  const WF_KEYS = { starter: ['📦', 'Starter Case key'], premium: ['🎁', 'Premium Case key'] };
+  // Dates en UTC (le festival suit les jours UTC), dans la langue du site ; data-no-i18n : déjà traduites ici.
+  const wfDate = t => `<span data-no-i18n>${esc(new Date(t).toLocaleDateString(window.RNGI18n && window.RNGI18n.lang === 'fr' ? 'fr-FR' : 'en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }))}</span>`;
+  const wfLeft = ms => (ms >= 86400000 ? `${Math.floor(ms / 86400000)} d ${Math.floor(ms / 3600000) % 24} h` : `${Math.max(1, Math.ceil(ms / 3600000))} h`);
+  const wfPct = (a, b) => Math.min(100, b ? (a / b) * 100 : 0);
+  const wfBar = (a, b, big) => `<span class="wf-bar${big ? ' big' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${Math.min(a, b)}"><span style="width:${wfPct(a, b).toFixed(2)}%"></span></span>`;
+  // Flocons en CSS seulement (transform/opacity) ; figés avec « réduire les animations ».
+  const wfFlakes = (n = 8) => `<span class="wf-flakes" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i style="--x:${(i * 37 + 11) % 100}%;--d:${(i * 0.73) % 4}s;--s:${0.7 + ((i * 13) % 6) / 10}"></i>`).join('')}</span>`;
+  // Ce qu'apporte une étape de la route, en court (carte de l'accueil, « prochaine étape »).
+  const wfStepName = s => {
+    if (s.type === 'unlock') return s.unlock.map(u => { const it = Shop.kindItem(u.kind, u.id); return it ? `${it.emoji || ''} ${it.name}` : XR_KIND[u.kind]; }).join(' + ');
+    if (s.item) { const it = Shop.kindItem(s.item.kind, s.item.id); if (it) return `${it.emoji || ''} ${it.name}`; }
+    return s.title ? `${s.title.emoji} ${s.title.name}` : s.coins ? `🪙 ${fmt(s.coins)}` : s.key ? WF_KEYS[s.key][0] : '';
+  };
+  const wfEta = s => (s.reached ? '' : `<span class="wf-eta">~${wfDate(s.eta)}</span>`);
+  // Carte de l'accueil, juste sous les quêtes : l'objectif de la semaine en grand, la route partagée (étape, prochaine
+  // étape et sa date attendue) et ce qui attend le joueur.
+  function drawWinter(slot, w) {
+    WinterWatch.state = w || null;
+    if (!slot) return;
+    if (!w) { slot.innerHTML = ''; return; }
+    const now = serverNow(), road = w.road, nx = road.next ? road.steps[road.next - 1] : null, prev = nx && nx.n > 1 ? road.steps[nx.n - 2].at : 0;
+    const roadLine = nx ? `<span class="wf-home-road"><span class="wf-home-roadtop"><span>🛣️ <span>Winter Road</span> · <span>step ${road.reached} of ${road.steps.length}</span></span><span class="wf-next"><span>Next:</span> <b data-no-i18n>${esc(wfStepName(nx))}</b> ${wfEta(nx)}</span></span>${wfBar(Math.max(0, road.progress - prev), nx.at - prev)}</span>`
+      : `<span class="wf-home-road"><span>🛣️ <span>Winter Road complete!</span></span></span>`;
+    if (w.phase === 'soon') {
+      slot.innerHTML = `<a class="wf-home wf-soon" href="#/winter">${wfFlakes()}
+        <span class="wf-home-head"><span class="eyebrow">❄️ Winter Festival</span><span class="wf-when">Starts in ${wfLeft(w.start - now)}</span></span>
+        <b class="wf-home-title"><span>Coming</span> ${wfDate(w.start)}</b>
+        <span class="wf-home-hype">The whole community unlocks 6 seasonal skins together, plus 3 exclusive rewards for everyone who plays</span>
+        <span class="wf-home-foot"><span>🛣️ <span>${road.steps.length} steps</span> · 🎁 <span>3 exclusive rewards</span></span><span class="wf-go">See what's coming ›</span></span></a>`;
+      return;
+    }
+    const g = w.week != null ? w.weeks[w.week] : null, ready = w.pending;
+    slot.innerHTML = `<a class="wf-home${ready ? ' ready' : ''}" href="#/winter">${wfFlakes()}
+      <span class="wf-home-head"><span class="eyebrow">❄️ Winter Festival</span><span class="wf-when">${g ? `<span>Week ${g.i + 1} of ${w.weeks.length}</span> · <span>Ends in ${wfLeft(g.end - now)}</span>` : '<span>The festival is over</span>'}</span></span>
+      ${g ? `<span class="wf-home-goal"><span class="wf-emoji" aria-hidden="true">${g.emoji}</span><span class="wf-home-text"><b data-no-i18n>${esc(g.title)}</b><span class="panel-note">${esc(g.text)}</span></span></span>
+        ${wfBar(g.progress, g.target, true)}
+        <span class="wf-nums"><span class="mono">${fmt(g.progress)} / ${fmt(g.target)}</span><span class="mono">${g.done ? '✅' : `${Math.floor(wfPct(g.progress, g.target))}%`}</span></span>` : ''}
+      ${roadLine}
+      <span class="wf-home-foot"><span>${road.participant ? '✅ <span>You take part</span>' : `🎲 <span>Your festival rolls</span> <b class="mono">${fmt(road.rolls)} / ${w.rules.need}</b>`}</span>${ready ? `<span class="wf-go hot">🎁 <span>${ready} to claim</span></span>` : '<span class="wf-go">Open ›</span>'}</span>
+    </a>`;
+  }
+  // Un objet sur la route (exclusif ou de saison) : son aperçu (comme la route XP), ou une silhouette tant qu'il n'est pas
+  // encore dans le jeu.
+  function wfItem(r, note) {
+    if (r.soon) return `<span class="wf-item wf-soon"><span class="wf-item-pv" aria-hidden="true">❔</span><span class="wf-item-txt"><b>${XR_KIND[r.kind]}</b><span class="panel-note">Coming soon</span></span></span>`;
+    const it = xrItem(r);
+    return `<span class="wf-item"><span class="wf-item-pv wf-pv-${r.kind}">${xrPreview(r)}</span><span class="wf-item-txt"><b data-no-i18n>${esc(it.emoji || '')} ${esc(it.name || r.id)}</b><span class="panel-note">${XR_KIND[r.kind]} · <span>${note}</span></span></span></span>`;
+  }
+  function drawWinterPage(w) {
+    const body = $('#wf-body');
+    if (!body) return;
+    WinterWatch.state = w || null;
+    if (!w) { body.innerHTML = `<section class="wf-hero">${wfFlakes(12)}<h1>❄️ Winter Festival</h1><p class="wf-sub">The Winter Festival is over. Thanks for playing!</p></section>`; return; }
+    const now = serverNow(), R = w.rules, g = w.week != null ? w.weeks[w.week] : null, road = w.road, nx = road.next ? road.steps[road.next - 1] : null;
+    const sub = w.phase === 'soon' ? `<span>Starts in ${wfLeft(w.start - now)}</span>`
+      : w.phase === 'live' ? `<span>Week ${w.week + 1} of ${w.weeks.length}</span> · <span>Ends in ${wfLeft(w.end - now)}</span>`
+      : `<span>The festival is over. Claim your last Winter Road rewards before</span> ${wfDate(w.claimUntil - 1)}`;
+    const STATE = { claimed: '✓', ready: '🎁', locked: '🔒', soon: '⏳', need: '🎲', unlocked: '🛍️' };
+    const TIP = { claimed: 'Claimed', ready: 'Ready to claim', locked: 'Locked', soon: 'Coming soon', need: 'Make 100 festival rolls to claim it', unlocked: 'In the shop now' };
+    const stepHTML = s => `<li class="wf-step ${s.state} ${s.type}">
+          <span class="wf-node mono" aria-hidden="true">${s.n}</span>
+          <div class="wf-step-body">
+            <span class="wf-step-at"><b class="mono">${fmt(s.at)}</b> <span>rolls</span></span>
+            ${s.type === 'unlock' ? `<span class="wf-rewards"><span class="wf-rw wf-shop">🛍️ <span>Shop unlock for everyone</span></span></span>${s.unlock.map(u => wfItem(u, s.reached ? 'In the shop now' : 'Buy it once unlocked')).join('')}`
+              : `<span class="wf-rewards">${s.coins ? `<span class="wf-rw">🪙 <b class="mono">${fmt(s.coins)}</b></span>` : ''}${s.key ? `<span class="wf-rw">${WF_KEYS[s.key][0]} <span>${WF_KEYS[s.key][1]}</span></span>` : ''}${s.title ? `<span class="wf-rw wf-title">${esc(s.title.emoji)} <b data-no-i18n>${esc(s.title.name)}</b> <span>title</span></span>` : ''}<span class="wf-rw wf-for">🎁 <span>For every participant</span></span></span>${s.item ? wfItem(s.item, 'Exclusive') : ''}`}
+            <span class="wf-step-when">${s.reached ? '<span>✓ Reached</span>' : wfEta(s)}</span>
+          </div>
+          <span class="wf-state" title="${TIP[s.state]}">${STATE[s.state]}</span>
+        </li>`;
+    body.innerHTML = `
+      <section class="wf-hero">${wfFlakes(16)}
+        <p class="eyebrow">Winter Festival 2026</p>
+        <h1>❄️ Winter Festival</h1>
+        <p class="wf-dates">${wfDate(w.start)} → ${wfDate(w.end - 1)}</p>
+        <p class="wf-sub">${sub}</p>
+      </section>
+      <section class="panel wf-road">
+        <div class="wf-road-head"><h2 class="panel-title">🛣️ Winter Road</h2>${road.ready ? '<button type="button" class="btn-roll small wf-claim" data-wf-road>🎁 Claim all</button>' : ''}</div>
+        <p class="panel-note">One road for the whole community: every festival roll moves it forward. Each step unlocks seasonal items in the shop or a reward for every participant.</p>
+        <p class="wf-points"><b class="mono">${fmt(road.progress)}</b> <span>community rolls</span> · <span>step ${road.reached} of ${road.steps.length}</span></p>
+        ${wfBar(road.progress, road.max, true)}
+        ${nx ? `<p class="wf-next-line"><span>Next:</span> <b data-no-i18n>${esc(wfStepName(nx))}</b> · <span class="mono">${fmt(Math.max(0, nx.at - road.progress))}</span> <span>rolls to go</span> ${wfEta(nx)}</p>` : '<p class="wf-ok">🎉 The community finished the Winter Road!</p>'}
+        <p class="wf-me ${road.participant ? 'ok' : ''}">${road.participant ? `✅ <span>You take part: your rewards are claimable once each step is reached.</span>` : `🎲 <span>Your festival rolls</span> <b class="mono">${fmt(road.rolls)} / ${R.need}</b> · <span>make 100 to claim the rewards</span>`}</p>
+        <ol class="wf-steps">${road.steps.map(stepHTML).join('')}</ol>
+      </section>
+      ${g ? `<section class="panel wf-now">
+        <div class="wf-now-head"><span class="wf-emoji big" aria-hidden="true">${g.emoji}</span><div><p class="eyebrow">This week's community goal</p><h2 data-no-i18n>${esc(g.title)}</h2><p class="panel-note">${esc(g.text)}</p></div></div>
+        ${wfBar(g.progress, g.target, true)}
+        <div class="wf-nums"><span class="mono">${fmt(g.progress)} / ${fmt(g.target)}</span><span class="mono">${g.done ? '✅' : `${Math.floor(wfPct(g.progress, g.target))}%`}</span></div>
+        <p class="wf-mine"><span><span>You added</span> <b class="mono">${fmt(g.mine)}</b></span><span><span>Your rolls this week</span> <b class="mono">${fmt(Math.min(g.rolls, R.need))} / ${R.need}</b></span></p>
+        ${g.claimable ? `<button type="button" class="btn-roll small wf-claim" data-wf-week="${g.i}">🎁 Claim reward</button>` : g.claimed ? '<p class="wf-ok">✓ Claimed</p>' : ''}
+        <p class="panel-note">When the goal is reached, everyone who made at least ${R.need} rolls this week claims 🪙 ${fmt(R.weekCoins)} coins.</p>
+      </section>` : ''}
+      <section class="panel">
+        <h2 class="panel-title">Community goals</h2>
+        <ol class="wf-weeks">${w.weeks.map(x => `<li class="wf-week ${x.when}${x.done ? ' done' : ''}">
+          <span class="wf-emoji" aria-hidden="true">${x.emoji}</span>
+          <div class="wf-week-main">
+            <div class="wf-week-top"><b data-no-i18n>${esc(x.title)}</b><span class="panel-note"><span>Week ${x.i + 1}</span> · ${wfDate(x.start)} – ${wfDate(x.end - 1)}</span></div>
+            <span class="panel-note">${esc(x.text)}</span>
+            ${x.when === 'future' ? '' : `${wfBar(x.progress, x.target)}<span class="wf-nums small"><span class="mono">${fmt(x.progress)} / ${fmt(x.target)}</span>${x.done ? '<span>✅ Reached</span>' : x.when === 'past' ? '<span>Not reached</span>' : ''}</span>`}
+          </div>
+          <div class="wf-week-side">${x.claimed ? '<span class="wf-chip ok">✓ Claimed</span>' : x.claimable ? `<button type="button" class="btn small" data-wf-week="${x.i}">🎁 Claim</button>` : x.when === 'future' ? '<span class="wf-chip">🔒</span>' : x.done && x.rolls < R.need ? `<span class="wf-chip mono">${fmt(x.rolls)} / ${R.need}</span>` : ''}</div>
+        </li>`).join('')}</ol>
+      </section>
+      <section class="panel wf-rules">
+        <h2 class="panel-title">How it works</h2>
+        <ul>
+          <li>🛣️ The Winter Road is shared: every festival roll from everyone moves it forward (both modes and duels count, up to ${fmt(R.dayRolls)} rolls per player a day).</li>
+          <li>🛍️ Shop steps unlock seasonal skins and sounds for everyone: buy them with coins at their normal price, before they leave the shop.</li>
+          <li>🎁 Reward steps give coins, case keys, titles and 3 exclusive rewards to every participant: make at least ${R.need} festival rolls, then claim each reward once.</li>
+          <li>🤝 One community goal a week: when it is reached, everyone who made at least ${R.need} rolls that week claims 🪙 ${fmt(R.weekCoins)} coins.</li>
+          <li>❄️ The 3 exclusive rewards are only on the Winter Road: never sold, never in cases.</li>
+          <li>🍀 Your luck never changes: just play.</li>
+        </ul>
+      </section>`;
+  }
+  // Réclamer une semaine ou les étapes prêtes de la route ; la route ouvre la cérémonie, une semaine une simple annonce.
+  async function wfClaim(btn, op, week) {
+    btn.disabled = true;
+    let next;
+    try { next = await Online.winter(op, week); } catch (err) { btn.disabled = false; toast([400, 422, 429].includes(err.status) ? err.message : 'Unavailable right now, try again'); return; }
+    QuestWatch.take(next, true);
+    const g = next.winterGained || {};
+    drawWinterPage(next.winter); drawWinter($('#winter-slot'), next.winter);
+    if (op === 'week') {
+      toast(`❄️ +${fmt(g.gained)} coins`, 4500, 'achv');
+      Sound.play('reveal', { small: 1 }); FX.celebrate('rare', $('.wf-weeks') || document.body);
+      return;
+    }
+    xrCeremony({ gained: g.gained || 0, keys: g.keys || [], titles: g.titles || [], granted: g.granted || [] }, {
+      label: 'Winter Road', crate: '❄️', itemLabel: it => `Winter Road · step ${it.step}`, tier: it => (it.step >= 13 ? 'divine' : it.step >= 8 ? 'mythic' : 'epic'),
+      done: () => closeModal(),
+    });
+  }
+  function renderWinter() {
+    currentView = 'winter';
+    app.innerHTML = '<div class="page wf-page"><div id="wf-body"><p class="panel-note wf-wait">Loading…</p></div></div>';
+    const body = $('#wf-body');
+    body.addEventListener('click', e => {
+      const wk = e.target.closest('[data-wf-week]'); if (wk && !wk.disabled) { wfClaim(wk, 'week', Number(wk.dataset.wfWeek)); return; }
+      const rd = e.target.closest('[data-wf-road]'); if (rd && !rd.disabled) wfClaim(rd, 'road');
+    });
+    if (!Store.player.name) { body.innerHTML = `<section class="wf-hero">${wfFlakes(12)}<h1>❄️ Winter Festival</h1><p class="wf-sub">Roll once and pick a player name to join the Winter Festival.</p><p><a class="btn" href="#/">🎲 Roll</a></p></section>`; return; }
+    const load = () => Online.quests().then(q => { if (currentView !== 'winter' || !$('#wf-body')) return; QuestWatch.take(q, true); if (!$('.modal')) drawWinterPage(q.winter); })
+      .catch(() => { if (currentView === 'winter' && WinterWatch.state === null && $('.wf-wait')) $('.wf-wait').textContent = 'Unavailable right now, try again'; });
+    load();
+    // La barre de l'objectif suit le rythme de tout le monde : relue chaque minute tant que la page est ouverte et visible.
+    clearInterval(WinterWatch.timer);
+    WinterWatch.timer = setInterval(() => { if (currentView !== 'winter') { clearInterval(WinterWatch.timer); return; } if (!document.hidden) load(); }, 60000);
   }
 
   function featureCardHTML(i) {
@@ -3174,6 +3528,22 @@
   // Journal des mises à jour : un rond en bas à gauche, au-dessus du lien GitHub, avec une pastille tant que la
   // dernière entrée n'a pas été lue sur cet appareil. Les textes sont écrits dans les deux langues (pas traduits au vol).
   const UPDATES = [
+    // Page Roll, placement revu (Sacha, 2026-11-12 : « review the placement of the stuff and the size »)
+    { id: '2026-11-12-rollpage', date: 'Nov 12, 2026', en: ['Roll page tidied up: the 📡 Live feed is smaller (2 rolls), the server fund sits above the quests instead of at the very bottom, the weekly quests, quest streak and chest fold under one button (🎁 shows when something is ready to claim), and the weekly event has its own card. On a computer, Live fills the left column next to the quests.'],
+      fr: ['Page Roll rangée : le fil 📡 Live est plus petit (2 tirages), la cagnotte du serveur est au-dessus des quêtes au lieu de tout en bas, les quêtes de la semaine, la série de quêtes et le coffre se replient sous un bouton (🎁 quand quelque chose est à réclamer), et l\'événement de la semaine a sa propre carte. Sur ordinateur, le Live remplit la colonne de gauche, à côté des quêtes.'] },
+    // Festival d'hiver (Sacha, 2026-11-12 : « go faire l'événement de Noël et les objets de saison promis »)
+    { id: '2026-11-12-winter', date: 'Nov 12, 2026', en: ['❄️ The Winter Festival is coming on December 1! One Winter Road for the whole community: every roll from everyone moves it forward (up to 3,000 per player a day). Each step unlocks something for everyone: new seasonal skins in the shop, coins, keys, titles, and 3 exclusive rewards (the Snowman emote, the Aurora Village wallpaper and the Frost Crown skin) for everyone who makes 100 rolls during the festival', '🎯 Every week of the festival has a community goal. Reach it together and everyone who made 100 rolls that week gets 1,000 coins', '🎄 Seasonal skins that the community unlocks step by step: Dreidel for Hanukkah (idea by Jacksonw), Christmas Stocking (Kj13), Santa Hats (Idkwhatnamemyself), Candy Cane (Jguz01), Christmas Tree (Arlo), and for New Year the Disco Ball skin and the Fireworks sound pack (rnfinitg, and Gray alt for the disco ball)', '🍁 New wallpaper Maple → Snow: the longer you play, the more autumn turns into winter (idea by Big Sexy). On sale now until December 26', '📡 Live feed: everyone\'s great rolls as they land, on the roll page and in a new Live tab of the leaderboard'],
+      fr: ['❄️ Le Festival d\'hiver arrive le 1er décembre ! Une seule route d\'hiver pour toute la communauté : chaque tirage de chacun la fait avancer (jusqu\'à 3 000 par joueur et par jour). Chaque palier débloque quelque chose pour tout le monde : de nouveaux skins de saison dans la boutique, des pièces, des clés, des titres, et 3 récompenses exclusives (l\'émote Snowman, le fond Aurora Village et le skin Frost Crown) pour tous ceux qui font 100 tirages pendant le festival', '🎯 Chaque semaine du festival a un objectif commun. Atteignez-le ensemble et tous ceux qui ont fait 100 tirages dans la semaine reçoivent 1 000 pièces', '🎄 Des skins de saison que la communauté débloque palier par palier : Toupie de Hanoukka (idée de Jacksonw), Chaussette de Noël (Kj13), Bonnets de Noël (Idkwhatnamemyself), Sucre d\'orge (Jguz01), Sapin de Noël (Arlo), et pour le Nouvel An le skin Boule à facettes et le pack de sons Feu d\'artifice (rnfinitg, et Gray alt pour la boule à facettes)', '🍁 Nouveau fond Érable → Neige : plus tu joues, plus l\'automne se change en hiver (idée de Big Sexy). En vente dès maintenant jusqu\'au 26 décembre', '📡 Fil en direct : les beaux tirages de tout le monde au moment où ils tombent, sur la page de tirage et dans un nouvel onglet Live du classement'] },
+    // Mutes jusqu'à 7 jours (Sacha, 2026-11-12)
+    { id: '2026-11-12-mute7d', date: 'Nov 12, 2026', en: ['🛡️ Chat moderators can now mute for 3 or 7 days, not just 24 hours, so people who keep breaking the rules get a real break'], fr: ['🛡️ Les modérateurs du chat peuvent maintenant rendre muet pendant 3 ou 7 jours, et plus seulement 24 heures : ceux qui enfreignent les règles encore et encore ont une vraie pause'] },
+    // Tournois v2 (Sacha, 2026-11-12) : soirs à 18:00-22:00 UTC, soir 2 et soir Hard, un tournoi par jour et par mode,
+    // un compte par appareil. Changement de Sacha : pas de crédit joueur.
+    { id: '2026-11-12-tourneys', date: 'Nov 12, 2026', en: ['🌙 More evening tournaments: two every evening in Normal mode, and a new evening tournament in Hard mode', '⏰ From Nov 13, evening sign-ups are open for 4 hours (18:00 to 22:00 UTC) and matches run through the night. The Tournament page shows every time in your own time zone, with a countdown until sign-ups open', '🎟️ One Normal and one Hard tournament a day: pick the morning or the evening one. And one account per device each day, so everyone gets a fair shot'], fr: ['🌙 Plus de tournois du soir : deux chaque soir en mode normal, et un nouveau tournoi du soir en mode difficile', '⏰ Dès le 13 novembre, les inscriptions du soir sont ouvertes 4 heures (de 18:00 à 22:00 UTC) et les matchs durent toute la nuit. La page Tournoi montre toutes les heures dans ton fuseau horaire, avec un compte à rebours avant l\'ouverture', '🎟️ Un tournoi normal et un tournoi difficile par jour : choisis celui du matin ou celui du soir. Et un seul compte par appareil chaque jour, pour que tout le monde ait sa chance'] },
+    // Candidatures Idea Manager (Sacha, 2026-11-12 : « add it in the update log so people know they can apply »)
+    { id: '2026-11-12-imapply', date: 'Nov 12, 2026', en: ['🧑‍⚖️ Become an Idea Manager! Applications are open until Nov 19: tap the 💡 bubble, then the "Become an Idea Manager" card, and take the short test (10 ideas and 3 questions). You need an account at least 6 days old and 300 rolls. Sacha reads every application without seeing the names, and the players he picks get a 2-week trial'], fr: ['🧑‍⚖️ Deviens Idea Manager ! Les candidatures sont ouvertes jusqu\'au 19 novembre : touche la bulle 💡, puis la carte « Become an Idea Manager », et passe le petit test (10 idées et 3 questions). Il faut un compte d\'au moins 6 jours et 300 tirages. Sacha lit chaque candidature sans voir les pseudos, et les joueurs choisis font un essai de 2 semaines'] },
+    // Lot B (Sacha, 2026-11-12 : « Bugs + quick ideas ») : 10 bugs et les idées rapides du tri du jour
+    { id: '2026-11-12-batchb', date: 'Nov 12, 2026', en: ['⚔️ Invite friends to a duel: in the waiting room, tap Invite next to an online friend and they get a Join card, no code to copy (idea by korbinluck and DylanWAZAP). A Max button fills the biggest stake you can pay (Paul)', '🎭 Your duel emotes now work in friend, clan and global chat: open the emoji picker and pick the Emotes tab (idea by Stah). New EZ emote in the shop (G8_floppa)', '🔁 Auto-roll can stop on two things at once, like Trash or worse AND Mythic or better (idea by MarkusL4VR)', '🏆 Tournaments: a Yesterday switch shows yesterday\'s full boards (idea by kalamy)', '📈 Achievements show your progress, like 62 / 100 (idea by Ratlord65 and Paulindustry). New titles: Centibillionaire at 100B lifetime XP (jsand), True Spectrum for one roll of every rarity (hazelfox), and a Master title for each category you complete (R77)', '🪙 History shows the coins each roll paid, for rolls made on this device from now on (idea by Jacksonw). Stats has XP by day and Rolls by day charts for the last 30 days (X and PRISMA123)', '🔊 New sound packs: Clock (korbinluck) and Woof (Arlo). In Settings, Bad roll sound → Cartoon plays a funny womp womp on Trash rolls with any pack (Windows10/2010)', '✨ Finishes: try a finish on the big card before buying it (Kilou), and turn your finish off or back on without losing it (Paulindustry)', '🐞 Fixed: friend messages always show their alert and red dot, even on the clan page (reported by TOONY) · clan wars end as soon as everyone has rolled (TOONY) · profile pictures come back by themselves after a hiccup (hazelfox) · your other clan requests go away when you join a clan (Yooooooooo) · the Most rolls leaderboard matches profiles (Nico) · Most rolled counts your older rolls too (jsand)', '🐞 Fixed: friend list on phones when a friend is in a duel (hazelfox) · the Bowling button\'s ball (MarkusL4VR) · odds on the very worst rolls (Fwm) · confetti stuck after zooming (roan2) · the XP Road ✕ is easy to tap (Gieb) · music follows Loud (Kag) · the corner chat stays open when you change page (Fwm) · tapping a mention opens the message (We luv u bee)'],
+      fr: ['⚔️ Invite tes amis en duel : dans la salle d\'attente, touche Inviter à côté d\'un ami en ligne et il reçoit une carte pour rejoindre, sans code à copier (idée de korbinluck et DylanWAZAP). Un bouton Max met la plus grosse mise que tu peux payer (Paul)', '🎭 Tes émotes de duel marchent maintenant dans le chat entre amis, de clan et global : ouvre les emojis et choisis l\'onglet Émotes (idée de Stah). Nouvelle émote EZ dans la boutique (G8_floppa)', '🔁 L\'auto-roll peut s\'arrêter sur deux choses à la fois, par exemple Trash ou pire ET Mythic ou mieux (idée de MarkusL4VR)', '🏆 Tournois : un bouton Hier montre les tableaux complets d\'hier (idée de kalamy)', '📈 Les succès montrent ta progression, comme 62 / 100 (idée de Ratlord65 et Paulindustry). Nouveaux titres : Centibillionaire à 100 milliards d\'XP à vie (jsand), True Spectrum pour un tirage de chaque rareté (hazelfox), et un titre Master pour chaque catégorie terminée (R77)', '🪙 L\'historique montre les pièces gagnées par chaque tirage, pour les tirages faits sur cet appareil à partir de maintenant (idée de Jacksonw). Les stats ont des graphiques XP par jour et Tirages par jour sur 30 jours (X et PRISMA123)', '🔊 Nouveaux packs de sons : Pendule (korbinluck) et Woof (Arlo). Dans les réglages, Son des ratés → Dessin animé joue un « womp womp » rigolo sur les tirages Trash, avec n\'importe quel pack (Windows10/2010)', '✨ Finitions : essaie une finition sur la grande carte avant de l\'acheter (Kilou), et coupe ta finition ou remets-la sans la perdre (Paulindustry)', '🐞 Corrigé : les messages d\'amis ont toujours leur alerte et leur point rouge, même sur la page du clan (signalé par TOONY) · les guerres de clans finissent dès que tout le monde a tiré (TOONY) · les photos de profil reviennent toutes seules après un souci (hazelfox) · tes autres demandes de clan disparaissent quand tu rejoins un clan (Yooooooooo) · le classement Most rolls correspond aux profils (Nico) · « le plus tiré » compte aussi tes vieux tirages (jsand)', '🐞 Corrigé : la liste d\'amis sur téléphone quand un ami est en duel (hazelfox) · la boule du bouton Bowling (MarkusL4VR) · la cote des tout pires tirages (Fwm) · les confettis bloqués après un zoom (roan2) · le ✕ de la route XP facile à toucher (Gieb) · la musique suit Loud (Kag) · le chat du coin reste ouvert quand tu changes de page (Fwm) · toucher une mention ouvre le message (We luv u bee)'] },
     // Tirages perdus rendus (Sacha, 2026-11-12 : « checke pour tous les comptes, rends les tirages qui ont été volés »)
     { id: '2026-11-12-lostrolls', date: 'Nov 12, 2026', en: ['💾 Lost rolls are back: if your device lost rolls from your history (the old "storage is full" bug near 175,000 rolls), they come back on their own the next time your history syncs, recovered from the server\'s daily backups. Your roll numbers and "Numbers rolled more than once" catch up too (reported by jonahfr)', '🗄️ The server now keeps up to 350,000 of your rolls for your devices, instead of only the last 100,000, and your oldest rolls no longer show as "offline"'],
       fr: ['💾 Tirages perdus rendus : si ton appareil avait perdu des tirages de ton historique (l\'ancien bug « stockage plein » vers 175 000 tirages), ils reviennent tout seuls à la prochaine synchronisation, récupérés dans les sauvegardes quotidiennes du serveur. Tes numéros de tirage et « Nombres tirés plus d\'une fois » se remettent à jour (signalé par jonahfr)', '🗄️ Le serveur garde maintenant jusqu\'à 350 000 de tes tirages pour tes appareils, au lieu des 100 000 derniers seulement, et tes plus vieux tirages ne sont plus marqués « hors ligne »'] },
@@ -3809,26 +4179,40 @@
   const autoBadgeHit = a => autoBadges().find(id => a.earnedIds.includes(id)) || null;
   // Le tirage arrête-t-il l'auto-roll ? fresh : il donne au moins un badge jamais eu ; record : il bat le meilleur
   // tirage du joueur dans ce mode (null : le serveur ne l'a pas dit, tirage hors ligne : comparé aux tirages de l'appareil).
-  const autoStops = (a, fresh = false, record = null) => {
-    if (autoBadgeHit(a)) return true;
-    const st = autoStop();
-    if (st === 'never') return false;
+  // Un choix d'arrêt (st) touché par ce tirage ?
+  const stopHit = (st, a, fresh, record) => {
+    if (!st || st === 'never' || st === 'none') return false;
     if (st === 'newbadge') return fresh;
     if (st === 'newbest') return typeof record === 'boolean' ? record : localRecord(a.total);
     if (st.startsWith('xp:')) return a.total >= Number(st.slice(3));
     if (st.startsWith('low:')) return TIER_RANK[a.tier] <= TIER_RANK[st.slice(4)];
     return TIER_RANK[a.tier] >= TIER_RANK[st];
   };
-  const stopToast = a => { const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit); if (b) return `🎯 Auto-roll stopped on ${b.emoji} ${b.label}: enjoy it!`; const st = autoStop(); if (st === 'newbadge') return '✨ Auto-roll stopped on a new badge: enjoy it!'; if (st === 'newbest') return `🏆 Auto-roll stopped on your new best roll: ${fmt(a.total)} XP!`; return st.startsWith('xp:') ? `✨ Auto-roll stopped on ${fmt(a.total)} XP: enjoy it!` : st.startsWith('low:') ? `🗑️ Auto-roll stopped on ${cap(a.tier)}: what a roll!` : `✨ Auto-roll stopped on ${cap(a.tier)}: enjoy it!`; };
+  // Second arrêt, indépendant du premier (idée de MarkusL4VR, 2026-11-12 : « Trash or worse » ET « Mythic or better » en
+  // même temps) : le tirage s'arrête sur l'un OU l'autre. lastStop : celui qui a arrêté, pour le message.
+  let lastStop = null;
+  const autoStops = (a, fresh = false, record = null) => {
+    lastStop = null;
+    if (autoBadgeHit(a)) return true;
+    lastStop = [autoStop(), autoStop2()].find(st => stopHit(st, a, fresh, record)) || null;
+    return !!lastStop;
+  };
+  const stopToast = a => { const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit); if (b) return `🎯 Auto-roll stopped on ${b.emoji} ${b.label}: enjoy it!`; const st = lastStop || autoStop(); if (st === 'newbadge') return '✨ Auto-roll stopped on a new badge: enjoy it!'; if (st === 'newbest') return `🏆 Auto-roll stopped on your new best roll: ${fmt(a.total)} XP!`; return st.startsWith('xp:') ? `✨ Auto-roll stopped on ${fmt(a.total)} XP: enjoy it!` : st.startsWith('low:') ? `🗑️ Auto-roll stopped on ${cap(a.tier)}: what a roll!` : `✨ Auto-roll stopped on ${cap(a.tier)}: enjoy it!`; };
   // Un choix par mode (idée d'ElectroX, 2026-11-07) : autoStop pour Normal, hAutoStop pour Hard. Le premier passage en
   // Hard reprend le choix du mode normal (l'ancien réglage reste valable tel quel).
   const autoStopKey = () => (Mode.hard ? 'hAutoStop' : 'autoStop');
   const autoStop = () => { const own = Store.settings[autoStopKey()], base = Store.settings.autoStop; return STOP_OK(own) ? own : STOP_OK(base) ? base : 'mythic'; };
+  // Second arrêt (MarkusL4VR, 2026-11-12), par mode comme le premier : autoStop2 (Normal), hAutoStop2 (Hard). « none »
+  // par défaut : rien ne change pour qui ne le choisit pas. Pas de « Never stop » ni d'XP libre ici (le premier choix les a).
+  const STOP2_OK = v => v === 'none' || (v !== 'never' && STOP_OK(v));
+  const autoStop2Key = () => (Mode.hard ? 'hAutoStop2' : 'autoStop2');
+  const autoStop2 = () => { const own = Store.settings[autoStop2Key()], base = Store.settings.autoStop2; return STOP2_OK(own) ? own : STOP2_OK(base) ? base : 'none'; };
+  const stopOptsHTML = (cur, second) => `<optgroup label="Rarity">${AUTO_STOPS.map(t => `<option value="${t}"${t === cur ? ' selected' : ''} data-no-i18n>${cap(t)}${t === 'infinite' ? '' : '+'}</option>`).join('')}</optgroup><optgroup label="XP">${AUTO_XP.map(x => `<option value="xp:${x}"${`xp:${x}` === cur ? ' selected' : ''} data-no-i18n>${kfmt(x)} XP+</option>`).join('')}${cur.startsWith('xp:') && !AUTO_XP.includes(Number(cur.slice(3))) ? `<option value="${cur}" selected data-no-i18n>${fmt(Number(cur.slice(3)))} XP+</option>` : ''}${second ? '' : '<option value="xp:custom">Custom XP…</option>'}</optgroup><optgroup label="Bad roll">${AUTO_LOW.map(t => `<option value="low:${t}"${`low:${t}` === cur ? ' selected' : ''}>${cap(t)}${t === 'landwaste' ? '' : ' or worse'}</option>`).join('')}</optgroup><option value="newbadge"${cur === 'newbadge' ? ' selected' : ''}>New badge</option><option value="newbest"${cur === 'newbest' ? ' selected' : ''}>New best roll</option>`;
   // Record d'après les tirages de l'appareil (repli hors ligne) : le dernier tirage (celui-ci, déjà ajouté) bat-il tous
   // les précédents de ce mode ?
   const localRecord = total => { const rs = Store.rolls; let best = -1; for (let i = 0; i < rs.length - 1; i++) if (rs[i][1] > best) best = rs[i][1]; return total > best; };
   const kfmt = x => (x >= 1e6 ? `${x / 1e6}M` : `${x / 1e3}K`);
-  const soloAutoHTML = () => `<span class="solo-auto-box"><label class="room-auto solo-auto" title="Rolls again by itself after each reveal, until the rarity you chose"><input type="checkbox" id="solo-auto"${SoloAuto.on ? ' checked' : ''}><i aria-hidden="true"></i><span>Auto-roll</span></label><label class="solo-stop"><span>stop on</span><select id="solo-stop" aria-label="Rarity that stops auto-roll"><optgroup label="Rarity">${AUTO_STOPS.map(t => `<option value="${t}"${t === autoStop() ? ' selected' : ''} data-no-i18n>${cap(t)}${t === 'infinite' ? '' : '+'}</option>`).join('')}</optgroup><optgroup label="XP">${AUTO_XP.map(x => `<option value="xp:${x}"${`xp:${x}` === autoStop() ? ' selected' : ''} data-no-i18n>${kfmt(x)} XP+</option>`).join('')}${autoStop().startsWith('xp:') && !AUTO_XP.includes(Number(autoStop().slice(3))) ? `<option value="${autoStop()}" selected data-no-i18n>${fmt(Number(autoStop().slice(3)))} XP+</option>` : ''}<option value="xp:custom">Custom XP…</option></optgroup><optgroup label="Bad roll">${AUTO_LOW.map(t => `<option value="low:${t}"${`low:${t}` === autoStop() ? ' selected' : ''}>${cap(t)}${t === 'landwaste' ? '' : ' or worse'}</option>`).join('')}</optgroup><option value="newbadge"${autoStop() === 'newbadge' ? ' selected' : ''}>New badge</option><option value="newbest"${autoStop() === 'newbest' ? ' selected' : ''}>New best roll</option><option value="never"${autoStop() === 'never' ? ' selected' : ''}>Never stop</option></select></label>${autoBadgesBtnHTML()}</span>`;
+  const soloAutoHTML = () => `<span class="solo-auto-box"><label class="room-auto solo-auto" title="Rolls again by itself after each reveal, until the rarity you chose"><input type="checkbox" id="solo-auto"${SoloAuto.on ? ' checked' : ''}><i aria-hidden="true"></i><span>Auto-roll</span></label><label class="solo-stop"><span>stop on</span><select id="solo-stop" aria-label="Rarity that stops auto-roll">${stopOptsHTML(autoStop(), false)}<option value="never"${autoStop() === 'never' ? ' selected' : ''}>Never stop</option></select></label><label class="solo-stop"><span>or on</span><select id="solo-stop2" aria-label="Second rarity that also stops auto-roll"><option value="none"${autoStop2() === 'none' ? ' selected' : ''}>Nothing else</option>${stopOptsHTML(autoStop2(), true)}</select></label>${autoBadgesBtnHTML()}</span>`;
   const autoBadgesBtnHTML = () => { const k = autoBadges().length; return `<button type="button" class="solo-badges${k ? ' on' : ''}" id="solo-badges" title="Also stop auto-roll on badges you pick">🎯 <span>${k ? plural(k, 'badge') : 'Badges'}</span></button>`; };
   // Fenêtre de choix des badges : recherche, 5 au plus, enregistré à chaque clic (le tirage auto attend tant qu'elle est ouverte).
   const AB_TIERS = ['celestial', 'mythic', 'anomaly', 'epic', 'rare', 'uncommon', 'common'];
@@ -3919,6 +4303,8 @@
       }
       if (STOP_OK(stop.value)) Store.setSetting(autoStopKey(), stop.value);
     });
+    const stop2 = $('#solo-stop2');
+    if (stop2) stop2.addEventListener('change', () => { if (STOP2_OK(stop2.value)) Store.setSetting(autoStop2Key(), stop2.value); });
     box.addEventListener('change', () => {
       SoloAuto.on = box.checked;
       SoloAuto.refused = 0;
@@ -4002,6 +4388,7 @@
     const n = online.n, a = analysis(n), fresh = a.earnedIds.some(id => !Collection.badges.has(id));
     HdrCoins.afterRoll(online, 2500);
     Store.addRoll(n, a.total, online.t, false);
+    RollCoins.add(online.t, online.coins);
     Collection.add(Store.rolls[Store.rolls.length - 1], Store.rolls.length - 1);
     SessionRolls.bump();
     // Page visible (autre page du site) : succès et quêtes comme un tirage normal, et le fond réagit aussi au tirage
@@ -4212,6 +4599,7 @@
     const lifetimeBefore = lifeXP();
     // Le tirage est enregistré avant l'animation : quitter la page ne permet pas de relancer.
     const { saved } = Store.addRoll(n, a.total, online ? online.t : Date.now(), !online);
+    if (online) RollCoins.add(online.t, online.coins);
     const index = Store.rolls.length - 1;
     Collection.add(Store.rolls[index], index);
     SessionRolls.bump();
@@ -4244,6 +4632,7 @@
     Collection.ensure();
     const a = analysis(n), fresh = a.earnedIds.some(id => !Collection.badges.has(id));
     Store.addRoll(n, a.total, online ? online.t : Date.now(), !online);
+    if (online) RollCoins.add(online.t, online.coins);
     const index = Store.rolls.length - 1;
     Collection.add(Store.rolls[index], index);
     SessionRolls.bump();
@@ -4369,7 +4758,10 @@
     const pack = Store.settings.soundPack && Store.settings.soundPack !== 'classic' ? Store.settings.soundPack : undefined;
     // Overture (promis à 0casmictechthing, 2026-10-30) : chaque chiffre joue sa note au piano et la rareté son accord.
     const pianoSkin = !owner && Shop.resolve(Store.settings.skin) === 'overture' ? 'overture' : undefined;
-    Sound.warm([['tier', { tier: a.tier, pack, skin: pianoSkin }]]);
+    // Réglage « Bad roll sound: Cartoon » (idée de Windows10/2010, Discord, 2026-11-11) : un « womp womp » de dessin
+    // animé à la place du son d'un raté, quel que soit le pack. fail n'est mis que pour un raté (un seul son en cache).
+    const failSnd = Store.settings.failSound === 'cartoon' && ['trash', 'garbage', 'landwaste'].includes(a.tier) ? { fail: 1 } : {};
+    Sound.warm([['tier', { tier: a.tier, pack, skin: pianoSkin, ...failSnd }]]);
     // Gravel (route XP, 2026-11-11) : le pack change aussi le cliquetis des rouleaux (des pas), préparés à l'avance.
     if (pack && (Sound.TICKS || []).includes(pack)) Sound.warm([...Array.from({ length: 12 }, (_, k) => ['tick', { k, pack }]), ...Array.from({ length: 8 }, (_, j) => ['tick', { k: 0, last: j + 1, pack }])]);
     // La scène du skin : particules et lumière dans la carte et autour, calées sur les mêmes instants.
@@ -4460,7 +4852,7 @@
       FX.celebrate(a.tier, card);
       shockwave(card, a.tier);
       if (!ctx.replay && ctx.online) clanAura(card, a.tier); // aura de clan (avantage acheté avec le coffre)
-      sfx('tier', { tier: a.tier, pack, skin: pianoSkin });
+      sfx('tier', { tier: a.tier, pack, skin: pianoSkin, ...failSnd });
       if (skinFx) skinFx.reveal(a.tier);
       document.documentElement.dataset.lastTier = a.tier; // Prism : le bouton prend la nouvelle rareté
       wallReact(a.tier, n); // même en retard : le fond réagit quand même (un onglet caché est filtré dans wallReact)
@@ -4588,6 +4980,7 @@
         </div>
         <p class="panel-note" id="h-compare-note" hidden>Click two rolls to compare them</p>
         <div class="count-line" id="h-count"></div>
+        <p class="panel-note h-coin-note">🪙 Coins are shown for rolls made on this device from now on: older rolls and rolls from other devices don't have the exact amount.</p>
         <div class="table-card" id="h-list"></div>
       </div>`;
     const redraw = () => { histState.limit = 100; drawHistoryList(); };
@@ -4682,6 +5075,8 @@
     if (more) more.addEventListener('click', () => { histState.limit += 100; drawHistoryList(); });
   }
 
+  // Pièces d'une ligne (RollCoins) : seulement un tirage compté dont le serveur a dit le montant sur cet appareil.
+  const coinsOf = x => { const c = x.off ? null : RollCoins.get(x.t); return c === null ? '' : `<span class="h-coin mono" title="Coins this roll paid">+🪙 ${fmt(c)}</span>`; };
   function rowHTML(x) {
     const a = analysis(x.n);
     const reps = (Collection.seen.get(x.n) || []).length;
@@ -4690,7 +5085,7 @@
         <span class="idx">#${fmt(x.i + 1)}</span>
         <span><span class="num-card sm" data-tier="${x.tier}">${a.str}</span></span>
         <span class="mid">${tierPill(x.tier)}<span class="emojis">${a.groups.slice(0, 4).map(g => g.badge.emoji).join(' ')}</span>${reps > 1 ? `<span class="muted" style="font-size:.66rem" title="Rolled ${reps} times">×${reps}</span>` : ''}${x.off ? '<span class="offline-tag" title="Rolled while the server was unreachable: not counted on the leaderboard or in your lifetime XP">offline</span>' : ''}</span>
-        <span class="right"><span class="ep-pill">${fmt(x.s)} XP</span><span class="when" title="${fullDate(x.t)}">${relTime(x.t)}</span></span>
+        <span class="right"><span class="ep-pill">${fmt(x.s)} XP</span><span class="h-meta">${coinsOf(x)}<span class="when" title="${fullDate(x.t)}">${relTime(x.t)}</span></span></span>
       </div>`;
   }
 
@@ -4741,14 +5136,31 @@
     };
   }
 
+  // XP et tirages des 30 derniers jours (idée de X et PRISMA123, 2026-11-12), jours de l'heure du joueur, lus sur
+  // l'historique de l'appareil du mode affiché (Normal ou Hard : Store.rolls suit le choix). Parcouru depuis la fin.
+  const DAYS_SHOWN = 30;
+  function dailyStats() {
+    const now = new Date(), starts = [];
+    for (let k = DAYS_SHOWN - 1; k >= 0; k--) starts.push(new Date(now.getFullYear(), now.getMonth(), now.getDate() - k).getTime());
+    const xp = new Array(DAYS_SHOWN).fill(0), rolls = new Array(DAYS_SHOWN).fill(0), from = starts[0];
+    const rs = Store.rolls;
+    for (let i = rs.length - 1; i >= 0; i--) {
+      const t = rs[i][2];
+      if (t < from) { if (i < rs.length - 2000) break; continue; } // historique trié par heure ; marge pour quelques tirages hors ordre
+      let d = DAYS_SHOWN - 1; while (d > 0 && t < starts[d]) d--;
+      xp[d] += rs[i][1]; rolls[d]++;
+    }
+    return { starts, xp, rolls };
+  }
   function roundedTop(x, yTop, w, h, r) {
     if (h <= 0.5) return '';
     r = Math.min(r, w / 2, h);
     return `M${x},${yTop + h}V${yTop + r}Q${x},${yTop} ${x + r},${yTop}H${x + w - r}Q${x + w},${yTop} ${x + w},${yTop + r}V${yTop + h}Z`;
   }
 
-  // Barres verticales mono-teinte + trait pointillé "attendu".
-  function barChartSVG({ labels, values, expected, tickFormat, tips }) {
+  // Barres verticales mono-teinte + trait pointillé "attendu" (facultatif : sans expected, pas de trait ; label vide : pas
+  // d'étiquette sous la barre).
+  function barChartSVG({ labels, values, expected = [], tickFormat, tips }) {
     const W = 360, H = 190, m = { l: 40, r: 6, t: 12, b: 24 };
     const plotW = W - m.l - m.r, plotH = H - m.t - m.b, base = m.t + plotH;
     const max = Math.max(...values, ...expected) * 1.15 || 1;
@@ -4766,10 +5178,12 @@
     });
     values.forEach((v, i) => {
       const x0 = m.l + i * band + gap / 2;
-      svg += `<path class="mark" d="${roundedTop(x0, y(v), bw, base - y(v), 4)}" fill="var(--chart-accent)"/>`;
-      const ey = y(expected[i]);
-      svg += `<line class="mark" x1="${x0 - 2}" x2="${x0 + bw + 2}" y1="${ey}" y2="${ey}" stroke="var(--prose-2)" stroke-width="2" stroke-dasharray="3 2"/>`;
-      svg += `<text class="lbl" x="${x0 + bw / 2}" y="${H - 7}" text-anchor="middle">${labels[i]}</text>`;
+      svg += `<path class="mark" d="${roundedTop(x0, y(v), bw, base - y(v), Math.min(4, bw / 3))}" fill="var(--chart-accent)"/>`;
+      if (expected[i] !== undefined) {
+        const ey = y(expected[i]);
+        svg += `<line class="mark" x1="${x0 - 2}" x2="${x0 + bw + 2}" y1="${ey}" y2="${ey}" stroke="var(--prose-2)" stroke-width="2" stroke-dasharray="3 2"/>`;
+      }
+      if (labels[i]) svg += `<text class="lbl" x="${x0 + bw / 2}" y="${H - 7}" text-anchor="middle">${labels[i]}</text>`;
     });
     return svg + '</svg>';
   }
@@ -4878,6 +5292,16 @@
       tips: st.buckets.map((c, k) => `<b>${fmt(k * W)} – ${fmt(k === 9 ? SP - 1 : (k + 1) * W - 1)}</b><br>${plural(c, 'roll')} · expected ≈ ${bucketExp[k].toFixed(1)}`),
     });
 
+    // XP et tirages par jour, 30 jours (X et PRISMA123, 2026-11-12) : une étiquette tous les 5 jours, aujourd'hui compris.
+    const dy = dailyStats();
+    const dayName = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const dayLabels = dy.starts.map((t, i) => ((DAYS_SHOWN - 1 - i) % 5 === 0 ? String(new Date(t).getDate()) : ''));
+    const dayTips = dy.starts.map((t, i) => `<b>${dayName(t)}</b><br>${fmt(dy.xp[i])} XP · ${plural(dy.rolls[i], 'roll')}`);
+    // Graduations courtes (« 736K », « 1.5M ») : « 735.5K » dépassait la marge de 40 px et perdait son premier chiffre.
+    const shortTick = v => { const [u, k] = v >= 1e9 ? [1e9, 'B'] : v >= 1e6 ? [1e6, 'M'] : v >= 1e3 ? [1e3, 'K'] : [1, '']; const x = v / u; return `${x >= 10 ? Math.round(x) : Math.round(x * 10) / 10}${k}`; };
+    const xpDaySVG = barChartSVG({ labels: dayLabels, values: dy.xp, tickFormat: shortTick, tips: dayTips });
+    const rollDaySVG = barChartSVG({ labels: dayLabels, values: dy.rolls, tickFormat: shortTick, tips: dayTips });
+    const dayTotal = dy.rolls.reduce((x, y) => x + y, 0);
     app.innerHTML = `
       <div class="page page-wide">
         <h1 class="page-title">Stats</h1>
@@ -4899,6 +5323,17 @@
         <div class="panel">
           <div class="panel-head"><h3 class="panel-title">XP per roll</h3><span class="panel-note">last ${fmt(Math.min(N, 300))} rolls · log scale · click a point</span></div>
           <div class="chart-wrap">${epChartSVG()}</div>
+        </div>
+
+        <div class="grid-2 stats-sep st-xpdays">
+          <div class="panel">
+            <div class="panel-head"><h3 class="panel-title">XP by day</h3><span class="panel-note">last 30 days · rolls on this device</span></div>
+            <div class="chart-wrap">${xpDaySVG}</div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h3 class="panel-title">Rolls by day</h3><span class="panel-note"><span class="mono">${fmt(dayTotal)}</span> <span>in 30 days</span></span></div>
+            <div class="chart-wrap">${rollDaySVG}</div>
+          </div>
         </div>
 
         <div class="grid-2 stats-sep">
@@ -5263,7 +5698,7 @@
           <div class="pf-stat"><span>All-time rank</span><b>${p.rank ? '#' + fmt(p.rank) : '–'}</b></div>
           <div class="pf-stat"><span>Badges</span><b>${found}<small>/${total}</small></b></div>
         </div>
-        <div class="pf-more">🎲 ${plural(p.rolls, 'roll')}${p.rolls ? ` · ${fmt(p.lifetime / p.rolls)} XP per roll` : ''}${me && p.spent ? ` · 🪙 ${fmt(p.spent)} coins spent${p.cases ? ` (${plural(p.cases, 'case')} opened)` : ''}` : ''}${p.uniq ? ` · 🔢 ${plural(p.uniq, 'different number')}` : ''}${p.most ? ` · 🔁 most rolled <a href="javascript:void 0" class="mono" data-number="${p.most.n}" data-no-i18n>${esc(analysis(p.most.n).str)}</a> ×${fmt(p.most.c)}` : ''}${p.questBest ? ` · 🔥 best quest streak ${plural(p.questBest, 'day')}` : ''}${d.played ? ` · ⚔️ ${fmt(d.won)} / ${fmt(d.played)} duels won` : ''}${p.clanMvp ? ` · 🎖️ Clan MVP ×${fmt(p.clanMvp)}` : ''}${playTimeHTML(p.time)}${chatCountHTML(p.chat)}</div>
+        <div class="pf-more">🎲 ${plural(p.rolls, 'roll')}${p.rolls ? ` · ${fmt(p.lifetime / p.rolls)} XP per roll` : ''}${me && p.spent ? ` · 🪙 ${fmt(p.spent)} coins spent${p.cases ? ` (${plural(p.cases, 'case')} opened)` : ''}` : ''}${p.uniq ? ` · 🔢 ${plural(p.uniq, 'different number')}` : ''}${p.most ? ` · 🔁 most rolled <a href="javascript:void 0" class="mono" data-number="${p.most.n}" data-no-i18n>${esc(analysis(p.most.n).str)}</a> ×${fmt(p.most.c)}${p.most.of ? ` (in the last ${fmt(p.most.of)} rolls)` : ''}` : ''}${p.questBest ? ` · 🔥 best quest streak ${plural(p.questBest, 'day')}` : ''}${d.played ? ` · ⚔️ ${fmt(d.won)} / ${fmt(d.played)} duels won` : ''}${p.clanMvp ? ` · 🎖️ Clan MVP ×${fmt(p.clanMvp)}` : ''}${playTimeHTML(p.time)}${chatCountHTML(p.chat)}</div>
       </section>
       <div class="lb-tabs pf-tabs" role="tablist" style="grid-template-columns:repeat(${TABS.length},1fr)">${TABS.map(([id, icon, label]) => `<button role="tab" data-ptab="${id}" class="${id === tab ? 'on' : ''}"><i aria-hidden="true">${icon}</i> ${label}</button>`).join('')}</div>
       <div class="pf-pane" data-pane="overview">
@@ -5441,12 +5876,22 @@
       return { ...c, list, got: list.filter(a => unlocked.has(a.id)).length, of: counted.length || list.length };
     }).filter(c => c.list.length);
     const cur = p.title && Ach.byId.get(p.title);
+    // Progression d'un succès à palier pas encore débloqué (idée de Ratlord65 et Paulindustry, 2026-11-12) : « 62 / 100 »
+    // et une fine barre. Le serveur ne l'envoie que pour son propre profil (p.progress) ; les cartes débloquées ne changent pas.
+    const prog = p.progress || {};
+    const progNum = (v, goal) => (goal >= 100000 ? compact(v) : fmt(v));
+    const progHTML = a => {
+      const x = prog[a.id]; if (!x) return '';
+      const [have, goal] = x, pc = Math.min(100, Math.floor((have / Math.max(1, goal)) * 100));
+      return `<span class="achp" role="progressbar" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${have}" aria-label="${esc(a.title)}"><b class="achp-n mono">${progNum(have, goal)} / ${progNum(goal, goal)}</b><i class="achp-bar"><i style="width:${pc}%"></i></i></span>`;
+    };
     const card = a => {
       const on = unlocked.has(a.id), equipped = p.title === a.id;
       const action = !me || !on ? '' : equipped
         ? '<button class="btn ach-btn" data-equip="">Unequip</button>'
         : `<button class="btn ach-btn" data-equip="${a.id}">Equip</button>`;
-      return `<div class="ach${on ? '' : ' locked'}${equipped ? ' equipped' : ''}" data-on="${on ? 1 : 0}" data-q="${esc(`${a.title} ${a.desc}`.toLowerCase())}"><span class="ach-emoji" aria-hidden="true">${on ? a.emoji : '🔒'}</span><span class="ach-text"><b>${esc(a.title)}</b><span>${esc(a.desc)}</span>${equipped ? '<em class="achc-on">✓ Equipped</em>' : ''}</span>${action}</div>`;
+      const bar = on ? '' : progHTML(a);
+      return `<div class="ach${on ? '' : ' locked'}${equipped ? ' equipped' : ''}${bar ? ' achp-on' : ''}" data-on="${on ? 1 : 0}" data-q="${esc(`${a.title} ${a.desc}`.toLowerCase())}"><span class="ach-emoji" aria-hidden="true">${on ? a.emoji : '🔒'}</span><span class="ach-text"><b>${esc(a.title)}</b><span>${esc(a.desc)}</span>${bar}${equipped ? '<em class="achc-on">✓ Equipped</em>' : ''}</span>${action}</div>`;
     };
     const head = me ? `
         <div class="achc-cur">
@@ -5660,6 +6105,9 @@
 
   // Mise libre de 1 à 1 000 pièces (idée de dog, 2026-11-01), à côté des puces ; même plafond que le serveur (api/room.js).
   const STAKE_MAX = Math.max(...Shop.STAKES);
+  // Bouton « Max » (idée de Paul, 2026-11-12) : la plus grosse mise payable, min(plafond, mon solde connu) ; le serveur
+  // garde le dernier mot (api/room.js stakeRefusal).
+  const maxStake = () => Math.min(STAKE_MAX, Math.max(0, Math.floor(Number(Store.settings.coins) || 0)));
   // Derniers réglages choisis, retenus sur l'appareil.
   function duelPrefs() {
     const d = Store.settings.duel || {};
@@ -5758,7 +6206,7 @@
         <div class="setup-step">
           <div class="setup-q">6 · Play for coins? <span class="panel-note">optional</span></div>
           ${chips('stake', Shop.STAKES, p.stake, v => (v ? `🪙 ${fmt(v)}` : 'No stake'))}
-          <div class="setup-line setup-custom"><span class="panel-note">or type your own</span><input class="input setup-input${Shop.STAKES.includes(p.stake) ? '' : ' on'}" data-type="stake" inputmode="numeric" maxlength="5" placeholder="e.g. 75" value="${Shop.STAKES.includes(p.stake) ? '' : p.stake}" aria-label="Coins to bet"><span class="panel-note">coins · 1 to ${fmt(STAKE_MAX)}</span></div>
+          <div class="setup-line setup-custom"><span class="panel-note">or type your own</span><input class="input setup-input${Shop.STAKES.includes(p.stake) ? '' : ' on'}" data-type="stake" inputmode="numeric" maxlength="5" placeholder="e.g. 75" value="${Shop.STAKES.includes(p.stake) ? '' : p.stake}" aria-label="Coins to bet"><span class="panel-note">coins · 1 to ${fmt(STAKE_MAX)}</span><button type="button" class="chip${p.stake && p.stake === maxStake() ? ' on' : ''}" data-max-stake title="The biggest stake you can pay">Max</button></div>
           <p class="panel-note d-wallet" id="d-wallet">${Store.settings.coins != null ? `You have 🪙 ${fmt(Store.settings.coins)}` : ''}</p>
           <p class="panel-note setup-help">${p.stake
             ? `Each player pays 🪙 ${fmt(p.stake)} when joining. The winner takes the pot of 🪙 ${fmt(p.stake * p.size)}. Refunded on a draw or if everyone leaves. Needs 30 rolls on your account.`
@@ -5780,6 +6228,12 @@
         return drawSetup();
       }
       if (e.target.closest('#d-go')) return createRoom(p.opp === 'bots' ? p.size - 1 : 0);
+      if (e.target.closest('[data-max-stake]')) {
+        const v = maxStake();
+        if (v < 1) { toast(Store.settings.coins == null ? 'Your coins are still loading, try again' : 'You have no coins to bet yet'); return; }
+        Store.setSetting('duel', { ...p, stake: v });
+        return drawSetup();
+      }
       const btn = e.target.closest('[data-pref]');
       if (!btn) return;
       const key = btn.dataset.pref, v = btn.dataset.v;
@@ -5813,7 +6267,8 @@
   // Onglet Limited rangé par événement (demandé par Sacha, 2026-11-05) : un bloc par événement en cours (Shop.EVENTS),
   // le plus proche de la fin en premier, avec sa bannière, ses skins et ses fonds. Un événement fini n'y est plus du tout
   // (ses objets restent dans l'inventaire de ceux qui les ont, et dans js/shop.js pour l'an prochain).
-  const LIMITED_FX = { halloween: ['', '🦇'], thanksgiving: ['tgiving', '🍂', '🍁'], christmas: ['xmas', '❄️'] };
+  // Hanoukka (fête de l'hiver, 2026-11-12) : des étincelles et des cœurs bleus qui tombent sur un bleu de nuit ; Nouvel An (2026-11-12).
+  const LIMITED_FX = { halloween: ['', '🦇'], thanksgiving: ['tgiving', '🍂', '🍁'], christmas: ['xmas', '❄️'], hanukkah: ['hanuk', '✨', '💙'], newyear: ['nyear', '✨', '⭐'] };
   const liveEvents = (now = Date.now()) => Shop.EVENTS.filter(ev => now < Date.parse(ev.ends)).sort((a, b) => Date.parse(a.ends) - Date.parse(b.ends));
   const limitedEventsHTML = () => {
     const evs = liveEvents();
@@ -5821,11 +6276,12 @@
     return evs.map(ev => {
       const [cls, a, b = a] = LIMITED_FX[ev.id] || ['', '✨'];
       const flakes = [a, b, a, b, a].map(x => `<i aria-hidden="true">${x}</i>`).join('');
-      const walls = Shop.WALLPAPERS.some(w => w.event === ev.id);
+      const walls = Shop.WALLPAPERS.some(w => w.event === ev.id), sounds = Shop.SOUNDS.some(p => p.event === ev.id && Date.now() < Date.parse(p.until));
       return `<section class="lim-event" data-event="${ev.id}">
             <div class="limited-banner${cls ? ` ${cls}` : ''}">${flakes}<b>${ev.emoji} ${esc(ev.name.toUpperCase())}</b><span data-ev-left="${ev.id}"></span></div>
             <div class="skin-grid" data-lim-skins="${ev.id}"><div class="empty">Loading…</div></div>
             ${walls ? `<div class="skin-grid wall-grid" data-lim-walls="${ev.id}"></div>` : ''}
+            ${sounds ? `<div class="skin-grid sound-grid" data-lim-sounds="${ev.id}"></div>` : ''}
           </section>`;
     }).join('') + '<p class="panel-note lim-past" id="lim-past" hidden>Items from past events that you own are in your profile, under Inventory.</p>';
   };
@@ -6165,11 +6621,12 @@
   // recherche (description, auteur de l'idée).
   const SK_ORDER = new Map(Shop.SKINS.map((k, i) => [k.id, i]));
   function shpTile(k, state, extra = '') {
-    const owned = state.owned.includes(k.id), equipped = state.skin === k.id, r = Shop.rarityOf(k.id), lv = owned ? finLv(k.id, state.fins) : 0;
+    const owned = state.owned.includes(k.id), equipped = state.skin === k.id, r = Shop.rarityOf(k.id), lv = owned ? finLv(k.id, state.fins, state.finOff) : 0;
     const foot = equipped ? '<span class="shp-eq">✓ Equipped</span>' : owned ? '<span class="shp-have">Owned</span>'
       : Shop.exclusive(k) ? `<span class="shp-note xr-tag">${roadTag(k)}</span>` // XP Road (2026-11-11)
       : k.caseOnly ? `<span class="shp-note">${Shop.caseById.get(k.caseOnly).emoji} Case only</span>`
       : k.until && Date.now() + Room.offset >= Date.parse(k.until) ? '<span class="shp-note">No longer for sale</span>'
+      : wfLock(state, 'skins', k.id) ? `<span class="shp-note xr-tag">${wfLockTag(wfLock(state, 'skins', k.id))}</span>` // Winter Road (2026-11-12)
       : k.id === 'supporter' ? '<span class="shp-note">💗 Supporters</span>' : k.id === 'fisher' ? '<span class="shp-note">🎣 Collab</span>'
       : `<span class="shp-price mono${state.coins >= k.price ? '' : ' short'}">🪙 ${fmt(k.price)}</span>`;
     return `<div class="shp-tile${equipped ? ' equipped' : ''}" role="button" tabindex="0" data-sk="${k.id}" data-have="${owned ? 1 : 0}" data-rar="${r.name}"${Shop.exclusive(k) ? ' data-road' : ''}${k.premium ? ' data-anim' : ''}${k.idea ? ' data-pidea' : ''} data-price="${k.price || 0}" data-new="${SK_ORDER.get(k.id) || 0}"${k.added ? ` data-added="${k.added}"` : ''} style="--rar:${r.color}">${extra}
@@ -6261,40 +6718,79 @@
   function openSkinSheet(id) {
     const state = shopState, k = Shop.byId.get(id);
     if (!state || !k) return;
-    const owned = state.owned.includes(k.id), equipped = state.skin === k.id, r = Shop.rarityOf(k.id), lv = owned ? finLv(k.id, state.fins) : 0;
+    // have : le niveau acquis (compte pour acheter le suivant) ; lv : celui qui s'affiche (0 si le joueur l'a caché).
+    const owned = state.owned.includes(k.id), equipped = state.skin === k.id, r = Shop.rarityOf(k.id), have = owned ? finLv(k.id, state.fins, []) : 0;
+    const hidden = !!have && (state.finOff || []).includes(k.id), lv = hidden ? 0 : have;
     const ended = k.until && Date.now() + Room.offset >= Date.parse(k.until);
     const main = equipped ? '<span class="skin-state">✓ Equipped</span>'
       : owned ? `<button class="btn shp-cta" data-skin-equip="${k.id}">Equip</button>`
       : k.id === 'supporter' ? '<button class="btn shp-cta" data-fund>💗 Contribute to get it</button>'
       : k.id === 'fisher' ? '<a class="btn shp-cta" href="https://pechadophin.vercel.app/" target="_blank" rel="noopener" data-fish-out>🎣 Play Canne &amp; Dauphins</a>'
-      : Shop.exclusive(k) ? `<button class="btn shp-cta" data-road-go>${roadTag(k)}</button>` // XP Road (2026-11-11) : jamais en vente
+      : Shop.exclusive(k) ? `<button class="btn shp-cta" data-road-go="${k.winter ? 'winter' : 'xp'}">${roadTag(k)}</button>` // XP Road (2026-11-11) : jamais en vente
       : k.caseOnly ? `<button class="btn" data-case-go>${Shop.caseById.get(k.caseOnly).emoji} ${esc(Shop.caseById.get(k.caseOnly).name)} only · ${+(k.chance * 100).toFixed(2)}%</button>`
       : ended ? '<span class="skin-state">No longer for sale</span>'
+      : wfLock(state, 'skins', k.id) ? `<button class="btn shp-cta" data-road-go="winter">${wfLockTag(wfLock(state, 'skins', k.id))}</button>` // Winter Road : pas encore débloqué
       : state.guest ? `<a class="btn shp-cta" href="#/" data-sheet-roll>🎲 Roll to earn 🪙 ${fmt(k.price)}</a>` // visiteur sans compte
       : `<button class="btn shp-cta${state.coins >= k.price ? '' : ' disabled'}" data-skin-buy="${k.id}">Buy · 🪙 ${fmt(k.price)}</button>`;
     const fisherSteps = k.id === 'fisher' && !owned ? `<ol class="fisher-steps">
         <li>${Store.player.google ? '<span class="fisher-done">✓ Signed in with Google on RNG∞</span>' : '<button class="btn ghost small" data-fish-google>Sign in with Google here</button>'}</li>
         <li>Open Canne &amp; Dauphins and sign in with the <b>same Google account</b></li>
         <li>Come back here: the skin unlocks by itself</li></ol>` : '';
+    // idée de Kilou (2026-11-12) : chaque finition s'essaie sur la grande carte avant l'achat (toucher l'aperçu) ; rien
+    // n'est envoyé au serveur, la carte revient à la finition du joueur quand on retouche ou qu'on ferme.
     const fins = Shop.FINISHES.map(f => {
-      const have = lv >= f.lv, next = owned && lv + 1 === f.lv;
-      return `<div class="shp-fin${have ? ' have' : ''}${next ? ' next' : ''}"><div class="num-card sm${skinClass(k.id)} fin-${f.lv}" data-tier="rare">${slotsHTML('7777')}${finLayers(f.lv)}</div><b>${f.name}</b>${have ? '<span class="shp-have">✓ Yours</span>' : next ? `<button class="btn small${state.coins >= f.price ? '' : ' disabled'}" data-fin-buy="${k.id}">🪙 ${fmt(f.price)}</button>` : `<span class="panel-note mono">🪙 ${fmt(f.price)}</span>`}</div>`;
+      const mine = have >= f.lv, next = owned && have + 1 === f.lv;
+      return `<div class="shp-fin${mine ? ' have' : ''}${next ? ' next' : ''}"><button type="button" class="shp-fin-try" data-fin-try="${f.lv}" aria-pressed="false" aria-label="Try it on" title="Try it on"><span class="num-card sm${skinClass(k.id)} fin-${f.lv}" data-tier="rare">${slotsHTML('7777')}${finLayers(f.lv)}</span></button><b>${f.name}</b>${mine ? '<span class="shp-have">✓ Yours</span>' : next ? `<button class="btn small${state.coins >= f.price ? '' : ' disabled'}" data-fin-buy="${k.id}">🪙 ${fmt(f.price)}</button>` : `<span class="panel-note mono">🪙 ${fmt(f.price)}</span>`}</div>`;
     }).join('');
+    // idée de Paulindustry (2026-11-12) : cacher sa finition sans la perdre, et la remettre (gratuit, api/shop.js « finish »).
+    const finShow = have ? `<div class="shp-fin-show"><span>Show my finish</span><div class="seg" role="group" aria-label="Show my finish"><button type="button" data-fin-show="1" class="${hidden ? '' : 'on'}" aria-pressed="${!hidden}">On</button><button type="button" data-fin-show="0" class="${hidden ? 'on' : ''}" aria-pressed="${hidden}">Off</button></div></div>` : '';
     openModal(`
       <div class="shp-sheet" style="--rar:${r.color}">
-        <div class="shp-sheet-pv">${withLever(`<div class="num-card lg${skinClass(k.id)}${finClass(lv)}" data-tier="${k.premium ? 'mythic' : 'rare'}">${slotsHTML('235711')}${finLayers(lv)}</div>`, k.id)}</div>
+        <div class="shp-sheet-pv">${withLever(`<div class="num-card lg${skinClass(k.id)}${finClass(lv)}" id="shp-sheet-card" data-tier="${k.premium ? 'mythic' : 'rare'}">${slotsHTML('235711')}${finLayers(lv)}</div>`, k.id)}</div>
+        <p class="shp-fin-trying" id="shp-fin-trying" hidden></p>
         <h2>${k.emoji} ${esc(k.name)}</h2>
-        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${Shop.exclusive(k) ? '<span>🛣️ Exclusive</span>' : ''}${k.premium ? '<span>✨ Animated</span>' : ''}${k.until ? `<span>⏳ Limited</span>` : ''}${ideaCredit(k)}${k.price || Shop.exclusive(k) ? ownTag('skins', k.id) : ''}</div>
+        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${Shop.exclusive(k) ? `<span>${k.winter ? '❄️' : '🛣️'} Exclusive</span>` : ''}${k.premium ? '<span>✨ Animated</span>' : ''}${k.until ? `<span>⏳ Limited</span>` : ''}${ideaCredit(k)}${k.price || Shop.exclusive(k) ? ownTag('skins', k.id) : ''}</div>
         <p class="shp-text">${esc(k.desc)}</p>${Shop.exclusive(k) && !owned ? `<p class="shp-text xr-how">${roadHow(k)}</p>` : ''}
         ${fisherSteps}
-        <div class="shp-actions">${k.id !== 'classic' ? `<button class="btn ghost" data-skin-preview="${k.id}">▶ Preview</button>` : ''}${main}</div>
-        <div class="shp-fins"><h4>Finishes <span class="panel-note">${owned ? 'a material on top of this skin, one after the other · looks only' : 'unlock them once this skin is yours · looks only'}</span></h4><div class="shp-fin-row">${fins}</div></div>
+        <div class="shp-actions">${k.id !== 'classic' ? `<button class="btn ghost" data-skin-preview="${k.id}" data-fin="${lv}">▶ Preview</button>` : ''}${main}</div>
+        <div class="shp-fins"><h4>Finishes <span class="panel-note">${owned ? 'a material on top of this skin, one after the other · looks only' : 'unlock them once this skin is yours · looks only'}</span></h4><p class="panel-note shp-fin-hint">Tap a finish to try it on the big card</p><div class="shp-fin-row">${fins}</div>${finShow}</div>
       </div>`, m => {
       m.classList.add('shp-modal');
       paintOwners(); Owners.load().then(() => paintOwners()).catch(() => {});
+      let trying = 0; // finition essayée sur la grande carte (idée de Kilou), 0 : celle du joueur
+      const tryOn = t => {
+        trying = t;
+        const card = m.querySelector('#shp-sheet-card'), shown = t || lv, note = m.querySelector('#shp-fin-trying');
+        card.classList.remove('fin-1', 'fin-2', 'fin-3', 'fin-hit');
+        card.querySelectorAll('.sk-fin, .sk-fin2').forEach(x => x.remove());
+        if (shown) { card.classList.add(`fin-${shown}`); card.insertAdjacentHTML('beforeend', finLayers(shown)); void card.offsetWidth; card.classList.add('fin-hit'); }
+        m.querySelectorAll('[data-fin-try]').forEach(b => { const on = Number(b.dataset.finTry) === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+        const pv = m.querySelector('[data-skin-preview]');
+        if (pv) pv.dataset.fin = String(shown); // ▶ Preview montre la finition essayée
+        note.hidden = !t;
+        if (t) note.innerHTML = `<span>Trying on</span> <b>${Shop.FINISHES[t - 1].name}</b> <span>· tap it again to go back</span>`;
+      };
       m.addEventListener('click', async e => {
-        const preview = e.target.closest('[data-skin-preview]');
-        if (preview) { previewSkin(preview.dataset.skinPreview); return; }
+        // ▶ Preview : ouvert par l'écouteur général (plus bas, data-fin compris) ; l'ouvrir ici aussi le lançait deux fois.
+        if (e.target.closest('[data-skin-preview]')) return;
+        const tryBtn = e.target.closest('[data-fin-try]');
+        if (tryBtn) { const t = Number(tryBtn.dataset.finTry); tryOn(t === trying ? 0 : t); return; }
+        const show = e.target.closest('[data-fin-show]');
+        if (show) {
+          const hide = show.dataset.finShow === '0';
+          if (hide === hidden || show.disabled) return;
+          show.disabled = true;
+          try {
+            const st = await Online.shopAction('finish', k.id, { hidden: hide });
+            toast(hide ? `${k.name}: finish hidden, it stays yours` : `${FIN_EMOJI[have]} ${k.name}: finish back on`, 3000);
+            await drawShop(st);
+            openSkinSheet(k.id);
+          } catch (err) {
+            show.disabled = false;
+            toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again');
+          }
+          return;
+        }
         if (e.target.closest('[data-case-go]')) { closeModal(); const t = $('#shop-tabs [data-shop-tab="cases"]'); if (t) t.click(); window.scrollTo(0, 0); return; }
         if (e.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
         if (e.target.closest('[data-fish-google]')) { openSettings(); return; }
@@ -6303,7 +6799,7 @@
         const buy = e.target.closest('[data-skin-buy]'), equip = e.target.closest('[data-skin-equip]'), fin = e.target.closest('[data-fin-buy]');
         const btn = buy || equip || fin;
         if (!btn || btn.disabled) return;
-        const next = fin ? Shop.FINISHES[lv] : null;
+        const next = fin ? Shop.FINISHES[have] : null;
         if (buy && state.coins < k.price) { toast(`${fmt(k.price - state.coins)} more coins needed for ${k.name}`); return; }
         if (fin && state.coins < next.price) { toast(`${fmt(next.price - state.coins)} more coins needed for the ${next.name} finish`); return; }
         if (fin && !confirm(window.RNGI18n.t(`Add the ${next.name} finish to ${k.name} for ${fmt(next.price)} coins?`))) return;
@@ -8550,7 +9046,7 @@
     const main = on ? '<span class="skin-state">✓ Equipped</span>'
       : owned ? `<button class="btn shp-cta" data-wall-use="${w.id}">Use</button>`
       : w.supporter ? '<button class="btn shp-cta" data-fund>💗 Contribute to get it</button>'
-      : Shop.exclusive(w) ? `<button class="btn shp-cta" data-road-go>${roadTag(w)}</button>` // XP Road (2026-11-11)
+      : Shop.exclusive(w) ? `<button class="btn shp-cta" data-road-go="${w.winter ? 'winter' : 'xp'}">${roadTag(w)}</button>` // XP Road (2026-11-11)
       : w.until && Date.now() >= Date.parse(w.until) ? '<span class="skin-state">No longer for sale</span>'
       : state.guest ? `<a class="btn shp-cta" href="#/" data-sheet-roll>🎲 Roll to earn 🪙 ${fmt(w.price)}</a>`
       : `<button class="btn shp-cta${state.coins >= w.price ? '' : ' disabled'}" data-wall-buy="${w.id}">Buy · 🪙 ${fmt(w.price)}</button>`;
@@ -8558,7 +9054,7 @@
       <div class="shp-sheet" style="--rar:${r.color}">
         <div class="shp-sheet-pv"><span class="wall-preview wp wp-${w.id} shp-wall-big" aria-hidden="true"></span></div>
         <h2>${w.emoji} ${esc(w.name)}</h2>
-        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${Shop.exclusive(w) ? '<span>🛣️ Exclusive</span>' : ''}${w.premium ? '<span>✨ Reacts to your rolls</span>' : ''}${w.until ? '<span>⏳ Limited</span>' : ''}${ideaCredit(w)}${ownTag('walls', w.id)}</div>
+        <div class="shp-meta"><span class="shp-rar">${r.name}</span>${Shop.exclusive(w) ? `<span>${w.winter ? '❄️' : '🛣️'} Exclusive</span>` : ''}${w.premium ? '<span>✨ Reacts to your rolls</span>' : ''}${w.until ? '<span>⏳ Limited</span>' : ''}${ideaCredit(w)}${ownTag('walls', w.id)}</div>
         <p class="shp-text">${esc(w.desc)}</p>${Shop.exclusive(w) && !owned ? `<p class="shp-text xr-how">${roadHow(w)}</p>` : ''}
         <div class="shp-actions"><button class="btn ghost" data-wall-try="${w.id}">▶ Full-screen preview</button>${main}</div>
       </div>`, m => {
@@ -8760,7 +9256,7 @@
       <div class="skin-tile emote-tile${state.emotes.includes(e.id) ? ' owned' : ''}" data-have="${state.emotes.includes(e.id) ? 1 : 0}">
         ${emoteHTML(e.id)}
         <div class="skin-name"><b data-no-i18n>${esc(e.name)}</b>${ownTag('emotes', e.id)}</div>
-        ${state.emotes.includes(e.id) ? '<span class="skin-state">Owned</span>' : e.supporter ? '<button class="btn" data-fund>💗 Contribute to get it</button>' : Shop.exclusive(e) ? `<button type="button" class="btn xr-tag" data-road-go>${roadTag(e)}</button>` : `<button class="btn${state.coins >= e.price ? '' : ' disabled'}" data-emote-buy="${e.id}">🪙 ${fmt(e.price)}</button>`}
+        ${state.emotes.includes(e.id) ? '<span class="skin-state">Owned</span>' : e.supporter ? '<button class="btn" data-fund>💗 Contribute to get it</button>' : Shop.exclusive(e) ? `<button type="button" class="btn xr-tag" data-road-go="${e.winter ? 'winter' : 'xp'}">${roadTag(e)}</button>` : `<button class="btn${state.coins >= e.price ? '' : ' disabled'}" data-emote-buy="${e.id}">🪙 ${fmt(e.price)}</button>`}
       </div>`).join('');
     grid.onclick = async ev => {
       if (ev.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
@@ -8802,17 +9298,25 @@
     if (!grid) return;
     $('#d-sounds-panel').hidden = false;
     const mine = id => id === 'classic' || (state.sounds || []).includes(id), on = state.sound || 'classic';
-    grid.innerHTML = Shop.SOUNDS.map(p => `
+    // Packs limités (Fireworks, Nouvel An, 2026-11-12) : en vente jusqu'à leur until, aussi dans le bloc de leur événement
+    // (Featured) ; ensuite seulement chez ceux qui les ont.
+    const onSale = p => !p.until || Date.now() < Date.parse(p.until);
+    const tile = p => `
       <div class="skin-tile sound-tile${mine(p.id) ? ' owned' : ''}${on === p.id ? ' equipped' : ''}" data-have="${mine(p.id) ? 1 : 0}">
         <div class="sound-icon" aria-hidden="true">${p.emoji}</div>
-        <div class="skin-name"><b data-no-i18n>${esc(p.name)}</b><span>${esc(p.desc)}</span>${p.price || Shop.exclusive(p) ? ownTag('sounds', p.id) : ''}</div>
+        <div class="skin-name"><b data-no-i18n>${esc(p.name)}</b><span>${esc(p.desc)}</span>${p.until ? '<span class="snd-lim">⏳ Limited</span>' : ''}${p.price || Shop.exclusive(p) ? ownTag('sounds', p.id) : ''}</div>
         <button class="btn sound-play" data-sound-play="${p.id}" aria-label="Preview ${esc(p.name)}">▶ Preview</button>
         ${on === p.id ? '<span class="skin-state">In use</span>'
           : mine(p.id) ? `<button class="btn" data-sound-use="${p.id}">Use</button>`
-          : Shop.exclusive(p) ? `<button type="button" class="btn xr-tag" data-road-go>${roadTag(p)}</button>`
+          : Shop.exclusive(p) ? `<button type="button" class="btn xr-tag" data-road-go="${p.winter ? 'winter' : 'xp'}">${roadTag(p)}</button>`
+          : p.until && Date.now() + Room.offset >= Date.parse(p.until) ? '<span class="skin-state">No longer for sale</span>'
+          : wfLock(state, 'sounds', p.id) ? `<button type="button" class="btn xr-tag" data-road-go="winter">${wfLockTag(wfLock(state, 'sounds', p.id))}</button>` // Winter Road (2026-11-12)
           : `<button class="btn${state.coins >= p.price ? '' : ' disabled'}" data-sound-buy="${p.id}">🪙 ${fmt(p.price)}</button>`}
-      </div>`).join('');
-    grid.onclick = async ev => {
+      </div>`;
+    grid.innerHTML = Shop.SOUNDS.filter(p => onSale(p) || mine(p.id)).map(tile).join('');
+    const limGrids = [...app.querySelectorAll('[data-lim-sounds]')];
+    for (const g of limGrids) g.innerHTML = Shop.SOUNDS.filter(p => p.event === g.dataset.limSounds && onSale(p)).map(tile).join('');
+    const onClick = async ev => {
       const play = ev.target.closest('[data-sound-play]');
       if (play) { previewSound(play.dataset.soundPlay); return; }
       if (ev.target.closest('[data-road-go]')) { openRoadFromShop(); return; }
@@ -8830,6 +9334,7 @@
         toast(err.status === 422 ? err.message : 'Shop unavailable right now, try again');
       }
     };
+    for (const g of [grid, ...limGrids]) g.onclick = onClick;
   }
 
   // Aperçu d'un skin avant l'achat : un tirage de démonstration (aucun nombre n'est tiré, rien n'est enregistré), au
@@ -8837,7 +9342,8 @@
   // Choix de la rareté de l'aperçu (idée de jia jun, 2026-11-01) : certains skins se révèlent autrement sur un petit
   // tirage ; Mythic reste le choix par défaut, gardé sur l'appareil.
   const PREVIEW_TIERS = ['common', 'rare', 'mythic', 'divine'];
-  function previewSkin(id) {
+  // fin : une finition à montrer sur la carte (essayée dans la fiche du skin, idée de Kilou, 2026-11-12).
+  function previewSkin(id, fin = 0) {
     const skin = Shop.byId.get(id);
     if (!skin) return;
     let tier = PREVIEW_TIERS.includes(Store.settings.previewTier) ? Store.settings.previewTier : 'mythic';
@@ -8855,7 +9361,7 @@
       const play = () => {
         stop();
         const digits = Array.from({ length: 6 }, (_, k) => String(k ? (Math.random() * 10) | 0 : 1 + ((Math.random() * 9) | 0)));
-        stage.innerHTML = withLever(`<div class="num-card lg neutral charging${skinClass(id)}">${digits.map(() => '<span class="slot spinning">0</span>').join('')}</div>`, id);
+        stage.innerHTML = withLever(`<div class="num-card lg neutral charging${skinClass(id)}${finClass(fin)}">${digits.map(() => '<span class="slot spinning">0</span>').join('')}${finLayers(fin)}</div>`, id);
         const card = stage.querySelector('.num-card'), slots = [...card.querySelectorAll('.slot')];
         let shown = 0;
         fx = id === 'owner' ? SkinFX.mount(stage, card, '', { owner: true }) : SkinFX.mount(stage, card, id);
@@ -8875,6 +9381,7 @@
         at(LOCKS[5] + 600, () => {
           clearInterval(spin);
           card.classList.remove('neutral', 'charging'); card.dataset.tier = tier;
+          if (fin) card.classList.add('fin-hit'); // éclat de la finition, comme au vrai tirage
           if (fx) fx.reveal(tier);
           if (id === 'overture') Sound.play('tier', { tier, skin: id }); else Sound.play('reveal', { small: 1 }); // Overture : l'accord de la rareté
         });
@@ -8909,7 +9416,7 @@
     grid.innerHTML = [
       tile(state.skin, Shop.MATCH, '🔗 Match my skin', 'Follows the skin you have equipped', equip(Shop.MATCH)),
       ...Shop.BUTTONS.map(b => tile(b.id, b.id, `${b.emoji} ${esc(b.name)}`, esc(b.desc), state.buttons.includes(b.id) ? equip(b.id)
-        : Shop.exclusive(b) ? `<button type="button" class="btn xr-tag" data-road-go>${roadTag(b)}</button>`
+        : Shop.exclusive(b) ? `<button type="button" class="btn xr-tag" data-road-go="${b.winter ? 'winter' : 'xp'}">${roadTag(b)}</button>`
         : `<button class="btn${state.coins >= b.price ? '' : ' disabled'}" data-gen-buy="${b.id}">🪙 ${fmt(b.price)}</button>`, state.buttons.includes(b.id) ? 1 : 0, ownTag('buttons', b.id))),
       ...mine.map(k => tile(k.id, k.id, `${k.emoji} ${esc(k.name)}`, 'Comes with your skin', equip(k.id))),
     ].join('') + (locked ? `<p class="panel-note shop-more">🔒 ${locked} more buttons come with skins you do not own yet: every skin brings its own button.</p>` : '');
@@ -9085,12 +9592,12 @@
   // Point rouge sur l'ampoule, pour le créateur : une suggestion est arrivée depuis la dernière qu'il a vue sur la page
   // Owner (settings.suggSeen garde l'heure de celle-ci, sur cet appareil). Revérifié toutes les 2 minutes, onglet visible.
   const Inbox = {
-    timer: 0, fresh: 0, latest: 0, replies: 0, replyLatest: 0,
+    timer: 0, fresh: 0, latest: 0, replies: 0, replyLatest: 0, ima: false,
     paint() {
       const b = document.querySelector('.idea-corner');
       if (!b) return;
-      b.classList.toggle('unread', this.fresh > 0 || this.replies > 0);
-      b.title = this.fresh > 0 ? `${this.fresh} new suggestion${this.fresh > 1 ? 's' : ''}` : this.replies > 0 ? 'The creator replied to your suggestion' : 'Suggest an idea';
+      b.classList.toggle('unread', this.fresh > 0 || this.replies > 0 || this.ima);
+      b.title = this.fresh > 0 ? `${this.fresh} new suggestion${this.fresh > 1 ? 's' : ''}` : this.replies > 0 ? 'The creator replied to your suggestion' : this.ima ? 'Your Idea Manager application has an answer' : 'Suggest an idea';
     },
     async check() {
       if (document.hidden || !Store.player.name) return;
@@ -9098,7 +9605,8 @@
         const since = Store.settings.suggSeen || 0;
         const r = await Online.site('peek', { since, seen: Store.settings.suggReplySeen || 0 });
         // Un joueur : point rouge quand le créateur a répondu à l'une de ses suggestions (vérifié moins souvent).
-        if (!r.owner) { this.replies = r.replies || 0; this.replyLatest = r.latest || 0; this.paint(); if (!this.slow) { clearInterval(this.timer); this.slow = true; this.timer = r.latest || Store.settings.hasSugg ? setInterval(() => this.check(), 600000) : 0; } return; }
+        // imaAt : réponse à sa candidature Idea Manager pas encore vue (candidatures, demandé par Sacha, 2026-11-12).
+        if (!r.owner) { this.replies = r.replies || 0; this.replyLatest = r.latest || 0; this.ima = (r.imaAt || 0) > (Store.settings.imaSeen || 0); this.paint(); if (!this.slow) { clearInterval(this.timer); this.slow = true; this.timer = r.latest || Store.settings.hasSugg || Store.settings.imaApplied ? setInterval(() => this.check(), 600000) : 0; } return; }
         if ((Store.settings.suggSeen || 0) !== since) return; // la boîte a été ouverte entre-temps : réponse périmée
         this.fresh = r.fresh; this.latest = r.latest; this.paint();
       } catch (err) { /* prochain passage */ }
@@ -9108,6 +9616,8 @@
     seen(latest) { if (latest > (Store.settings.suggSeen || 0)) Store.setSetting('suggSeen', latest); this.fresh = 0; this.paint(); },
     // Le joueur a ouvert ses suggestions : les réponses du créateur sont vues.
     repliesSeen(latest) { if (latest > (Store.settings.suggReplySeen || 0)) Store.setSetting('suggReplySeen', latest); this.replies = 0; this.paint(); },
+    // Le joueur a vu la réponse à sa candidature (carte de la fenêtre 💡 ou page #/apply).
+    imaSeen(t) { if (t > (Store.settings.imaSeen || 0)) Store.setSetting('imaSeen', t); this.ima = false; this.paint(); },
   };
   // Fil d'une suggestion : les messages du créateur et du joueur, dans l'ordre. `mine` = libellé du côté joueur.
   const threadHTML = (thread, mine) => (thread && thread.length ? `<div class="idea-thread">${thread.map(m => `<p class="idea-msg ${m.from}"><b>${m.from === 'owner' ? 'Creator' : mine}</b><span data-no-i18n>${esc(m.text)}</span>${m.t ? `<i>${suggDate(m.t)}</i>` : ''}</p>`).join('')}</div>` : '');
@@ -9116,6 +9626,7 @@
     if (!Store.player.name) { askName(openIdeas); return; }
     openModal(`
       <h2>💡 Ideas & bugs</h2>
+      <div id="ima-card"></div>
       <p class="panel-note" style="margin:-.3rem 0 .8rem">Your message goes straight to the creator of the game.</p>
       <div class="seg idea-kind" id="idea-kind" role="tablist"><button data-kind="idea" class="on">💡 Suggest an idea</button><button data-kind="bug">🐞 Report a bug</button></div>
       <p class="idea-warn" id="idea-warn">🍀 <span>Luck will not be changed: the odds are the same for everyone and they stay that way, so please don't ask for more luck.</span></p>
@@ -9146,6 +9657,8 @@
         // Tout ce qui est affiché est vu : le point rouge de l'ampoule s'éteint.
         if (state.mine.length) Store.setSetting('hasSugg', true);
         Inbox.repliesSeen(Math.max(0, ...state.mine.map(x => x.ownerAt || 0)));
+        const ic = $('#ima-card');
+        if (ic) { ic.innerHTML = imaCardHTML(state.ima); if (state.ima && state.ima.t) Inbox.imaSeen(state.ima.t); }
       };
       // Répondre dans le fil d'une suggestion (au lieu d'en envoyer une nouvelle).
       $('#idea-mine').addEventListener('submit', async e => {
@@ -9214,7 +9727,7 @@
   // ---------------------------------------------------------------- page du créateur : tableau de bord en onglets
   // Le serveur ne répond qu'au compte Owner : pour tout autre joueur, cette page reste vide.
   // Page Owner refaite le 2026-10-18 : 7 onglets (Joueurs = rétention + stats, Économie = pièces + boutique + casino + crypto).
-  const OWNER_TABS = [['overview', '📊', 'Overview'], ['players', '👥', 'Players'], ['traffic', '🌍', 'Traffic'], ['economy', '🪙', 'Economy'], ['server', '🖥️', 'Server'], ['bots', '🤖', 'Bot watch'], ['inbox', '💡', 'Inbox'], ['ideas', '🧑‍⚖️', 'Idea Managers'], ['mods', '🛡️', 'Moderators'], ['staff', '🎖️', 'Staff'], ['reports', '🚩', 'Reports'], ['avatars', '🖼️', 'Avatars'], ['chat', '💬', 'Chat'], ['announce', '📣', 'Announce'], ['giveaway', '🎁', 'Giveaways'], ['fund', '💶', 'Fund']];
+  const OWNER_TABS = [['overview', '📊', 'Overview'], ['players', '👥', 'Players'], ['traffic', '🌍', 'Traffic'], ['economy', '🪙', 'Economy'], ['server', '🖥️', 'Server'], ['bots', '🤖', 'Bot watch'], ['inbox', '💡', 'Inbox'], ['ideas', '🧑‍⚖️', 'Idea Managers'], ['imapply', '📝', 'Applications'], ['mods', '🛡️', 'Moderators'], ['staff', '🎖️', 'Staff'], ['reports', '🚩', 'Reports'], ['avatars', '🖼️', 'Avatars'], ['chat', '💬', 'Chat'], ['announce', '📣', 'Announce'], ['giveaway', '🎁', 'Giveaways'], ['fund', '💶', 'Fund']];
   // ---------------------------------------------------------------- Idea Managers (demandé par Sacha, 2026-10-23)
   // Des joueurs choisis trient les idées : un avis (Yes / No / Discuss / Already exists) et une justification obligatoire.
   // Le créateur voit leurs avis dans sa boîte et décide seul ; eux ne voient que les idées à trier, rien d'autre.
@@ -9336,7 +9849,7 @@
       };
       const focused = document.activeElement && document.activeElement.id === 'im-q';
       box.innerHTML = `${owner && !data.readOnly ? `<div class="panel im-admin"><div class="panel-head"><h3 class="panel-title">Idea Managers</h3><span class="panel-note">they only see ideas to sort, nothing else</span></div>
-          <div class="im-managers">${(data.managers || []).map(n => `<span class="chip">${esc(n)} <button class="im-x" data-im-remove="${esc(n)}" title="Remove">×</button></span>`).join('') || '<span class="panel-note">Nobody yet.</span>'}</div>
+          <div class="im-managers">${(data.managers || []).map(n => { const tr = (data.trials || []).find(x => x.name === n); /* à l'essai (candidatures, 2026-11-12) : depuis quand et combien d'avis depuis */ return `<span class="chip">${esc(n)}${tr ? ` <small class="ima-trial-note">trial since <span data-no-i18n>${imaDate(tr.since)}</span> · <span>${tr.verdicts} verdict${tr.verdicts === 1 ? '' : 's'} since</span></small>` : ''} <button class="im-x" data-im-remove="${esc(n)}" title="Remove">×</button></span>`; }).join('') || '<span class="panel-note">Nobody yet.</span>'}</div>
           <form class="im-add"><input class="input" id="im-add" placeholder="Player name" maxlength="20" autocomplete="off"><button class="btn">Give the role</button></form></div>` : ''}
         <div class="o-inbox-tabs">${TABS.map(([k, l]) => `<button data-im-tab="${k}" class="${k === tab ? 'on' : ''}">${l} <b>${count(k)}</b></button>`).join('')}</div>
         <input class="input im-search" id="im-q" type="search" placeholder="Search a name or a word…" value="${esc(filter)}" autocomplete="off">
@@ -9378,6 +9891,242 @@
     load().catch(() => {});
   }
 
+  // ---------------------------------------------------------------- candidatures Idea Manager (demandé par Sacha, 2026-11-12)
+  // Sacha veut 5 nouveaux Idea Managers choisis équitablement. Entrée : seulement la carte en haut de la fenêtre 💡 (son
+  // choix) ; la page #/apply marche aussi par son adresse. Le serveur (api/_imapply.js) décide de tout : session ouverte,
+  // éligibilité, ordre des idées, note. Le site ne reçoit jamais les verdicts attendus. Rien de personnel n'est demandé
+  // (âge, pays, vrai nom, e-mail) : les joueurs sont des enfants.
+  const IMA_TIMES = { 'wd-morning': 'Weekday mornings', 'wd-afternoon': 'Weekday afternoons', 'wd-evening': 'Weekday evenings', late: 'Late night', weekend: 'Weekends' };
+  const imaDate = t => new Date(t).toLocaleDateString(window.RNGI18n && window.RNGI18n.lang === 'fr' ? 'fr-FR' : 'en-US', { month: 'short', day: 'numeric' });
+  // Carte en haut de la fenêtre 💡 : postuler, candidature envoyée, ou le résultat. Rien sans session ni résultat.
+  function imaCardHTML(c) {
+    if (!c) return '';
+    const card = (href, ic, title, sub, cls = '') => `<a class="ima-card${cls}" href="${href}"><span class="ima-card-ic" aria-hidden="true">${ic}</span><span class="ima-card-tx"><b>${title}</b><small>${sub}</small></span><span class="ima-card-go" aria-hidden="true">→</span></a>`;
+    if (c.state === 'open') return card('#/apply', '🧑‍⚖️', 'Become an Idea Manager', `applications open until <span data-no-i18n>${imaDate(c.until)}</span>`, ' ima-open');
+    if (c.state === 'sent') return card('#/apply', '📨', 'Application sent', 'You\'ll get your answer here soon.');
+    if (c.state === 'accepted') return card('#/ideas', '🎉', 'You\'re an Idea Manager for a 2-week trial!', 'Tap here to start reviewing ideas.', ' ima-yes');
+    if (c.state === 'declined') return card('#/apply', '💛', 'Thanks for applying!', 'You weren\'t picked this time. Next round will be announced on Discord.');
+    return '';
+  }
+  function renderApply() {
+    currentView = 'apply';
+    app.innerHTML = '<div class="page ima-page"><h1 class="page-title">🧑‍⚖️ Become an Idea Manager</h1><div id="ima-body"><div class="empty">Loading…</div></div></div>';
+    const body = $('#ima-body');
+    // Progression gardée sur cet appareil, par session : on quitte et on revient au même écran.
+    let data = null, p = null, key = '', justSent = false;
+    const fresh = () => ({ step: 'intro', v: {}, r: {}, a1: '', a2: '', times: [] });
+    const restore = () => { try { const o = JSON.parse(localStorage.getItem(key) || 'null'); return o && typeof o === 'object' && o.v ? { ...fresh(), ...o } : fresh(); } catch (e) { return fresh(); } };
+    const save = () => { try { localStorage.setItem(key, JSON.stringify(p)); } catch (e) { /* stockage bloqué : la progression ne sera pas gardée */ } };
+    const forget = () => { try { localStorage.removeItem(key); } catch (e) { /* rien à effacer */ } };
+    const VERDICTS = Object.entries(IM_V);
+    const counter = (n, min, max) => `<span class="ima-left${n >= min ? ' ok' : ''}">${n >= min ? '✓' : `${min - n} more characters`}</span><span class="mono">${n} / ${max}</span>`;
+    const shell = (inner, title) => `${title ? `<p class="ima-prog-label">${title}</p>` : ''}<div class="ima-step">${inner}</div>`;
+    const result = () => {
+      const a = data.app;
+      if (a.status === 'accepted') { Inbox.imaSeen(a.dt); return `<div class="panel ima-result ima-yes"><p class="ima-big" aria-hidden="true">🎉</p><h2>You're an Idea Manager for a 2-week trial!</h2><p>Thank you for applying. Open the Idea Manager page to start: read new ideas, pick a verdict and explain why. Sacha reads every review.</p><a class="btn-roll" href="#/ideas">🧑‍⚖️ Start reviewing ideas</a></div>`; }
+      if (a.status === 'declined') { Inbox.imaSeen(a.dt); return '<div class="panel ima-result"><p class="ima-big" aria-hidden="true">💛</p><h2>Thanks for applying!</h2><p>You weren\'t picked this time. Next round will be announced on Discord.</p><a class="btn" href="#/">🎲 Back to rolling</a></div>'; }
+      return `<div class="panel ima-result"><p class="ima-big" aria-hidden="true">📨</p><h2>Application sent!</h2><p>You'll get your answer here and in the 💡 window.</p>${justSent ? '' : `<p class="panel-note">Sent on <span data-no-i18n>${imaDate(a.t)}</span></p>`}<a class="btn" href="#/">🎲 Back to rolling</a></div>`;
+    };
+    const closed = () => '<div class="panel ima-result"><p class="ima-big" aria-hidden="true">📭</p><h2>Applications are closed</h2><p>Next round will be announced on Discord.</p><a class="btn" href="#/">🎲 Back to rolling</a></div>';
+    const intro = () => {
+      const R = data.round, why = data.reasons || [], has = k => why.find(w => w.k === k);
+      const cond = (ok, label, w) => `<li class="${ok ? 'ok' : 'no'}"><span class="ima-tick" aria-hidden="true">${ok ? '✓' : '✗'}</span><span>${label}${w ? `<small>${esc(w.msg)}</small>` : ''}</span></li>`;
+      const other = why.filter(w => ['name', 'im', 'banned', 'muted'].includes(w.k));
+      const started = p.step !== 'intro' || Object.keys(p.v).length;
+      return `<div class="panel ima-intro">
+          <p class="ima-lead">Idea Managers help Sacha sort the ideas players send with the 💡 button.</p>
+          <ul class="ima-list">
+            <li><span aria-hidden="true">📖</span><span>Read the new ideas from players</span></li>
+            <li><span aria-hidden="true">⚖️</span><span>Give a verdict: Yes, No, Discuss or Already exists</span></li>
+            <li><span aria-hidden="true">✍️</span><span>Explain why in a short sentence</span></li>
+            <li><span aria-hidden="true">🤝</span><span>Help Sacha decide: he always makes the final call</span></li>
+          </ul>
+          <p class="ima-trial">⏳ <span>It starts with a 2-week trial.</span></p>
+        </div>
+        <div class="panel">
+          <h3 class="panel-title">📝 The test</h3>
+          <p class="ima-p">10 real ideas to judge, then 3 short questions. It takes about 10 minutes. There are no trick questions: answer honestly and explain your thinking.</p>
+          <p class="panel-note">💡 Tip: think about the game's rules and what's already in the game.</p>
+        </div>
+        <div class="panel">
+          <h3 class="panel-title">✅ Who can apply</h3>
+          <ul class="ima-conds">
+            ${R.minDays ? cond(!has('age'), `Account at least ${R.minDays} days old`, has('age')) : ''}
+            ${R.minRolls ? cond(!has('rolls'), `At least ${fmt(R.minRolls)} rolls`, has('rolls')) : ''}
+            ${cond(!has('muted'), 'Not muted in the chat right now', has('muted'))}
+          </ul>
+          ${other.filter(w => w.k !== 'muted').map(w => `<p class="ima-why">${esc(w.msg)}</p>`).join('')}
+          <p class="panel-note">Applications close on <span data-no-i18n>${imaDate(R.until)}</span>.</p>
+        </div>
+        ${data.eligible ? `<div class="ima-nav ima-nav-end"><button class="btn-roll" data-ima="start">${started ? 'Continue the test' : 'Start the test'}</button></div>` : '<p class="ima-sorry">Sorry, you can\'t apply this time. Keep playing and try again in the next round!</p>'}`;
+    };
+    const item = i => {
+      const it = data.items[i], v = p.v[it.id] || '', r = p.r[it.id] || '';
+      return shell(`
+        <div class="ima-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${data.items.length}" aria-valuenow="${i + 1}" aria-label="Idea ${i + 1} of ${data.items.length}"><span class="ima-prog-n mono">${i + 1} / ${data.items.length}</span><span class="ima-bar"><i style="width:${((i + 1) / (data.items.length + 1)) * 100}%"></i></span></div>
+        <p class="ima-ask">What would you answer to this idea?</p>
+        <blockquote class="ima-idea" tabindex="-1" data-no-i18n>${esc(it.text)}</blockquote>
+        <div class="ima-verdicts" role="radiogroup" aria-label="Your verdict">${VERDICTS.map(([k, [e, l]]) => `<button type="button" role="radio" aria-checked="${v === k}" data-v="${k}" class="v-${k}${v === k ? ' on' : ''}"><span aria-hidden="true">${e}</span> ${l}</button>`).join('')}</div>
+        <label class="ima-label" for="ima-reason">Why? Explain in a short sentence</label>
+        <textarea id="ima-reason" class="input ima-text" maxlength="${data.max}" rows="3" placeholder="At least ${data.min} characters">${esc(r)}</textarea>
+        <div class="ima-count" id="ima-count">${counter(r.trim().length, data.min, data.max)}</div>
+        <div class="ima-nav"><button type="button" class="btn ghost" data-ima="back">← Back</button><button type="button" class="btn-roll small" data-ima="next">Next →</button></div>`);
+    };
+    const questions = () => shell(`
+        <div class="ima-prog"><span class="ima-prog-n">Last step</span><span class="ima-bar"><i style="width:${(data.items.length / (data.items.length + 1)) * 100}%"></i></span></div>
+        <label class="ima-label" for="ima-a1">Why do you want to help?</label>
+        <textarea id="ima-a1" class="input ima-text" maxlength="${data.max}" rows="3" placeholder="At least ${data.min} characters">${esc(p.a1)}</textarea>
+        <div class="ima-count" data-for="ima-a1">${counter(p.a1.trim().length, data.min, data.max)}</div>
+        <label class="ima-label" for="ima-a2">What makes a good idea for RNG∞?</label>
+        <textarea id="ima-a2" class="input ima-text" maxlength="${data.max}" rows="3" placeholder="At least ${data.min} characters">${esc(p.a2)}</textarea>
+        <div class="ima-count" data-for="ima-a2">${counter(p.a2.trim().length, data.min, data.max)}</div>
+        <p class="ima-label" id="ima-times-l">When are you usually online?</p>
+        <p class="panel-note ima-hint">Pick all that fit.</p>
+        <div class="ima-times" role="group" aria-labelledby="ima-times-l">${(data.times || Object.keys(IMA_TIMES)).map(t => `<button type="button" class="ima-chip${p.times.includes(t) ? ' on' : ''}" aria-pressed="${p.times.includes(t)}" data-t="${t}">${IMA_TIMES[t] || t}</button>`).join('')}</div>
+        <p class="ima-safe">🔒 <span>Don't write personal info: no real name, age, school or social media.</span></p>
+        <div class="ima-nav"><button type="button" class="btn ghost" data-ima="back">← Back</button><button type="button" class="btn-roll small" data-ima="send">Send my application</button></div>`, '3 short questions');
+    const draw = (focus = true) => {
+      if (!data || !body.isConnected) return;
+      const R = data.round;
+      if (data.app) body.innerHTML = result();
+      else if (!R || !R.open) body.innerHTML = closed();
+      else if (!data.eligible || p.step === 'intro') body.innerHTML = intro();
+      else if (p.step === 'q') body.innerHTML = questions();
+      else body.innerHTML = item(Math.min(Number(p.step) || 0, data.items.length - 1));
+      // Pendant le test, un titre plus petit : l'idée et les boutons tiennent sur un écran de téléphone.
+      const pg = body.closest('.ima-page'); if (pg) pg.classList.toggle('ima-testing', !!body.querySelector('.ima-step'));
+      if (focus) { window.scrollTo(0, 0); const f = body.querySelector('.ima-idea, .ima-step .ima-label'); if (f && f.classList.contains('ima-idea')) f.focus({ preventScroll: true }); }
+    };
+    const idx = () => Math.min(Number(p.step) || 0, data.items.length - 1);
+    body.addEventListener('input', e => {
+      const t = e.target; if (!p || !data) return;
+      if (t.id === 'ima-reason') { p.r[data.items[idx()].id] = t.value; $('#ima-count').innerHTML = counter(t.value.trim().length, data.min, data.max); }
+      else if (t.id === 'ima-a1' || t.id === 'ima-a2') { p[t.id.slice(4)] = t.value; const c = body.querySelector(`[data-for="${t.id}"]`); if (c) c.innerHTML = counter(t.value.trim().length, data.min, data.max); }
+      else return;
+      save();
+    });
+    body.addEventListener('click', async e => {
+      if (!p || !data) return;
+      const vb = e.target.closest('.ima-verdicts [data-v]');
+      if (vb) {
+        p.v[data.items[idx()].id] = vb.dataset.v; save();
+        body.querySelectorAll('.ima-verdicts [data-v]').forEach(b => { const on = b === vb; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+        return;
+      }
+      const ch = e.target.closest('.ima-chip');
+      if (ch) { const t = ch.dataset.t; p.times = p.times.includes(t) ? p.times.filter(x => x !== t) : [...p.times, t]; save(); ch.classList.toggle('on'); ch.setAttribute('aria-pressed', String(p.times.includes(t))); return; }
+      const go = e.target.closest('[data-ima]'); if (!go) return;
+      const what = go.dataset.ima;
+      if (what === 'start') { if (p.step === 'intro') p.step = 0; save(); draw(); return; }
+      if (what === 'back') { p.step = p.step === 'q' ? data.items.length - 1 : idx() === 0 ? 'intro' : idx() - 1; save(); draw(); return; }
+      if (what === 'next') {
+        const id = data.items[idx()].id;
+        if (!p.v[id]) { toast('Pick an answer first'); return; }
+        if ((p.r[id] || '').trim().length < data.min) { toast(`Explain why in at least ${data.min} characters`); const ta = $('#ima-reason'); if (ta) ta.focus(); return; }
+        p.step = idx() + 1 >= data.items.length ? 'q' : idx() + 1; save(); draw(); return;
+      }
+      if (what === 'send') {
+        if (p.a1.trim().length < data.min || p.a2.trim().length < data.min) { toast(`Answer each question in at least ${data.min} characters`); return; }
+        if (!p.times.length) { toast('Pick when you are usually online'); return; }
+        // Une idée sans réponse (progression d'avant un changement) : on y retourne.
+        const miss = data.items.findIndex(x => !p.v[x.id] || (p.r[x.id] || '').trim().length < data.min);
+        if (miss >= 0) { p.step = miss; save(); draw(); toast('Answer this idea first'); return; }
+        go.disabled = true;
+        let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (err) { /* fuseau inconnu */ }
+        try {
+          data = await Online.site('imaApply', { answers: data.items.map(x => ({ id: x.id, v: p.v[x.id], r: p.r[x.id] })), a1: p.a1, a2: p.a2, times: p.times, tz });
+          forget(); justSent = true; draw(); toast('Application sent!', 2600, 'achv');
+          Store.setSetting('imaApplied', true); Inbox.watch(); // la réponse allumera le point rouge de l'ampoule
+        } catch (err) { go.disabled = false; toast([403, 409, 422].includes(err.status) ? err.message : 'Could not send your application, try again'); }
+      }
+    });
+    // Visiteur sans pseudo (jamais tiré) : le serveur ne le connaît pas et répondait 403, d'où « Unavailable right now »
+    // au lieu de la vraie raison (vu en ligne le 2026-11-12).
+    const noName = '<div class="empty">Roll once and pick a player name first.</div>';
+    if (!Store.player.name) { body.innerHTML = noName; return; }
+    Online.site('imaState').then(d => {
+      data = d; key = `rng-ima-${d.round ? d.round.id : 0}`; p = restore();
+      if (p.step !== 'intro' && p.step !== 'q' && !(Number(p.step) >= 0)) p.step = 'intro';
+      draw(false);
+    }).catch(err => { if (body.isConnected) body.innerHTML = [400, 403].includes(err.status) ? noName : '<div class="empty">Unavailable right now.</div>'; });
+  }
+
+  // Revue des candidatures sur la page Owner (onglet Applications) : à l'aveugle d'abord (« Applicant #12 »), triées par
+  // note ; le pseudo seulement après « Reveal name ». « Accept for trial » donne le rôle par le même chemin que « Give the
+  // role » (api/site.js, setIdeaManager) et note le début de l'essai de 2 semaines.
+  function mountImaReview(box, setBadge, onAccept) {
+    if (!box) return;
+    let data = null;
+    const open = new Set();
+    const STATUS = { pending: 'To decide', accepted: 'Accepted', declined: 'Declined' };
+    const MARK = { 1: ['✓', 'm-1'], 0.5: ['½', 'm-half'], 0: ['✗', 'm-0'] };
+    const verdict = v => (IM_V[v] ? `${IM_V[v][0]} ${IM_V[v][1]}` : esc(v));
+    const day = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const draw = () => {
+      if (!data || !box.isConnected) return;
+      const R = data.round, D = data.defaults || { minDays: 7, minRolls: 300 };
+      const form = `<form class="ima-round-form">
+          <label><span>End date</span><input class="input" type="date" name="until" required value="${day(R && R.open ? R.until : Date.now() + 7 * 86400000)}" min="${day(Date.now())}"></label>
+          <label><span>Min. account age (days)</span><input class="input" type="number" name="minDays" min="0" max="365" value="${R && R.open ? R.minDays : D.minDays}"></label>
+          <label><span>Min. rolls</span><input class="input" type="number" name="minRolls" min="0" max="1000000" value="${R && R.open ? R.minRolls : D.minRolls}"></label>
+          <button class="btn-roll small">${R && R.open ? 'Save changes' : 'Open applications'}</button>
+        </form>`;
+      const head = `<div class="panel ima-round">
+          <div class="panel-head"><h3 class="panel-title">🧑‍⚖️ Idea Manager applications</h3>${R ? `<span class="panel-note">Round ${R.id} · ${R.count} application${R.count === 1 ? '' : 's'} · ${R.pending} to decide</span>` : ''}</div>
+          <p class="ima-round-st">${R && R.open ? `🟢 <b>Open until <span data-no-i18n>${imaDate(R.until)}</span></b> · <span>at least ${R.minDays} days and ${fmt(R.minRolls)} rolls</span>` : '⚪ <b>Closed</b>: players don\'t see anything.'}</p>
+          ${form}
+          ${R && R.open ? '<button type="button" class="btn ghost" data-ima-close>Close applications</button>' : ''}
+          <p class="panel-note">Blind review first: names are hidden until you press “Reveal name”. Accepting gives the Idea Manager role for a 2-week trial.</p>
+        </div>`;
+      const appHTML = a => {
+        const flags = a.items.filter(x => x.same || x.copy).length;
+        const f = a.facts || {};
+        return `<details class="ima-app st-${a.status}" data-n="${a.n}"${open.has(a.n) ? ' open' : ''}>
+          <summary><b>Applicant #${a.n}</b>${a.name ? ` <span class="ima-name" data-no-i18n>${esc(a.name)}</span>` : ''}<span class="ima-score mono">${a.score % 1 ? `${Math.floor(a.score) || ''}½` : a.score} / 10</span><span class="o-pill ima-st">${STATUS[a.status]}</span>${flags ? `<span class="ima-flag">⚠️ ${flags}</span>` : ''}</summary>
+          <div class="ima-app-body">
+            <p class="ima-facts"><span><b>${fmt(f.days || 0)}</b> days old</span><span><b>${fmt(f.rolls || 0)}</b> rolls</span><span>level <b>${fmt(f.level || 0)}</b></span><span><b>${fmt(f.ideas || 0)}</b> ideas sent</span><span><b>${fmt(f.added || 0)}</b> ideas added</span><span><b>${fmt(f.mutes || 0)}</b> mutes</span></p>
+            <ol class="ima-items">${a.items.map(x => `<li class="${MARK[x.mark][1]}">
+              <span class="ima-mark" aria-label="${x.mark === 1 ? 'right' : x.mark ? 'half' : 'wrong'}">${MARK[x.mark][0]}</span>
+              <div>
+                <p class="ima-it-text" data-no-i18n>${esc(x.text)}</p>
+                <p class="ima-it-v"><b>${verdict(x.v)}</b> <span class="panel-note">expected ${verdict(x.exp)}</span></p>
+                <p class="ima-it-r" data-no-i18n>“${esc(x.r)}”</p>
+                ${x.same ? '<span class="ima-pill">same reason as another idea</span>' : ''}${x.copy ? '<span class="ima-pill">same reason as another applicant</span>' : ''}
+                <p class="ima-it-why">${esc(x.why)}</p>
+              </div></li>`).join('')}</ol>
+            <h4 class="ima-h">Why do you want to help?</h4><p class="ima-ans" data-no-i18n>${esc(a.a1)}</p>
+            <h4 class="ima-h">What makes a good idea for RNG∞?</h4><p class="ima-ans" data-no-i18n>${esc(a.a2)}</p>
+            <h4 class="ima-h">When are you usually online?</h4><p class="ima-ans">${a.times.map(t => `<span class="ima-tag">${IMA_TIMES[t] || esc(t)}</span>`).join('')}${a.tz ? `<span class="panel-note" data-no-i18n>🕓 ${esc(a.tz)}</span>` : ''}</p>
+            <p class="panel-note">Sent on <span data-no-i18n>${imaDate(a.t)}</span>${a.dt ? ` · decided on <span data-no-i18n>${imaDate(a.dt)}</span>` : ''}</p>
+            <div class="o-moves">${a.name ? '' : '<button type="button" class="btn ghost" data-ima-do="reveal">👀 Reveal name</button>'}${a.status === 'pending' ? '<button type="button" class="btn" data-ima-do="accept">✅ Accept for trial</button><button type="button" class="btn ghost" data-ima-do="decline">Decline</button>' : ''}</div>
+          </div>
+        </details>`;
+      };
+      box.innerHTML = `${head}${!R ? '' : data.apps.length ? `<div class="ima-apps">${data.apps.map(appHTML).join('')}</div>` : '<div class="empty">No applications yet.</div>'}`;
+    };
+    const load = (action = 'imaList', extra) => Online.site(action, extra).then(d => { data = d; setBadge(d.round ? d.round.pending : 0); draw(); }).catch(err => { if (!data) box.innerHTML = `<div class="empty">${err.status === 403 ? 'This page is for the creator of the game.' : 'Unavailable right now.'}</div>`; else toast(err.message || 'Unavailable right now, try again'); throw err; });
+    box.addEventListener('toggle', e => { const d = e.target.closest && e.target.closest('.ima-app'); if (d) { const n = Number(d.dataset.n); if (d.open) open.add(n); else open.delete(n); } }, true);
+    box.addEventListener('submit', e => {
+      const f = e.target.closest('.ima-round-form'); if (!f) return;
+      e.preventDefault();
+      const v = f.elements.until.value, until = v ? new Date(`${v}T23:59:59`).getTime() : 0;
+      if (!until) { toast('Pick an end date'); return; }
+      const btn = f.querySelector('button'); btn.disabled = true;
+      load('imaRound', { op: 'open', until, minDays: Number(f.elements.minDays.value), minRolls: Number(f.elements.minRolls.value) }).then(() => toast('Saved')).catch(() => { btn.disabled = false; });
+    });
+    box.addEventListener('click', e => {
+      if (e.target.closest('[data-ima-close]')) { if (confirm(window.RNGI18n.t('Close applications? Players won\'t be able to apply any more.'))) load('imaRound', { op: 'close' }).catch(() => {}); return; }
+      const b = e.target.closest('[data-ima-do]'); if (!b) return;
+      const n = Number(b.closest('.ima-app').dataset.n), what = b.dataset.imaDo;
+      if (what === 'reveal') { load('imaReveal', { n }).catch(() => {}); return; }
+      if (what === 'accept' && !confirm(window.RNGI18n.t('Give the Idea Manager role to this player for a 2-week trial?'))) return;
+      if (what === 'decline' && !confirm(window.RNGI18n.t('Decline this application?'))) return;
+      b.disabled = true;
+      load('imaDecide', { n, decision: what }).then(() => { toast(what === 'accept' ? 'Role given for a 2-week trial' : 'Application declined'); if (what === 'accept' && onAccept) onAccept(); }).catch(() => { b.disabled = false; });
+    });
+    load().catch(() => {});
+  }
+
   function renderOwner() {
     currentView = 'owner';
     const wanted = (location.hash.split('/')[2] || '').split('?')[0];
@@ -9387,7 +10136,7 @@
         <h1 class="page-title" data-no-i18n>Owner</h1>
         <p class="o-guest" id="o-guest" hidden>👀 View only: you can see everything here, but only the creator of the game can change it.</p>
         <nav class="o-tabs" role="tablist" aria-label="Owner sections">${OWNER_TABS.map(([id, emoji, name]) => `<button role="tab" data-tab="${id}"><i>${emoji}</i><span>${name}</span><b class="o-badge" data-badge="${id}" hidden></b></button>`).join('')}</nav>
-        ${OWNER_TABS.map(([id]) => `<section class="o-pane" data-pane="${id}" role="tabpanel" hidden>${id === 'fund' ? '<div id="o-fund"><div class="empty">Loading…</div></div>' : id === 'ideas' ? '<div id="o-im"><div class="empty">Loading…</div></div>' : id === 'inbox' ? '<div class="panel"><div class="panel-head"><h3 class="panel-title">Suggestions</h3><span class="panel-note" id="o-count"></span></div><div id="o-inbox"><div class="empty">Loading…</div></div></div>' : '<div class="empty">Loading…</div>'}</section>`).join('')}
+        ${OWNER_TABS.map(([id]) => `<section class="o-pane" data-pane="${id}" role="tabpanel" hidden>${id === 'fund' ? '<div id="o-fund"><div class="empty">Loading…</div></div>' : id === 'ideas' ? '<div id="o-im"><div class="empty">Loading…</div></div>' : id === 'imapply' ? '<div id="o-ima"><div class="empty">Loading…</div></div>' : id === 'inbox' ? '<div class="panel"><div class="panel-head"><h3 class="panel-title">Suggestions</h3><span class="panel-note" id="o-count"></span></div><div id="o-inbox"><div class="empty">Loading…</div></div></div>' : '<div class="empty">Loading…</div>'}</section>`).join('')}
       </div>`;
     const pane = id => app.querySelector(`[data-pane="${id}"]`);
     const show = (id, keep) => {
@@ -9892,7 +10641,7 @@
       badge('chat', d.mutes.length);
       const until = u => (u < 0 ? 'forever' : `until ${fullDate(u)}`);
       // Raison, note du modérateur et message en cause (Sacha, 2026-11-01) : de quoi juger si le silence était mérité.
-      const DUR = { '5m': '5 min', '10m': '10 min', '1h': '1 h', '24h': '24 h', perm: 'forever' }, WHY = Object.fromEntries(GChat.MUTE_WHY);
+      const DUR = { '5m': '5 min', '10m': '10 min', '1h': '1 h', '24h': '24 h', '3d': '3 days', '7d': '7 days', perm: 'forever' }, WHY = Object.fromEntries(GChat.MUTE_WHY);
       const why = m => `<div class="gc-mute-why">${m.d ? `<span class="chip">🔇 ${DUR[m.d] || esc(m.d)}</span>` : ''}${m.why ? `<b>${WHY[m.why] || esc(m.why)}</b>` : '<span class="panel-note">No reason given</span>'}${m.note ? ` · <span data-no-i18n>${esc(m.note)}</span>` : ''}</div>${m.text ? `<p class="gc-mute-msg" data-no-i18n>“${esc(m.text)}”</p>` : ''}`;
       const hist = d.history || [];
       drawMods(d, why);
@@ -10185,6 +10934,9 @@
     });
     Online.site('inbox').then(drawInbox).catch(err => { if ($('#o-inbox')) $('#o-inbox').innerHTML = denied(err); });
     mountIdeaManager($('#o-im'), true);
+    // Candidatures Idea Manager (2026-11-12) : un essai accepté ajoute un manager, l'onglet Idea Managers est relu (une
+    // boîte neuve : mountIdeaManager pose ses écouteurs sur la boîte).
+    mountImaReview($('#o-ima'), n => badge('imapply', n), () => { const old = $('#o-im'); if (!old) return; const fresh = old.cloneNode(false); old.replaceWith(fresh); mountIdeaManager(fresh, true); });
   }
 
   // ---------------------------------------------------------------- accueil d'un nouveau joueur : 3 écrans
@@ -10401,8 +11153,10 @@
     count: 0, timer: 0,
     // Nouveau message pendant qu'on joue ailleurs : un petit message en bas, qui ouvre les amis (idée de
     // JAKECisthebest, 2026-10-20). Relu toutes les 60 s au lieu de 3 min.
-    set(n) { if (n > this.count && this.seenOnce && currentView !== 'friends' && !$('.dm-list')) { toast(`💬 ${n - this.count === 1 ? 'New message from a friend' : `${n - this.count} new messages from friends`} · open Friends`, 4500); dmPing(); } this.seenOnce = true; this.count = n; document.querySelectorAll('a[href="#/friends"]').forEach(link => link.classList.toggle('has-msg', n > 0)); }, // le lien du menu s'appelle « Social » (data-route="social") depuis le 2026-10-29 : la pastille ne s'affichait plus (BananaBread, 2026-11-07)
-    watch() { if (this.timer || !Store.player.name) return; const tick = () => { if (Store.player.name) Online.friends('gifts', undefined, { presence: presenceState(), ...bigAlertSince() }).then(r => { this.set(r.messages || 0); if (r.big) announceBigRolls(r.big); if (r.poker) announcePoker(r.poker); if (r.chess) announceChess(r.chess); if (r.gifts && r.gifts.length && (currentView === 'friends' || r.gifts.some(g => g.kind === 'top'))) announceGifts(r); }).catch(() => {}); }; this.timer = setInterval(tick, 60000); setTimeout(tick, 4000); },
+    // Pas de petit message quand la fenêtre de conversation est ouverte (#dm-list) ; le chat du clan reprend la classe
+    // .dm-list, et sur la page du clan plus aucun message d'ami n'était annoncé (signalé par TOONY, 2026-11-12).
+    set(n) { if (n > this.count && this.seenOnce && currentView !== 'friends' && !$('#dm-list')) { toast(`💬 ${n - this.count === 1 ? 'New message from a friend' : `${n - this.count} new messages from friends`} · open Friends`, 4500); dmPing(); } this.seenOnce = true; this.count = n; document.querySelectorAll('a[href="#/friends"]').forEach(link => link.classList.toggle('has-msg', n > 0)); }, // le lien du menu s'appelle « Social » (data-route="social") depuis le 2026-10-29 : la pastille ne s'affichait plus (BananaBread, 2026-11-07)
+    watch() { if (this.timer || !Store.player.name) return; const tick = () => { if (Store.player.name) Online.friends('gifts', undefined, { presence: presenceState(), ...bigAlertSince() }).then(r => { this.set(r.messages || 0); if (r.big) announceBigRolls(r.big); if (r.poker) announcePoker(r.poker); if (r.chess) announceChess(r.chess); if (r.duel) announceDuelInvite(r.duel); if (r.gifts && r.gifts.length && (currentView === 'friends' || r.gifts.some(g => g.kind === 'top'))) announceGifts(r); }).catch(() => {}); }; this.timer = setInterval(tick, 60000); setTimeout(tick, 4000); },
   };
   // Réduit une image choisie par le joueur en JPEG de 190 000 caractères au plus (capture d'un bug, image entre amis).
   const shrinkImage = (file, max = 190000) => new Promise((done, fail) => {
@@ -10427,7 +11181,22 @@
   // des emojis entre amis »). Même grille (GChat.EMOJIS), même bouton 😊, insérés à l'endroit du curseur. Le serveur garde
   // les emojis tels quels (api/_chat.js cleanChat).
   const EMO_BTN = '<button type="button" class="gc-emo-btn" data-emo-toggle aria-label="Emoji" title="Emoji" aria-expanded="false">😊</button>';
-  const emoGridHTML = () => `<div class="gc-emojis emo-pop" hidden role="group" aria-label="Emoji">${GChat.EMOJIS.map(e => `<button type="button" data-emo-pick="${e}" aria-label="${e}">${e}</button>`).join('')}</div>`;
+  // Émotes de duel dans les chats (idée de Stah, 2026-11-12, promis) : un onglet « Emotes » dans la grille des emojis du
+  // chat entre amis, du clan et global, avec seulement les émotes qu'on a (les six de base, et celles achetées, gagnées
+  // ou offertes). Un appui l'envoie aussitôt, comme un message à elle seule ; le serveur vérifie qu'on la possède
+  // (api/_chat.js chatEmote). Le chat des duels garde ses réactions.
+  const emoteName = id => EMOTE_LABELS[id] || (Shop.emoteById.get(id) || {}).name || id;
+  const emoTabsHTML = () => `<div class="emo-tabs" role="tablist"><button type="button" class="emo-tab on" data-emo-tab="emoji" role="tab" aria-selected="true">😊 Emoji</button><button type="button" class="emo-tab" data-emo-tab="emotes" role="tab" aria-selected="false">🎭 Emotes</button></div>`;
+  const emoteBtnsHTML = () => REACTIONS.concat(myEmotes()).map(id => `<button type="button" class="emo-m" data-emote-send="${esc(id)}" title="${esc(emoteName(id))}" aria-label="${esc(emoteName(id))}">${emoteHTML(id)}</button>`).join('');
+  // Onglet choisi (emoji ou émotes) : la grille porte data-tab, le CSS cache l'autre moitié.
+  const emoTab = (grid, tab) => {
+    if (!grid) return;
+    grid.dataset.tab = tab;
+    grid.querySelectorAll('[data-emo-tab]').forEach(b => { const on = b.dataset.emoTab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  };
+  // Une émote dans un message : dessinée en grand à la place du texte, animée au survol.
+  const chatEmoteHTML = id => `<span class="chat-emo" title="${esc(emoteName(id))}">${emoteHTML(id)}</span>`;
+  const emoGridHTML = (emotes = false) => `<div class="gc-emojis emo-pop" hidden role="group" aria-label="Emoji" data-tab="emoji">${emotes ? emoTabsHTML() : ''}${GChat.EMOJIS.map(e => `<button type="button" class="emo-e" data-emo-pick="${e}" aria-label="${e}">${e}</button>`).join('')}${emotes ? emoteBtnsHTML() : ''}</div>`;
   function insertEmoji(i, e) {
     if (!i || i.disabled) return;
     if (i.value.length + e.length > (i.maxLength > 0 ? i.maxLength : 140)) { toast('Your message is full'); return; }
@@ -10437,7 +11206,8 @@
     try { i.setSelectionRange(a + e.length, a + e.length); } catch (err) { /* champ caché */ }
   }
   // Branche la grille d'un chat (root contient le bouton, la grille et le champ) ; rend show(on) pour la refermer.
-  function wireEmojis(root, input) {
+  // onEmote(id) : envoi d'une émote (onglet Emotes), pour les chats qui en ont un.
+  function wireEmojis(root, input, onEmote) {
     const grid = () => root.querySelector('.emo-pop'), show = on => {
       const g = grid(), b = root.querySelector('[data-emo-toggle]');
       if (g) g.hidden = !on;
@@ -10446,6 +11216,10 @@
     root.addEventListener('click', e => {
       const pick = e.target.closest('[data-emo-pick]');
       if (pick) { insertEmoji(input(), pick.dataset.emoPick); return; }
+      const tab = e.target.closest('[data-emo-tab]');
+      if (tab) { emoTab(grid(), tab.dataset.emoTab); return; }
+      const emote = e.target.closest('[data-emote-send]');
+      if (emote && onEmote) { const i = input(); if (i && i.disabled) return; show(false); onEmote(emote.dataset.emoteSend); return; }
       if (e.target.closest('[data-emo-toggle]')) { const g = grid(); show(!!g && g.hidden); return; }
       if (grid() && !grid().hidden && !e.target.closest('.emo-pop, input')) show(false);
     });
@@ -10454,6 +11228,15 @@
   // Petit « ding » doux quand un ami t'écrit (idée de Sean, 2026-11-01) : avec le message en bas de l'écran, ou dans la
   // conversation ouverte. Synthétisé (js/sound.js « ping ») ; muet quand le son du jeu est coupé (Sound.enable).
   const dmPing = () => Sound.play('ping');
+  // Ligne « invitation à un duel » du fil privé (api/_duelinv.js, idées de korbinluck et DylanWAZAP, 2026-11-12) : Join tant
+  // que le salon attend encore des joueurs (avec sa mise écrite), sinon pourquoi on ne peut plus entrer.
+  function dmDuelHTML(x, name) {
+    const d = x.duel;
+    if (x.me) return `<span class="dm-duel"><b>⚔️ <span>You invited</span> <span data-no-i18n>${esc(name)}</span> <span>to a duel</span></b></span>`;
+    return `<span class="dm-duel"><b>⚔️ <span data-no-i18n>${esc(name)}</span> <span>invites you to a duel</span></b>${d.state === 'open'
+      ? `<button class="btn-roll small" type="button" data-dm-duel="${esc(d.code)}" data-stake="${Number(d.stake) || 0}">⚔️ Join</button>${d.stake ? `<span class="panel-note">🪙 <span data-no-i18n>${fmt(d.stake)}</span> <span>stake</span></span>` : ''}`
+      : d.state === 'joined' ? `<a class="btn small" href="${roomHref(esc(d.code))}">✓ You joined · open</a>` : '<span class="panel-note">This duel has started or ended</span>'}</span>`;
+  }
   function openChat(name) {
     let poll = 0, sig = '', lastThem = null;
     const time = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -10461,9 +11244,12 @@
       <div class="dm-head"><h2>💬 <span data-no-i18n>${esc(name)}</span></h2><button class="btn ghost" id="dm-block"></button></div>
       <p class="panel-note dm-note">Only you two can read this. Messages are filtered and deleted after 7 days. Never share personal details.</p>
       <div class="dm-list" id="dm-list" aria-live="polite"><div class="empty">Loading…</div></div>
-      ${emoGridHTML()}<form class="dm-form" id="dm-form"><label class="btn ghost dm-pic" hidden title="Send an image or a screenshot (you can also paste it with Ctrl/Cmd + V)">📷<input type="file" id="dm-file" accept="image/*" hidden></label>${EMO_BTN}<input class="input" id="dm-text" maxlength="140" placeholder="Write a message…" autocomplete="off" aria-label="Message"><button class="btn-roll small">Send</button></form>`, m => {
+      ${emoGridHTML(true)}<form class="dm-form" id="dm-form"><label class="btn ghost dm-pic" hidden title="Send an image or a screenshot (you can also paste it with Ctrl/Cmd + V)">📷<input type="file" id="dm-file" accept="image/*" hidden></label>${EMO_BTN}<input class="input" id="dm-text" maxlength="140" placeholder="Write a message…" autocomplete="off" aria-label="Message"><button class="btn-roll small">Send</button></form>`, m => {
       const list = m.querySelector('#dm-list'), input = m.querySelector('#dm-text'), form = m.querySelector('#dm-form'), block = m.querySelector('#dm-block'), file = m.querySelector('#dm-file');
-      const emojis = wireEmojis(m, () => input);
+      const emojis = wireEmojis(m, () => input, async id => {
+        try { draw(await Online.friends('message', name, { emote: id })); list.scrollTop = list.scrollHeight; }
+        catch (err) { toast([400, 403, 422, 429].includes(err.status) ? err.message : 'Could not send your message, try again'); }
+      });
       const imgs = new Map();
       let dmLast = null; // dernière réponse, pour redessiner quand la barre des réactions s'ouvre
       // Une image choisie (📷), collée (Ctrl/Cmd + V) ou glissée dans la conversation part tout de suite.
@@ -10495,7 +11281,7 @@
         block.dataset.blocked = d.blocked ? '1' : '';
         input.disabled = d.blocked; input.placeholder = d.blocked ? 'You blocked this player' : 'Write a message…';
         dmLast = d; const rxCan = !d.blocked;
-        const html = d.messages.length ? d.messages.map(x => x.deleted ? `<p class="dm-msg dm-del ${x.me ? 'me' : 'them'}"><i class="dm-del-line">${deletedHTML(name, x.me, false)} · ${time(x.t)}</i></p>` : `<p class="dm-msg ${x.me ? 'me' : 'them'}" ${Rx.attrs('dm', x.t)}>${x.img ? `<img class="dm-img" data-dm-img="${x.t}" alt="Image" title="Click to enlarge">` : ''}${x.text ? `<span data-no-i18n>${esc(x.text)}</span>` : ''}${Rx.row('dm', x.t, x.rx, rxCan)}<i>${time(x.t)}${x.edited ? ' · edited' : ''}${rxCan ? ` · ${Rx.addBtn('dm', x.t)}` : ''}${x.me ? ` · <button class="dm-report" data-dm-edit="${x.t}" data-text="${esc(x.text)}" title="Edit this message">Edit</button> · <button class="dm-report" data-dm-unsend="${x.t}" title="Delete this message">Delete</button>` : ` · <button class="dm-report" data-dm-report="${x.t}" title="Report this message to the creator of the game">Report</button>`}</i></p>`).join('') : '<div class="empty">No message yet. Say hi!</div>';
+        const html = d.messages.length ? d.messages.map(x => x.deleted ? `<p class="dm-msg dm-del ${x.me ? 'me' : 'them'}"><i class="dm-del-line">${deletedHTML(name, x.me, false)} · ${time(x.t)}</i></p>` : `<p class="dm-msg ${x.me ? 'me' : 'them'}" ${Rx.attrs('dm', x.t)}>${x.img ? `<img class="dm-img" data-dm-img="${x.t}" alt="Image" title="Click to enlarge">` : ''}${x.emo ? chatEmoteHTML(x.emo) : ''}${x.duel ? dmDuelHTML(x, name) : ''}${x.text ? `<span data-no-i18n>${esc(x.text)}</span>` : ''}${Rx.row('dm', x.t, x.rx, rxCan)}<i>${time(x.t)}${x.edited ? ' · edited' : ''}${rxCan ? ` · ${Rx.addBtn('dm', x.t)}` : ''}${x.me ? `${x.emo || x.duel ? '' : ` · <button class="dm-report" data-dm-edit="${x.t}" data-text="${esc(x.text)}" title="Edit this message">Edit</button>`} · <button class="dm-report" data-dm-unsend="${x.t}" title="Delete this message">Delete</button>` : ` · <button class="dm-report" data-dm-report="${x.t}" title="Report this message to the creator of the game">Report</button>`}</i></p>`).join('') : '<div class="empty">No message yet. Say hi!</div>';
         const them = d.messages.filter(x => !x.me).reduce((t, x) => Math.max(t, x.t), 0);
         if (lastThem !== null && them > lastThem) dmPing();
         lastThem = them;
@@ -10533,6 +11319,7 @@
       });
       list.addEventListener('click', async e => {
         const pic = e.target.closest('.dm-img'); if (pic) { pic.classList.toggle('big'); return; }
+        const duel = e.target.closest('[data-dm-duel]'); if (duel) { joinInvite(duel.dataset.dmDuel, Number(duel.dataset.stake) || 0); return; }
         const rep = e.target.closest('[data-dm-report]'); if (rep) { reportMessage(rep, () => Online.friends('report', name, { t: Number(rep.dataset.dmReport) })); return; }
         const ed = e.target.closest('[data-dm-edit]');
         if (ed) {
@@ -10723,6 +11510,38 @@
         <div id="room-body"><div class="empty">Loading…</div></div>
       </div>`;
     pollRoom(Room.token);
+  }
+
+  // Inviter ses amis en ligne depuis le salon (idées de korbinluck et DylanWAZAP, 2026-11-12, promis par Sacha) : la liste
+  // (pseudos seulement, api/_duelinv.js) est relue toutes les 15 s tant qu'il reste une place ; « Invite » envoie une
+  // alerte à l'ami et une ligne dans vos messages privés, avec un bouton Join. Pas de code à copier.
+  function roomInvites(d, me) {
+    const box = $('#room-invite'); if (!box) return;
+    if (!me || d.players.length >= d.size) { box.hidden = true; return; }
+    const inv = Room.inv && Room.inv.code === d.code ? Room.inv : null;
+    if (inv) drawRoomInvites(box, inv.list);
+    if ((inv && Date.now() - inv.at < 15000) || Room.invBusy) return;
+    Room.invBusy = true;
+    Online.roomAction('friends', d.code).then(r => { Room.inv = { code: d.code, at: Date.now(), list: r.friends || [] }; if (currentView === 'room' && Room.code === d.code) drawRoomInvites($('#room-invite'), Room.inv.list); })
+      .catch(() => {}).finally(() => { Room.invBusy = false; });
+  }
+  function drawRoomInvites(box, list) {
+    if (!box) return;
+    box.hidden = false;
+    const html = `<div class="panel-head"><h3 class="panel-title">👥 Invite friends</h3><span class="panel-note">online now</span></div>
+      ${list.length ? `<ul class="ri-list">${list.map(f => `<li class="ri-row"><span class="live-dot fr-${f.status === 'afk' ? 'afk' : 'online'}" title="${f.status === 'afk' ? 'AFK' : 'Online'}"></span>${Avatars.html(f.name, 'av-sm')}<span class="ri-name" data-no-i18n>${esc(f.name)}</span>${f.invited ? '<span class="ri-sent">✓ Invited</span>' : `<button class="btn small ri-btn" type="button" data-ri="${esc(f.name)}">📨 Invite</button>`}</li>`).join('')}</ul>`
+        : '<p class="panel-note ri-empty">None of your friends is online right now. Use Share invite to send the link.</p>'}`;
+    if (!setHTML(box, html)) return;
+    box.onclick = async e => {
+      const b = e.target.closest('[data-ri]'); if (!b) return;
+      b.disabled = true;
+      try {
+        const r = await Online.roomAction('invite', Room.code, { who: b.dataset.ri });
+        Room.inv = { code: Room.code, at: Date.now(), list: r.friends || [] };
+        toast(r.already ? 'Already invited' : `📨 Invite sent to ${b.dataset.ri}`, 2500, r.already ? '' : 'achv');
+        drawRoomInvites($('#room-invite'), Room.inv.list);
+      } catch (err) { b.disabled = false; toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again'); }
+    };
   }
 
   // Sondé tant que la partie n'est pas finie et que l'onglet est visible, au rythme de nextPollMs.
@@ -10951,7 +11770,7 @@
     if (d.status === 'lobby') {
       if (Room.view !== 'lobby') {
         Room.view = 'lobby';
-        body.innerHTML = '<div class="room-code-box" id="room-lobby"></div>';
+        body.innerHTML = '<div class="room-code-box" id="room-lobby"></div><div class="panel ri-panel" id="room-invite" hidden></div>';
       }
       const host = d.players.find(p => p.host);
       const seats = d.players.map(p => `<span class="badge-pill">${p.host ? '👑 ' : ''}${p.bot ? '🤖 ' : ''}${esc(p.name)}${p.clan ? ` [${esc(p.clan.tag)}]` : ''}${supHTML(p)}${titleEmoji(p.title)}${topEmoji(p.top)}${p.me ? ' (you)' : ''}${me && me.host && !p.host ? `<button class="seat-kick" type="button" data-kick="${esc(p.name)}" title="Remove from the duel" aria-label="Remove ${esc(p.name)}">✕</button>` : ''}</span>`).join('')
@@ -11000,6 +11819,7 @@
         const fill = $('#room-fill');
         if (fill) fill.addEventListener('change', () => { Store.setSetting('botFill', fill.checked ? 'on' : 'off'); if (Room.lobbyAt) Room.lobbyAt.t = Date.now(); });
       }
+      roomInvites(d, me);
       return;
     }
 
@@ -11473,11 +12293,12 @@
     // XP : jour, semaine, mois ou tout le temps (idée de qwertyuiop, 2026-10-28), d'où « XP » plutôt que « Lifetime XP ».
     // Mode difficile (Sacha, 2026-11-02) : ses propres classements et trophées du mois, sans événement de la semaine ;
     // les pièces sont communes aux deux modes.
-    const tabs = [['best', '🏆 Best roll'], ['xp', '⭐ XP'], ['rolls', '🎲 Most rolls'], ['coins', 'Coins'], ['worst', '🗑️ Trash'], ...(Mode.hard ? [] : [['event', '🎯 Event']])];
+    // Live (Winter Festival, 2026-11-12) : le fil des grands tirages des deux modes, le même pour tous (LiveFeed).
+    const tabs = [['best', '🏆 Best roll'], ['xp', '⭐ XP'], ['rolls', '🎲 Most rolls'], ['coins', 'Coins'], ['worst', '🗑️ Trash'], ...(Mode.hard ? [] : [['event', '🎯 Event']]), ['live', '📡 Live']];
     if (Mode.hard && ['event', 'median'].includes(lbState.period)) lbState.period = 'day';
     lbState.tab = lbTabOf(lbState.period);
     const xpRules = { day: 'XP earned today by each player · resets at midnight UTC', week: 'XP earned this week by each player · resets every Monday 00:00 UTC', month: 'XP earned this month by each player · resets on the 1st at 00:00 UTC' };
-    const lbRule = () => (lbState.period === 'xp' && xpRules[lbState.xpSpan]) || ({ time: 'Time each player has spent playing while active, AFK time not counted · shared by Normal and Hard mode', xp: 'Total XP of every roll ever made', median: 'Median roll of each player with at least 200 rolls: half of their rolls score more, half score less', rolls: 'Total number of rolls each player has made, duels included', coins: 'Coins each player holds right now · refreshed every minute', worst: 'Worst single roll per player, of all time · the lowest XP comes first', event: 'Rolls that matched this week\'s event theme · resets every Monday 00:00 UTC', month: 'Best single roll per player · when the month ends, the top 10 earn a permanent badge 👑 Top 1 · 🥈 Top 5 · 🥉 Top 10 with the month, the year and the mode (Normal or 🔥 Hard), plus 🪙 1,000 · 500 · 250 coins' }[lbState.period] || 'Best single roll per player · days reset at midnight UTC');
+    const lbRule = () => (lbState.period === 'xp' && xpRules[lbState.xpSpan]) || ({ live: 'Great rolls from every player as they land: Celestial or better in Normal, Anomaly or better in 🔥 Hard · shown 15 s after the roll', time: 'Time each player has spent playing while active, AFK time not counted · shared by Normal and Hard mode', xp: 'Total XP of every roll ever made', median: 'Median roll of each player with at least 200 rolls: half of their rolls score more, half score less', rolls: 'Total number of rolls each player has made, duels included', coins: 'Coins each player holds right now · refreshed every minute', worst: 'Worst single roll per player, of all time · the lowest XP comes first', event: 'Rolls that matched this week\'s event theme · resets every Monday 00:00 UTC', month: 'Best single roll per player · when the month ends, the top 10 earn a permanent badge 👑 Top 1 · 🥈 Top 5 · 🥉 Top 10 with the month, the year and the mode (Normal or 🔥 Hard), plus 🪙 1,000 · 500 · 250 coins' }[lbState.period] || 'Best single roll per player · days reset at midnight UTC');
     app.innerHTML = `
       <div class="page">
         <h1 class="page-title">Leaderboard${Mode.hard ? ' <span class="hard-chip">🔥 Hard mode</span>' : ''}</h1>
@@ -11541,6 +12362,8 @@
   async function drawLeaderboard() {
     clearTimeout(lbTimer);
     const period = lbState.period;
+    // Onglet Live : pas un classement, le fil des grands tirages (LiveFeed relit lui-même tant qu'il est à l'écran).
+    if (period === 'live') { if ($('#lb-list')) { $('#lb-list').innerHTML = '<div id="lf-board" class="lf-board"></div>'; LiveFeed.mount(); } return; }
     // Période choisie dans l'onglet (Poubelle, XP) : une réponse arrivée après un autre clic est ignorée.
     const spanOf = () => (lbState.period === 'worst' ? lbState.span || 'all' : lbState.period === 'xp' ? lbState.xpSpan || 'all' : null);
     const span = spanOf(), mode = Mode.name;
@@ -11845,10 +12668,23 @@
   // ---------------------------------------------------------------- tournoi du jour (idée de PRISMA123, 2026-10-20)
   // Tableau à élimination directe joué en différé (règles dans api/_tournament.js). Les tirages de l'adversaire restent
   // cachés tant que ses tirages ou les tiens (3 ou 5 selon le mode du jour) ne sont pas faits.
-  let tnTimer = 0, tnTick = 0, tnSkew = 0, tnState = null, tnBusy = false, tnWhich = 0; // tnWhich : tournoi choisi (1, 2 ou 3 = celui du soir), 0 = le sien
+  // tnWhich : tournoi choisi (1 et 2 : matin ; 3 et 5 : soir ; 4 et 6 : Hard matin et soir), 0 = celui que choisit le serveur.
+  let tnTimer = 0, tnTick = 0, tnSkew = 0, tnState = null, tnBusy = false, tnWhich = 0;
+  // Refus d'inscription reçus (« un compte par appareil »…), par tournoi : écrits sous le bouton jusqu'au rechargement.
+  const tnRefusals = {};
+  // Jour regardé sur la page (idée de kalamy, 2026-11-12 : voir les tableaux d'hier en entier) : '' aujourd'hui, 'prev' hier.
+  // Le bandeau de l'accueil et la carte du Duel restent sur aujourd'hui.
+  let tnDay = '';
   const tnClock = () => Date.now() + tnSkew;
   const tnCd = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(x => String(x).padStart(2, '0')).join(':'); };
   const tnHour = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // Heure courte à l'heure du joueur (Sacha, 2026-11-12 : « Sign-ups 1 PM – 5 PM ») : les minutes seulement si besoin.
+  const tnHourShort = t => { const d = new Date(t); return d.toLocaleTimeString([], d.getMinutes() ? { hour: 'numeric', minute: '2-digit' } : { hour: 'numeric' }); };
+  // « 2 h 10 », « 45 min », « 30 s » : le temps avant une ouverture, sans les secondes au-delà d'une minute.
+  const tnIn = ms => { const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min` : `${s} s`; };
+  // Nom d'un tournoi de la liste (b : une entrée de st.both, ou l'état lui-même) ; n affiché quand il y en a deux.
+  const tnTitle = (b, two) => (b.hard ? (b.kind === 'evening' ? '🌙 <span>Hard mode evening tournament</span>' : '🔥 <span>Hard mode tournament</span>')
+    : b.kind === 'evening' ? `🌙 <span>Evening tournament</span>${two ? ` ${b.n}` : ''}` : `🏆 <span>Tournament</span> ${b.n || 1}`);
   function tnRoundName(r, total) {
     const left = total - r;
     return left === 1 ? 'Final' : left === 2 ? 'Semi-finals' : left === 3 ? 'Quarter-finals' : `Round ${r + 1}`;
@@ -11866,9 +12702,11 @@
   const tnUnit = (st, v) => { const u = tnMode(st).unit; return v === 1 && u !== 'XP' ? u.slice(0, -1) : u; };
   const tnScore = (st, p) => (p.score === undefined || p.score === null ? `${fmt(p.total)} XP` : `${fmt(p.score)} ${tnUnit(st, p.score)}`);
   function stopTournament() { clearTimeout(tnTimer); clearInterval(tnTick); tnTimer = 0; tnTick = 0; }
-  async function loadTournament() {
-    // Mode difficile : son tournoi à lui (which 4, nombres à 10 chiffres), seul.
-    const st = await Online.tourney('view', Mode.hard ? { which: 4 } : tnWhich ? { which: tnWhich } : {});
+  async function loadTournament(day = '', which = tnWhich) {
+    // Mode difficile : ses tournois à lui (matin 4 et soir 6, nombres à 10 chiffres), sans ceux du mode normal. Un choix
+    // fait dans l'autre mode est oublié.
+    const w = which && [4, 6].includes(which) === Mode.hard ? which : 0;
+    const st = await Online.tourney('view', { ...(Mode.hard ? { hard: 1 } : {}), ...(w ? { which: w } : {}), ...(day === 'prev' ? { day: 'prev' } : {}) });
     tnSkew = st.now - Date.now();
     return st;
   }
@@ -11878,21 +12716,28 @@
   async function drawTourneyBanner(slot) {
     if (!slot || !Store.player.name) return;
     try {
-      // Tournoi du soir (Me Cojoni, 2026-10-26) : s'il n'y a rien à faire dans le tournoi par défaut, on regarde celui du soir.
+      // Le tournoi choisi par le serveur (le sien, ou un où l'on peut s'inscrire). S'il n'y a rien à y faire, on regarde
+      // les autres de la liste (soirs 1 et 2, Hard ; Sacha, 2026-11-12) : un seul où l'on peut encore entrer suffit.
       if (!tnBannerCache || Date.now() - tnBannerCache.at > 60000 || tnBannerCache.mode !== Mode.name) {
-        let st = await loadTournament();
-        const idle = s => !(s.phase === 'signup' || (s.phase === 'running' && s.match && s.match.live && !s.match.bye && s.match.me.count < s.rolls));
-        if (idle(st) && st.which !== 3 && !Mode.hard) { const e = await Online.tourney('view', { which: 3 }); if (!idle(e)) st = e; }
-        tnBannerCache = { at: Date.now(), st, mode: Mode.name };
+        let st = await loadTournament('', 0);
+        const live = s => s.phase === 'running' && s.match && s.match.live && !s.match.bye && s.match.me.count < s.rolls;
+        // Inscriptions : rien à faire si l'on est bloqué (déjà dans un autre tournoi du jour, complet) ; moins de 30
+        // tirages : le bandeau reste, il donne envie.
+        const active = s => live(s) || (s.phase === 'signup' && (s.joined || !s.block || s.block === 'rolls'));
+        if (!active(st)) {
+          const alt = (st.both || []).find(b => b.which !== st.which && b.phase === 'signup' && !b.joined && !b.other && b.count < st.max);
+          if (alt) { const e = await loadTournament('', alt.which); if (active(e)) st = e; }
+        }
+        tnBannerCache = { at: Date.now(), st: active(st) ? st : null, mode: Mode.name };
       }
-      const st = tnBannerCache.st, m = st.match;
+      const st = tnBannerCache.st, m = st && st.match;
       let text = '';
-      const md = `<span class="tn-mode-chip">${tnMode(st).name}</span>`;
-      if (st.phase === 'signup' && !st.joined && st.eve) text = `🌙 <b>Evening tournament</b> ${md} · sign up before <span class="mono">${tnHour(st.close)}</span> · <span class="mono">${st.count}/${st.max}</span> players · 🪙 ${fmt(st.prizes.champion)} to win`;
-      else if (st.phase === 'signup' && !st.joined) text = `🏆 <b>${st.hard ? '🔥 Hard mode tournament' : 'Daily tournament'}</b> ${md} · sign up before <span class="mono">${tnHour(st.close)}</span> · <span class="mono">${st.count}/${st.max}</span> players · 🪙 ${fmt(st.prizes.champion)} to win`;
-      else if (st.phase === 'signup' && st.eve) text = `🌙 <b>You're in the evening tournament</b> ${md} · matches start at <span class="mono">${tnHour(st.close)}</span>`;
-      else if (st.phase === 'signup') text = `🏆 <b>${st.hard ? 'You\'re in today\'s hard mode tournament' : 'You\'re in today\'s tournament'}</b> ${md} · matches start at <span class="mono">${tnHour(st.close)}</span>`;
-      else if (st.phase === 'running' && m && m.live && !m.bye && m.me.count < st.rolls) text = `🏆 <b>Your tournament match is ready!</b> ${md} · <span class="mono">${m.me.count}/${st.rolls}</span> rolls`;
+      if (st) {
+        const md = `<span class="tn-mode-chip">${tnMode(st).name}</span>`, name = `<b>${tnTitle(st, (st.both || []).filter(b => b.kind === st.kind).length > 1)}</b>`;
+        if (st.phase === 'signup' && !st.joined) text = `${name} ${md} · <span>sign up before</span> <span class="mono">${tnHourShort(st.close)}</span> · <span class="mono">${st.count}/${st.max}</span> <span>players</span> · 🪙 <span class="mono">${fmt(st.prizes.champion)}</span> <span>to win</span>`;
+        else if (st.phase === 'signup') text = `✓ <b>You're in:</b> ${name} ${md} · <span>matches start at</span> <span class="mono">${tnHourShort(st.close)}</span>`;
+        else if (live(st)) text = `🏆 <b>Your tournament match is ready!</b> ${md} · <span class="mono">${m.me.count}/${st.rolls}</span> <span>rolls</span>`;
+      }
       if (!slot.isConnected) return;
       // Texte dans un seul bloc qui peut passer à la ligne : en morceaux séparés dans le flex, il débordait sur téléphone
       // (+32 px à 390 px, page d'accueil, 2026-10-26).
@@ -11904,27 +12749,40 @@
     const box = $('#d-tourney');
     if (!box) return;
     try {
-      const st = await loadTournament();
+      const st = await loadTournament('', 0);
       if (!$('#d-tourney')) return;
-      const line = st.phase === 'signup' ? `<span>Sign-ups open</span> · <span class="mono">${st.count}/${st.max}</span> · <span>closes at</span> <span class="mono">${tnHour(st.close)}</span>`
+      const line = st.phase === 'soon' ? `<span>Sign-ups open in</span> <span class="mono">${tnIn(st.open - tnClock())}</span> · <span class="mono">${tnHourShort(st.open)}</span>`
+        : st.phase === 'signup' ? `<span>Sign-ups open</span> · <span class="mono">${st.count}/${st.max}</span> · <span>closes at</span> <span class="mono">${tnHourShort(st.close)}</span>`
         : st.phase === 'running' ? `<span>${st.round >= 0 ? tnRoundName(st.round, st.rounds.length) : 'In progress'}</span> · <span class="mono">${st.entrants.length}</span> <span>players</span>`
         : st.phase === 'done' ? `<span>Champion:</span> <b data-no-i18n>${esc(st.result.champion.name)}</b>` : '<span>Cancelled: not enough players</span>';
-      box.innerHTML = `<div class="tn-teaser-text"><b>Daily tournament</b> <span class="tn-mode-chip">${tnMode(st).name}</span><span class="panel-note tn-teaser-line">${line}</span></div><a class="btn" href="#/tournament">${st.joined ? 'My match' : 'Open'}</a>`;
+      const title = st.hard ? (st.kind === 'evening' ? 'Hard mode evening tournament' : 'Hard mode tournament') : st.kind === 'evening' ? 'Evening tournament' : 'Daily tournament';
+      box.innerHTML = `<div class="tn-teaser-text"><b>${title}</b> <span class="tn-mode-chip">${tnMode(st).name}</span><span class="panel-note tn-teaser-line">${line}</span></div><a class="btn" href="#/tournament">${st.joined ? 'My match' : 'Open'}</a>`;
     } catch (err) { box.innerHTML = '<span class="panel-note">Tournament unavailable</span>'; }
+  }
+  // Jeton d'appareil des tournois (Sacha, 2026-11-12 : un compte par appareil et par jour) : 16 hex au hasard, créé une
+  // fois, jamais lié au joueur (il reste après un changement de compte, une déconnexion ou Store.clearRolls), envoyé
+  // seulement avec une inscription. Stockage bloqué : pas de jeton (le serveur laisse passer).
+  function tnDevice() {
+    try {
+      let d = localStorage.getItem('rng-tn-device');
+      if (!/^[0-9a-f]{16}$/.test(d || '')) { d = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('rng-tn-device', d); }
+      return d;
+    } catch (e) { return ''; }
   }
 
   function renderTournament() {
     currentView = 'tournament';
     tnState = null;
+    tnDay = '';
     app.innerHTML = `
       <div class="page page-wide tn-page">
         <h1 class="page-title">🏆 Tournament</h1>
-        <p class="panel-note profile-sub">Three tournaments every day (32 players each). Tournaments 1 and 2: sign up before 12:00 UTC (you can join one of them). Evening tournament: sign up from 12:00 to 18:00 UTC, matches until 06:00 UTC; you can join it too. No need to be online at the same time as your opponent: when one of you rolls, the server also rolls for the other, and anything left is rolled for both at the end of the round. The rules change every day (5 modes in turn). Tournament rolls don't count for XP, leaderboards, quests or coins.</p>
+        <p class="panel-note profile-sub">Every day: two morning and two evening tournaments in Normal mode, and a morning and an evening tournament in Hard mode (32 players each). You can join one Normal and one Hard tournament a day, with one account per device. No need to be online at the same time as your opponent: when one of you rolls, the server also rolls for the other, and anything left is rolled for both at the end of the round. The rules change every day (5 modes in turn). Tournament rolls don't count for XP, leaderboards, quests or coins.</p>
         <div id="tn-body"><div class="empty">Loading…</div></div>
       </div>`;
     const refresh = async () => {
       clearTimeout(tnTimer);
-      try { tnState = await loadTournament(); drawTournament(); }
+      try { const day = tnDay, st = await loadTournament(day); if (day === tnDay) { tnState = st; drawTournament(); } }
       catch (err) { if (!tnState) $('#tn-body').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
       if (currentView === 'tournament' && !document.hidden) tnTimer = setTimeout(refresh, 15000);
     };
@@ -11933,6 +12791,8 @@
       if (currentView !== 'tournament') return stopTournament();
       let due = false;
       document.querySelectorAll('[data-cd]').forEach(el => { const left = Number(el.dataset.cd) - tnClock(); el.textContent = tnCd(left); if (left <= -2000 && left > -3000) due = true; });
+      // « opens in 2 h 10 » (liste des tournois) : même échéance, écrit en heures et minutes.
+      document.querySelectorAll('[data-cdh]').forEach(el => { const left = Number(el.dataset.cdh) - tnClock(); el.textContent = tnIn(left); if (left <= -2000 && left > -3000) due = true; });
       if (due) refresh();
     }, 1000);
     refresh();
@@ -11941,22 +12801,34 @@
   function drawTournament() {
     const st = tnState, body = $('#tn-body');
     if (!st || !body) return;
-    const now = tnClock(), R = st.rounds.length;
+    const now = tnClock(), R = st.rounds.length, prev = tnDay === 'prev';
     const nm = p => `<span class="tn-name" data-no-i18n>${esc(p.name)}</span>`;
     // État du jour
     let status = '';
     // Heures du tournoi regardé, à l'heure du joueur (tournoi du soir : demandé par Me Cojoni, 2026-10-26).
-    const hours = `<p class="panel-note tn-hours">${st.eve ? '🌙 <b>Evening tournament</b>' : `🏆 <b>Tournament ${st.which || 1}</b>`} · <span>Sign-ups</span> <span class="mono">${tnHour(st.open)}–${tnHour(st.close)}</span> · <span>Matches</span> <span class="mono">${tnHour(st.close)}–${tnHour(st.end)}</span> <span>(your time)</span></p>`;
+    const list = st.both || [], two = kind => list.filter(b => b.kind === kind).length > 1;
+    const hours = `<p class="panel-note tn-hours"><b>${tnTitle(st, two(st.kind))}</b> · <span>Sign-ups</span> <span class="mono">${tnHourShort(st.open)} – ${tnHourShort(st.close)}</span> · <span>Matches</span> <span class="mono">${tnHourShort(st.close)} – ${tnHourShort(st.end)}</span> <span>(your time)</span></p>`;
+    // Pourquoi on ne peut pas s'inscrire (Sacha, 2026-11-12) : décidé par le serveur (st.block), ou le dernier refus reçu
+    // pour ce tournoi (un compte par appareil : le jeton ne part qu'à l'inscription, la vue ne le connaît pas).
+    const otherMsg = st.hard ? (st.other === 'evening' ? 'You\'re already in today\'s Hard evening tournament: one Hard tournament a day' : 'You\'re already in today\'s Hard morning tournament: one Hard tournament a day')
+      : st.other === 'evening' ? 'You\'re already in today\'s evening tournament: one tournament a day' : 'You\'re already in today\'s morning tournament: one tournament a day';
+    const why = prev || st.joined ? '' : !Store.player.name || st.block === 'guest' ? '<span>Roll once and pick a player name to join</span>'
+      : st.block === 'other' ? `<span>${otherMsg}</span>` : tnRefusals[st.day] ? `<span>${esc(tnRefusals[st.day])}</span>`
+      : st.block === 'rolls' ? `<span>You need</span> <span class="mono">${st.minRolls}</span> <span>rolls to join</span> (<span class="mono">${fmt(st.myRolls || 0)}/${st.minRolls}</span>)`
+      : st.block === 'full' ? '<span>Full: every place is taken</span>' : '';
+    const whyLine = why ? `<p class="panel-note tn-why">${why}</p>` : '';
     if (st.phase === 'soon') {
       status = `<div class="tn-status"><div><div class="tn-big"><span>Sign-ups open in</span> <span class="mono" data-cd="${st.open}">${tnCd(st.open - now)}</span></div>
-        <div class="panel-note"><span>Free · needs ${st.minRolls} rolls · at least ${st.minPlayers} players</span></div></div></div>`;
+        <div class="panel-note"><span>Free · needs ${st.minRolls} rolls · at least ${st.minPlayers} players</span></div>${st.block === 'other' ? whyLine : ''}</div></div>`;
     } else if (st.phase === 'signup') {
-      const can = Store.player.name && !st.joined && (st.eve || !st.mine) && st.count < st.max;
+      // Le bouton reste visible mais grisé quand on ne peut pas, avec la raison juste en dessous.
+      const can = Store.player.name && !st.joined && !st.block && !tnRefusals[st.day];
       status = `<div class="tn-status">
           <div><div class="tn-big"><span>Sign-ups close in</span> <span class="mono" data-cd="${st.close}">${tnCd(st.close - now)}</span></div>
           <div class="panel-note"><span class="mono">${st.count}/${st.max}</span> · <span>Free · needs ${st.minRolls} rolls · at least ${st.minPlayers} players</span></div></div>
-          ${st.joined ? '<span class="tn-in">✓ You\'re in</span>' : st.mine && !st.eve ? `<span class="tn-in">✓ <span>You're in tournament</span> ${st.mine}</span>` : `<button class="btn-roll small" id="tn-join"${can ? '' : ' disabled'}>${st.count >= st.max ? 'Full' : 'Sign up'}</button>`}
+          ${st.joined ? '<span class="tn-in">✓ You\'re in</span>' : `<button class="btn-roll small" id="tn-join"${can ? '' : ' disabled'}>${st.block === 'full' ? 'Full' : 'Sign up'}</button>`}
         </div>
+        ${whyLine}
         ${st.entrants.length ? `<div class="tn-entrants">${st.entrants.map(e => `<span class="chip${e.me ? ' on' : ''}" data-no-i18n>${esc(e.name)}</span>`).join('')}</div>` : '<p class="panel-note">Nobody yet: be the first!</p>'}`;
     } else if (st.phase === 'running') {
       const r = st.round;
@@ -11966,20 +12838,33 @@
       const res = st.result;
       status = `<div class="tn-podium"><div class="tn-champ">🏆 ${nm(res.champion)}</div>
         <div class="panel-note"><span>Final:</span> ${res.finalist ? nm(res.finalist) : '–'}${res.semis.length ? ` · <span>Semi-finals:</span> ${res.semis.map(nm).join(', ')}` : ''}</div>
-        <div class="panel-note"><span>Next tournament opens in</span> <span class="mono" data-cd="${st.next || st.end}">${tnCd((st.next || st.end) - now)}</span></div></div>`;
+        ${prev ? '' : `<div class="panel-note"><span>Next tournament opens in</span> <span class="mono" data-cd="${st.next || st.end}">${tnCd((st.next || st.end) - now)}</span></div>`}</div>`;
     } else {
       status = `<div class="tn-status"><div><div class="tn-big"><span>Cancelled: fewer than ${st.minPlayers} players signed up</span></div>
-        <div class="panel-note"><span>Next tournament opens in</span> <span class="mono" data-cd="${st.next || st.end}">${tnCd((st.next || st.end) - now)}</span></div></div></div>`;
+        ${prev ? '' : `<div class="panel-note"><span>Next tournament opens in</span> <span class="mono" data-cd="${st.next || st.end}">${tnCd((st.next || st.end) - now)}</span></div>`}</div></div>`;
     }
-    if (st.prev) status += `<p class="panel-note tn-prev"><span>${st.prev.champions && st.prev.champions.length > 1 ? 'Yesterday\'s champions:' : 'Yesterday\'s champion:'}</span> <b data-no-i18n>${esc(st.prev.champion)}</b></p>`;
-    // Les deux tournois du jour : on regarde l'un ou l'autre (inscrit dans l'un, on ne peut pas entrer dans l'autre).
+    if (st.prev && !prev) status += `<p class="panel-note tn-prev"><span>${st.prev.champions && st.prev.champions.length > 1 ? 'Yesterday\'s champions:' : 'Yesterday\'s champion:'}</span> <b data-no-i18n>${esc(st.prev.champion)}</b></p>`;
     status = hours + status;
-    // Le tournoi du soir (3) est à part : on peut y être en plus d'un des deux premiers.
-    // Inscrit au tournoi 1 ou 2 : l'autre tournoi du jour reste fermé (le serveur montre toujours le sien) ; le bouton est
-    // grisé au lieu de ne rien faire au clic (casmicgraything, 2026-10-30).
-    if (st.both) status = `<div class="seg tn-which">${st.both.map(b => `<button data-tn-which="${b.which}" class="${b.which === st.which ? 'on' : ''}"${!b.eve && st.mine && b.which !== st.mine ? ' disabled' : ''}>${b.eve ? '🌙 <span>Evening</span>' : b.hard ? '🔥 <span>Hard mode</span>' : `🏆 <span>Tournament</span> ${b.which}`} <span class="mono">${b.count}/${st.max}</span></button>`).join('')}</div>` + status;
+    // Les tournois du mode, matin puis soir (Sacha, 2026-11-12) : heures d'inscription à l'heure du joueur, état de la
+    // fenêtre (« opens in 2 h 10 »), et un bouton par tournoi pour le regarder. Inscrit dans l'un d'un groupe (1 et 2,
+    // soir 1 et soir 2), l'autre est grisé : le serveur montre toujours le sien (casmicgraything, 2026-10-30).
+    const sched = ['morning', 'evening'].map(kind => {
+      const es = list.filter(b => b.kind === kind);
+      if (!es.length) return '';
+      const e0 = es[0];
+      const state = prev ? '' : e0.phase === 'soon' ? ` · <span>opens in</span> <span class="mono" data-cdh="${e0.open}">${tnIn(e0.open - now)}</span>`
+        : e0.phase === 'signup' ? ` · <b class="tn-open-now">Open now</b>` : e0.phase === 'running' ? ` · <span>matches until</span> <span class="mono">${tnHourShort(e0.end)}</span>` : ' · <span>finished</span>';
+      const label = b => (b.hard ? '🔥 <span>Hard mode</span>' : b.kind === 'evening' ? `🌙 <span>Evening</span> ${b.n}` : `🏆 <span>Tournament</span> ${b.n}`);
+      return `<div class="tn-sched-row">
+        <div class="tn-sched-head"><b>${kind === 'morning' ? '☀️ <span>Morning</span>' : '🌙 <span>Evening</span>'}</b><span class="panel-note"><span>Sign-ups</span> <span class="mono">${tnHourShort(e0.open)} – ${tnHourShort(e0.close)}</span>${state}</span></div>
+        <div class="seg tn-which">${es.map(b => `<button type="button" data-tn-which="${b.which}" class="${b.which === st.which ? 'on' : ''}" aria-pressed="${b.which === st.which}"${!prev && !b.joined && b.other === b.kind ? ' disabled' : ''}>${label(b)} <span class="mono tn-cnt">${b.count}/${st.max}</span>${b.joined ? ' <span class="tn-mine" aria-label="You\'re in">✓</span>' : ''}</button>`).join('')}</div>
+      </div>`;
+    }).join('');
+    if (list.length) status = `<div class="tn-sched">${sched}</div>` + status;
     const mode = tnMode(st);
-    status = `<div class="tn-mode"><span class="tn-mode-label">Today's mode</span><b class="tn-mode-name">${mode.name}</b><span class="panel-note tn-mode-rule">${mode.rule}</span></div>` + status;
+    status = `<div class="tn-mode"><span class="tn-mode-label">${prev ? 'Yesterday\'s mode' : 'Today\'s mode'}</span><b class="tn-mode-name">${mode.name}</b><span class="panel-note tn-mode-rule">${mode.rule}</span></div>` + status;
+    // Aujourd'hui / Hier (idée de kalamy, 2026-11-12) : hier, tous les tableaux finis (tournois 1, 2, du soir, ou Hard).
+    const dayTabs = `<div class="seg tn-day" role="group" aria-label="Day">${[['', 'Today'], ['prev', 'Yesterday']].map(([d, l]) => `<button type="button" data-tn-day="${d}" class="${tnDay === d ? 'on' : ''}" aria-pressed="${tnDay === d}">${l}</button>`).join('')}</div>`;
 
     // Mon match
     let match = '';
@@ -12032,16 +12917,32 @@
       <div><span>🥈</span><b class="mono">🪙 ${fmt(st.prizes.finalist)}</b><span class="panel-note">Finalist</span></div>
       <div><span>🥉</span><b class="mono">🪙 ${fmt(st.prizes.semi)}</b><span class="panel-note">Semi-finalists</span></div></div></div>`;
 
-    body.innerHTML = `<div class="panel">${status}</div>${match}${bracket}${prizes}`;
+    body.innerHTML = `${dayTabs}<div class="panel">${status}</div>${match}${bracket}${prizes}`;
     body.querySelectorAll('[data-tn-which]').forEach(b => b.addEventListener('click', async () => {
       tnWhich = Number(b.dataset.tnWhich);
-      try { tnState = await loadTournament(); drawTournament(); } catch (err) { toast(err.message, 3500, 'error'); }
+      try { const day = tnDay, next = await loadTournament(day); if (day === tnDay) { tnState = next; drawTournament(); } } catch (err) { toast(err.message, 3500, 'error'); }
+    }));
+    body.querySelectorAll('[data-tn-day]').forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.tnDay === tnDay) return;
+      tnDay = b.dataset.tnDay;
+      body.querySelectorAll('[data-tn-day]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+      try { const day = tnDay, next = await loadTournament(day); if (day === tnDay) { tnState = next; drawTournament(); } } catch (err) { toast(err.message, 3500, 'error'); }
     }));
     const join = $('#tn-join');
     if (join) join.addEventListener('click', async () => {
       if (tnBusy) return; tnBusy = true; join.disabled = true;
-      try { tnState = { ...(await Online.tourney('join', { which: tnState.which })), prev: tnState.prev }; toast(tnState.which === 3 ? '✓ Signed up for the evening tournament' : tnState.which === 4 ? '✓ Signed up for the hard mode tournament' : `✓ Signed up for tournament ${tnState.which}`); tnWhich = tnState.which === 3 ? 3 : 0; drawTournament(); }
-      catch (err) { toast(err.message, 3500, 'error'); join.disabled = false; }
+      const asked = tnState;
+      try {
+        tnState = { ...(await Online.tourney('join', { which: asked.which, ...(asked.hard ? { hard: 1 } : {}) })), prev: asked.prev };
+        // Le tournoi où l'on est entré reste affiché (soir 1 plein : soir 2) ; le bandeau de l'accueil est relu.
+        tnWhich = tnState.which; tnBannerCache = null;
+        toast(tnState.hard ? (tnState.kind === 'evening' ? '✓ Signed up for the hard mode evening tournament' : '✓ Signed up for the hard mode tournament') : tnState.kind === 'evening' ? `✓ Signed up for evening tournament ${tnState.n}` : `✓ Signed up for tournament ${tnState.n}`);
+        drawTournament();
+      } catch (err) {
+        toast(err.message, 3500, 'error');
+        // Refus définitif pour aujourd'hui (un par jour, un compte par appareil) : la raison reste sous le bouton.
+        if (err.status === 409) { tnRefusals[asked.day] = err.message; drawTournament(); } else join.disabled = false;
+      }
       finally { tnBusy = false; }
     });
     const rollBtn = $('#tn-roll');
@@ -12137,7 +13038,9 @@
     app.querySelector('.cl-tabs').addEventListener('click', e => { const b = e.target.closest('[data-cltab]'); if (!b) return; clanTab = b.dataset.cltab; drawClanTab(); });
     $('#cl-body').addEventListener('click', onClanClick);
     $('#cl-body').addEventListener('submit', onClanSubmit);
-    clanEmojis = wireEmojis($('#cl-body'), () => $('#cl-text')); // emojis dans le chat du clan (idée de Deadshot, 2026-11-05)
+    clanEmojis = wireEmojis($('#cl-body'), () => $('#cl-text'), async id => { // émotes (idée de Stah, 2026-11-12)
+      try { drawClanChat(await Online.clan('say', { emote: id })); const l = $('#cl-chat'); if (l) l.scrollTop = l.scrollHeight; } catch (err) { clanErr(err); }
+    }); // emojis dans le chat du clan (idée de Deadshot, 2026-11-05)
     if (!Store.player.name) { $('#cl-body').innerHTML = '<div class="empty">Roll once and pick a player name to join a clan.</div>'; return; }
     drawClanTab();
     stopClan();
@@ -12263,7 +13166,7 @@
       <div class="panel">
         <div class="panel-head"><h3 class="panel-title">💬 Clan chat</h3></div>
         <div class="dm-list cl-chat" id="cl-chat" aria-live="polite"><div class="empty">Loading…</div></div>
-        ${emoGridHTML()}<form class="dm-form cl-chatform" id="cl-say">${EMO_BTN}<input class="input" id="cl-text" maxlength="140" placeholder="Message to your clan…" autocomplete="off" aria-label="Message"><button class="btn-roll small">Send</button></form>
+        ${emoGridHTML(true)}<form class="dm-form cl-chatform" id="cl-say">${EMO_BTN}<input class="input" id="cl-text" maxlength="140" placeholder="Message to your clan…" autocomplete="off" aria-label="Message"><button class="btn-roll small">Send</button></form>
       </div>
       <div class="panel">
         <div class="panel-head"><h3 class="panel-title">👥 Members</h3><span class="panel-note" data-no-i18n>${c.members.length}/${c.slots}</span></div>
@@ -12402,7 +13305,7 @@
     const list = $('#cl-chat'); if (!list) return;
     const time = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     clanChatLast = d;
-    const html = d.messages.length ? d.messages.map(x => x.deleted ? `<p class="dm-msg dm-del ${x.me ? 'me' : 'them'}"><i class="dm-del-line">${deletedHTML(x.name, x.me, x.deleted === 'mod')} · ${time(x.t)}</i></p>` : `<p class="dm-msg ${x.me ? 'me' : 'them'}" ${Rx.attrs('clan', x.t)}>${x.me ? '' : `<b class="cl-from" data-no-i18n>${esc(x.name)}${x.role === 'leader' ? ' 👑' : x.role === 'coleader' ? ' 🌟' : x.role === 'officer' ? ' ⭐' : ''}</b>`}<span data-no-i18n>${esc(x.text)}</span>${Rx.row('clan', x.t, x.rx, true)}<i>${time(x.t)}${x.edited ? ' · edited' : ''} · ${Rx.addBtn('clan', x.t)}${x.canEdit ? ` · <button class="dm-report" data-cl="msg-edit" data-t="${x.t}" data-text="${esc(x.text)}">Edit</button>` : ''}${x.canDelete ? ` · <button class="dm-report" data-cl="msg-del" data-t="${x.t}">Delete</button>` : ''}${x.me ? '' : ` · <button class="dm-report" data-cl="msg-report" data-t="${x.t}" title="Report this message to the creator of the game">Report</button>`}</i></p>`).join('') : '<div class="empty">No message yet. Say hi to your clan!</div>';
+    const html = d.messages.length ? d.messages.map(x => x.deleted ? `<p class="dm-msg dm-del ${x.me ? 'me' : 'them'}"><i class="dm-del-line">${deletedHTML(x.name, x.me, x.deleted === 'mod')} · ${time(x.t)}</i></p>` : `<p class="dm-msg ${x.me ? 'me' : 'them'}" ${Rx.attrs('clan', x.t)}>${x.me ? '' : `<b class="cl-from" data-no-i18n>${esc(x.name)}${x.role === 'leader' ? ' 👑' : x.role === 'coleader' ? ' 🌟' : x.role === 'officer' ? ' ⭐' : ''}</b>`}${x.emo ? chatEmoteHTML(x.emo) : `<span data-no-i18n>${esc(x.text)}</span>`}${Rx.row('clan', x.t, x.rx, true)}<i>${time(x.t)}${x.edited ? ' · edited' : ''} · ${Rx.addBtn('clan', x.t)}${x.canEdit ? ` · <button class="dm-report" data-cl="msg-edit" data-t="${x.t}" data-text="${esc(x.text)}">Edit</button>` : ''}${x.canDelete ? ` · <button class="dm-report" data-cl="msg-del" data-t="${x.t}">Delete</button>` : ''}${x.me ? '' : ` · <button class="dm-report" data-cl="msg-report" data-t="${x.t}" title="Report this message to the creator of the game">Report</button>`}</i></p>`).join('') : '<div class="empty">No message yet. Say hi to your clan!</div>';
     if (html === clanChatSig) return;
     const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     clanChatSig = html; list.innerHTML = html;
@@ -12529,10 +13432,10 @@
     GChat.dot(GChat.unread);
   }
 
-  const ROUTES = { chat: renderChat, me: renderMe, clan: renderClan, '': renderHome, gamble: renderGamble, history: renderHistory, stats: renderStats, badges: renderBadges, leaderboard: renderLeaderboard, about: renderAbout, duel: renderDuelHub, tournament: renderTournament, shop: renderShop, friends: renderFriends, owner: renderOwner, ideas: renderIdeas, mod: renderMod, roadmap: renderRoadmap, hall: renderHall };
+  const ROUTES = { winter: renderWinter, chat: renderChat, me: renderMe, clan: renderClan, '': renderHome, gamble: renderGamble, history: renderHistory, stats: renderStats, badges: renderBadges, leaderboard: renderLeaderboard, about: renderAbout, duel: renderDuelHub, tournament: renderTournament, shop: renderShop, friends: renderFriends, owner: renderOwner, ideas: renderIdeas, apply: renderApply, mod: renderMod, roadmap: renderRoadmap, hall: renderHall };
 
   const HOME_TITLE = document.title;
-  const PAGE_TITLES = { shop: 'Shop', duel: 'Duel', tournament: 'Tournament', leaderboard: 'Leaderboard', hall: 'Hall of Fame', gamble: 'Casino', friends: 'Friends', clan: 'Clan', chat: 'Chat', me: 'Profile', badges: 'Badges', stats: 'Stats', history: 'History', about: 'How it works', roadmap: 'Roadmap', ideas: 'Ideas' };
+  const PAGE_TITLES = { shop: 'Shop', duel: 'Duel', tournament: 'Tournament', leaderboard: 'Leaderboard', hall: 'Hall of Fame', gamble: 'Casino', friends: 'Friends', clan: 'Clan', chat: 'Chat', me: 'Profile', badges: 'Badges', stats: 'Stats', history: 'History', about: 'How it works', roadmap: 'Roadmap', ideas: 'Ideas', apply: 'Become an Idea Manager', winter: 'Winter Festival' };
   function route() {
     if (location.hash !== Nav.cur) { Nav.prev = Nav.cur; Nav.cur = location.hash; if (Nav.prev && !/^#\/?player\//.test(Nav.prev)) Nav.base = Nav.prev; }
     Avatars.load();
@@ -12558,7 +13461,7 @@
     tip.hidden = true;
     setLastRoll(Store.rolls[Store.rolls.length - 1]); // Last Roll : hors de l'écran de tirage, le dernier nombre tiré
     const [key, ...rest] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
-    if (key !== 'chat') GChat.undock(); // quitté la page du grand chat : le panneau revient dans son coin, fermé
+    if (key !== 'chat') GChat.undock(); // quitté la page du grand chat : le panneau revient dans son coin (ouvert s'il l'était avant, Fwm 2026-11-12)
     if (key === 'player' && rest.length) renderProfile(decodeURIComponent(rest.join('/')));
     else if (key === 'room' && rest.length) renderRoom(rest[0]);
     else (ROUTES[key] || renderHome)();
@@ -12607,13 +13510,18 @@
   // Musique de fond « Distant Odds » de Phong67 (2026-10-21) : en boucle, très bas, coupée avec le son ou à part dans
   // les réglages. Les navigateurs refusent le son avant une première action du joueur : elle démarre à son premier clic
   // ou sa première touche, et se met en pause quand l'onglet est caché.
+  // Sound volume → Loud monte aussi la musique, du même facteur que les sons (idée de Kag, 2026-11-12 : la musique
+  // restait au même volume). Le gain des sons (Sound.LOUD, 2,4) passe par un compresseur ; ici, 0,03 × 2,4 reste très
+  // loin de la saturation, un simple volume suffit.
   const MUSIC_VOLUME = 0.03;
+  const musicVolume = () => Math.min(1, MUSIC_VOLUME * (Store.settings.loud === 'loud' ? Sound.LOUD || 2.4 : 1));
   const Music = {
     el: null, started: false,
     on: () => Store.settings.music !== 'off' && soundOn(),
     sync() {
+      if (this.el) this.el.volume = musicVolume();
       if (this.started && this.on() && !document.hidden) {
-        if (!this.el) { this.el = new Audio('media/music/distant-odds.mp3'); this.el.loop = true; this.el.volume = MUSIC_VOLUME; }
+        if (!this.el) { this.el = new Audio('media/music/distant-odds.mp3'); this.el.loop = true; this.el.volume = musicVolume(); }
         this.el.play().catch(() => {});
       } else if (this.el) this.el.pause();
     },
@@ -12677,8 +13585,12 @@
     // Tout le reste (relecture, envoi, réactions, réponses, signalements) est le même code. Le 💬 du coin y met le curseur
     // dans le champ ; quitter la page le remet dans son coin, fermé.
     big: false, unread: false,
+    // cornerOpen : le petit panneau était ouvert avant d'aller sur #/chat ; il revient ouvert en quittant la page
+    // (idée de Fwm, 2026-11-12 : le chat reste ouvert d'une page à l'autre).
+    cornerOpen: false,
     dock(slot) {
       const el = this.mount();
+      if (!this.big) this.cornerOpen = this.open;
       slot.appendChild(el); el.classList.add('gc-big'); el.setAttribute('role', 'region'); this.big = true;
       this.show();
     },
@@ -12686,7 +13598,7 @@
       if (!this.big) return;
       this.big = false;
       const el = this.el; el.classList.remove('gc-big'); el.setAttribute('role', 'dialog'); document.body.appendChild(el);
-      this.close();
+      if (this.cornerOpen && !chatOff()) { this.cornerOpen = false; this.show(); } else this.close();
     },
     toggle() { if (this.big) { const i = this.el.querySelector('.gc-input'); if (i) i.focus(); return; } this.open ? this.close() : this.show(); },
     // Règles du chat (idée de hazelfox, 2026-11-11 : des règles plus claires) : courtes, pour des enfants, ouvertes par le
@@ -12769,10 +13681,21 @@
       if (at <= done) return;
       try { localStorage.setItem('gcAtToast', String(at)); } catch (e) { /* stockage bloqué : une bulle par onglet */ }
       const T = x => (window.RNGI18n ? window.RNGI18n.t(x) : x);
-      toast(me.lastBy ? `💬 ${me.lastBy} ${T(me.lastReply ? 'replied to you in the chat' : 'mentioned you in the chat')}` : T('💬 Someone mentioned you in the chat'), 7000, '', () => this.show());
+      // Un appui sur la bulle ouvre le chat ET descend jusqu'au message qui me cite, surligné un instant (idée de We luv u
+      // bee, 2026-11-12). lastAt est l'heure de ce message (ou de sa modification) : voir jumpTo dans drawList.
+      toast(me.lastBy ? `💬 ${me.lastBy} ${T(me.lastReply ? 'replied to you in the chat' : 'mentioned you in the chat')}` : T('💬 Someone mentioned you in the chat'), 7000, '', () => { this.jumpAt = at; if (this.open) this.drawList(); else this.show(); });
+    },
+    // Message qui me cite, à l'heure at : le même t (message envoyé), sinon le dernier qui me cite d'avant at (une mention
+    // ajoutée en modifiant un message garde l'heure de la modification, api/_global.js mentionWrites).
+    jumpAt: 0,
+    mentionRow(at) {
+      const mine = this.msgs.filter(m => m.toMe && !m.gone);
+      const m = mine.find(x => x.t === at) || mine.filter(x => x.t <= at).pop() || mine[mine.length - 1];
+      return m ? this.list().querySelector(`.gc-msg[data-id="${CSS.escape(String(m.id))}"]`) : null;
     },
     // Texte d'un message avec les @pseudo cités surlignés (seulement les joueurs que le serveur a reconnus).
     textHTML(m) {
+      if (m.emo) return chatEmoteHTML(m.emo); // émote (idée de Stah, 2026-11-12)
       const at = (m.at || []).map(n => n.toLowerCase());
       if (!at.length) return esc(m.text);
       return String(m.text).split(/((?:^|(?<=[\s(]))@[\p{L}0-9_.\-']{2,20})/u).map(part => {
@@ -12829,15 +13752,17 @@
       box.innerHTML = this.msgs.length ? this.msgs.map(m => m.gone ? this.goneHTML(m, time) : m.sys ? this.sysHTML(m, me, time, rxCan) : `<div class="gc-msg${m.mine ? ' gc-mine' : ''}${m.toMe ? ' gc-tome' : ''}" data-id="${esc(m.id)}" ${Rx.attrs('gc', m.id)}>
           ${m.re ? this.quoteHTML(m.re) : ''}<p class="gc-line"><span class="gc-side"><time class="gc-time" datetime="${new Date(m.t).toISOString()}" title="${esc(fullDate(m.t))}">${time(m.t)}</time><span class="gc-tools">${rxCan ? Rx.addBtn('gc', m.id, 'gc-more') : ''}${me.can ? '<button class="gc-more" data-gc="reply" aria-label="Reply" title="Reply">↩</button>' : ''}${signed || me.mod ? `<button class="gc-more" data-gc-menu aria-label="Message options" title="Options">⋯</button>` : ''}</span></span><span class="gc-who">${Avatars.html(m.name, 'av-xs')}<a class="player-link gc-name" href="${profileHref(m.name)}">${esc(m.name)}</a>${rbHTML(m.rb)}${supHTML(m)}${m.mod ? '<span class="gc-modtag" title="Chat moderator" aria-label="Chat moderator">🛡️</span>' : ''}${m.best ? `<span class="gc-best mono" data-tier="${esc(m.best.tier)}" title="${m.best.show ? (m.best.h ? 'Showcase number (Hard mode)' : 'Showcase number') : 'Best roll'}">(${m.best.h ? '🔥' : ''}${fmt(m.best.n)})</span>` : ''}${clanTagHTML(m.clan)}${titleHTML(m.title)}<span class="gc-colon" aria-hidden="true">:</span></span> <span class="gc-text" data-no-i18n>${this.textHTML(m)}</span>${m.edited ? ' <span class="gc-edited">edited</span>' : ''}</p>${m.img ? `<img class="gc-img" data-gc-img="${esc(m.id)}" alt="Image" title="Click to enlarge">` : ''}
           ${Rx.row('gc', m.id, rx[m.id], rxCan)}
-          ${this.menu === m.id ? `<div class="gc-actions">${!m.mine && signed ? '<button data-gc="report">🚩 Report</button>' : ''}${m.mine && Date.now() - m.t < (this.editMs || 300000) ? '<button data-gc="edit">✏️ Edit</button>' : ''}${me.mod || m.mine ? (m.mine ? '<button data-gc="delete">🗑️ Delete</button>' : '<button data-gc="delform">🗑️ Delete…</button><button data-gc="muteform">🔇 Mute…</button>') : ''}${this.pinBtn(m, me)}</div>${this.muting === m.id ? this.muteHTML(me, this.muteKind) : ''}` : ''}
+          ${this.menu === m.id ? `<div class="gc-actions">${!m.mine && signed ? '<button data-gc="report">🚩 Report</button>' : ''}${m.mine && !m.emo && Date.now() - m.t < (this.editMs || 300000) ? '<button data-gc="edit">✏️ Edit</button>' : ''}${me.mod || m.mine ? (m.mine ? '<button data-gc="delete">🗑️ Delete</button>' : '<button data-gc="delform">🗑️ Delete…</button><button data-gc="muteform">🔇 Mute…</button>') : ''}${this.pinBtn(m, me)}</div>${this.muting === m.id ? this.muteHTML(me, this.muteKind) : ''}` : ''}
         </div>`).join('') : '<div class="empty">No message yet. Say hi! 👋</div>';
       this.loadPics();
       const again = held && box.querySelector(`.gc-msg[data-id="${this.menu}"]`);
       if (again) box.scrollTop = again.offsetTop - heldY; else if (stick) box.scrollTop = box.scrollHeight;
+      // Bulle de mention touchée (We luv u bee, 2026-11-12) : dès que la liste est là, on va au message et on le surligne.
+      if (this.jumpAt && this.msgs.length) { const row = this.mentionRow(this.jumpAt); this.jumpAt = 0; if (row) this.jump(row.dataset.id); }
     },
     // Silence (demandé par Sacha, 2026-11-01) : durée courte et raison obligatoire, la note est lue seulement sur la page
     // Owner. « Pour toujours » reste au créateur : les modérateurs ne bannissent pas.
-    MUTE_DUR: [['5m', '5 min'], ['10m', '10 min'], ['1h', '1 h'], ['24h', '24 h']],
+    MUTE_DUR: [['5m', '5 min'], ['10m', '10 min'], ['1h', '1 h'], ['24h', '24 h'], ['3d', '3 days'], ['7d', '7 days']], // 3 et 7 jours : Sacha, 2026-11-12
     MUTE_WHY: [['spam', 'Spam or flooding'], ['rude', 'Rude words'], ['mean', 'Mean to someone'], ['personal', 'Personal info'], ['inappropriate', 'Not OK for kids'], ['other', 'Other']],
     // kind = 'delete' : supprimer le message d'un autre joueur demande aussi une raison (Sacha, 2026-11-01), sans durée.
     muteHTML(me, kind = 'mute') {
@@ -12892,7 +13817,7 @@
       if (!p) { box.innerHTML = ''; return; }
       if (!this.pinShut || this.pinShut.id !== p.id) this.pinShut = { id: p.id, on: true };
       const body = p.sys ? `🎉 <b data-no-i18n>${esc(p.name)}</b> <span>rolled</span> <b class="mono" data-no-i18n>${this.group(p.n, p.hard)}</b> ${tierPill(p.tier)}`
-        : `<b class="gc-pin-name" data-no-i18n>${esc(p.name)}</b> <span data-no-i18n>${esc(p.text)}</span>`;
+        : `<b class="gc-pin-name" data-no-i18n>${esc(p.name)}</b> ${p.emo ? chatEmoteHTML(p.emo) : `<span data-no-i18n>${esc(p.text)}</span>`}`;
       box.classList.toggle('shut', this.pinShut.on);
       box.innerHTML = `<span class="gc-pin-ic" aria-hidden="true">📌</span>
         <button type="button" class="gc-pin-body" data-gc-pin-go title="Pinned message"><span class="gc-pin-label">Pinned</span> ${body}</button>
@@ -12947,10 +13872,10 @@
       const keep = foot.querySelector('.gc-input'), draft = keep ? keep.value : '', had = keep && document.activeElement === keep;
       if (me && me.can) {
         foot.innerHTML = `<div class="gc-replying" hidden></div>
-          <div class="gc-emojis" hidden role="group" aria-label="Emoji">${this.EMOJIS.map(e => `<button type="button" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('')}</div>
+          <div class="gc-emojis" hidden role="group" aria-label="Emoji" data-tab="emoji">${emoTabsHTML()}${this.EMOJIS.map(e => `<button type="button" class="emo-e" data-emoji="${e}" aria-label="${e}">${e}</button>`).join('')}${emoteBtnsHTML()}</div>
           <form class="gc-form"><button type="button" class="gc-emo-btn" data-gc-emoji aria-label="Emoji" title="Emoji" aria-expanded="false">😊</button>${me.owner ? '<button type="button" class="gc-emo-btn" data-gc-pic aria-label="Send an image" title="Send an image (only you can, for now)">📷</button><input type="file" accept="image/*" class="gc-pic-file" hidden>' : ''}<textarea class="input gc-input" rows="1" maxlength="${this.max || 200}" placeholder="Write a message… (@name to mention)" aria-label="Write a message" autocomplete="off" enterkeyhint="send"></textarea><button class="btn-roll small gc-send${genClass()}">Send</button></form>`;
         const i = foot.querySelector('.gc-input'); i.value = draft; this.fit(i); if (had) i.focus();
-        this.setReply(this.reply); this.toggleEmoji(this.emojiOpen);
+        this.setReply(this.reply); this.toggleEmoji(this.emojiOpen); emoTab(foot.querySelector('.gc-emojis'), this.emoTab || 'emoji');
         const pic = foot.querySelector('.gc-pic-file'); if (pic) pic.onchange = () => { const f = pic.files && pic.files[0]; pic.value = ''; this.sendPic(f); };
         // Ctrl+V d'une image dans la zone de texte (Sacha, 2026-11-10) : même envoi que le bouton 📷, créateur seulement.
         if (me.owner) i.addEventListener('paste', e => {
@@ -12992,6 +13917,15 @@
           .catch(() => { im.replaceWith(Object.assign(document.createElement('i'), { className: 'gc-gone', textContent: '🖼️ image expired' })); });
       });
     },
+    async sendEmote(id) {
+      if (this.busy) return;
+      this.busy = true;
+      try {
+        const d = await Online.global('gcSend', { emote: id, since: this.last(), del: this.del, ...(this.reply ? { replyTo: this.reply.id } : {}) });
+        this.apply(d); this.list().scrollTop = this.list().scrollHeight; this.setReply(null); this.toggleEmoji(false);
+      } catch (err) { toast(err.status && err.status < 500 ? err.message : 'Unavailable right now, try again', 4500); if (err.status === 403) this.poll(); if (err.status === 404 && this.reply) this.setReply(null); }
+      finally { this.busy = false; }
+    },
     async send() {
       const input = this.el.querySelector('.gc-input'); if (!input || this.busy) return;
       const text = input.value.trim(); if (!text) return;
@@ -13025,6 +13959,9 @@
       if (e.target.closest('[data-gc-rules]')) { this.toggleRules(); return; }
       if (e.target.closest('[data-gc-rules-close]')) { this.toggleRules(false); return; }
       const emo = e.target.closest('[data-emoji]'); if (emo) { this.insertEmoji(emo.dataset.emoji); return; }
+      // Onglet Emotes (idée de Stah, 2026-11-12) : un appui envoie l'émote, en réponse si une réponse est en cours.
+      const tab = e.target.closest('[data-emo-tab]'); if (tab) { this.emoTab = tab.dataset.emoTab; emoTab(this.el.querySelector('.gc-emojis'), this.emoTab); return; }
+      const sendEmo = e.target.closest('[data-emote-send]'); if (sendEmo) { this.sendEmote(sendEmo.dataset.emoteSend); return; }
       if (e.target.closest('[data-gc-emoji]')) { this.toggleEmoji(); return; }
       if (e.target.closest('[data-gc-pic]')) { const f = this.el.querySelector('.gc-pic-file'); if (f) f.click(); return; }
       { const pic = e.target.closest('.gc-img'); if (pic) { pic.classList.toggle('big'); return; } }
@@ -13035,7 +13972,7 @@
       if (b.dataset.gc === 'google') { this.close(); openSettings(); return; }
       const id = b.closest('.gc-msg').dataset.id, t = s => (window.RNGI18n ? window.RNGI18n.t(s) : s);
       // Répondre (idée de Niall, 2026-10-27) : le bandeau montre à qui ; le serveur garde la référence.
-      if (b.dataset.gc === 'reply') { const m = this.msgs.find(x => x.id === id); if (m && !m.sys) this.setReply({ id, name: m.name, text: m.text }); return; }
+      if (b.dataset.gc === 'reply') { const m = this.msgs.find(x => x.id === id); if (m && !m.sys) this.setReply({ id, name: m.name, text: m.emo ? `🎭 ${emoteName(m.emo)}` : m.text }); return; }
       try {
         if (b.dataset.gc === 'pin' || b.dataset.gc === 'unpin') { this.apply(await Online.global(b.dataset.gc === 'pin' ? 'gcPin' : 'gcUnpin', { id })); toast(b.dataset.gc === 'pin' ? 'Pinned' : 'Unpinned'); } else
         // Modifier son message, 5 minutes (idée de daddy finger, 2026-10-26) : le serveur rejoue tous les filtres.
@@ -13057,8 +13994,19 @@
   applyChatOff();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !GChat.open) GChat.peek(); });
   document.addEventListener('visibilitychange', () => { if (GChat.open && !document.hidden) GChat.poll(); });
-  // Changer de page ferme le panneau : il couvrirait la droite de la page (et tout l'écran sur téléphone).
-  window.addEventListener('hashchange', () => GChat.close());
+  // Changer de page ne ferme plus le panneau (idée de Fwm, 2026-11-12 : il fallait le rouvrir à chaque page) : ouvert, il
+  // reste ouvert ; fermé, il reste fermé. Seule exception : sur téléphone (≤ 900 px, le panneau couvre presque tout
+  // l'écran), un lien suivi DEPUIS le chat (pseudo → profil, page Mod) le ferme, sinon la page demandée resterait dessous.
+  document.addEventListener('click', e => {
+    if (GChat.open && !GChat.big && e.target.closest('.gc-panel a[href^="#/"]') && matchMedia('(max-width: 900px)').matches) GChat.close();
+  });
+
+  // Winter Festival (2026-11-12) : l'étiquette « ❄️ Winter Festival reward » d'un objet de la boutique mène à la page du
+  // festival, pas à la route XP (capturé avant les gestionnaires de la boutique).
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-road-go="winter"]')) return;
+    e.stopPropagation(); e.preventDefault(); closeModal(); location.hash = '#/winter';
+  }, true);
 
   // Roue crantée en haut à droite (demandé par Sacha, 2026-10-23) : les réglages, thème compris, à la place des trois boutons de thème.
   $('#gear-btn').addEventListener('click', openSettings);
@@ -13075,7 +14023,7 @@
     if (e.target.closest('[data-gchat]')) { e.preventDefault(); GChat.toggle(); return; }
     if (e.target.closest('[data-fund]')) { e.preventDefault(); openFund(); return; }
     // Aperçu d'un skin demandé hors de la grille du Shop (fenêtre de la cagnotte) ; la grille a son propre écouteur.
-    { const pv = e.target.closest('[data-skin-preview]'); if (pv && !pv.closest('.skin-grid')) { e.preventDefault(); previewSkin(pv.dataset.skinPreview); return; } }
+    { const pv = e.target.closest('[data-skin-preview]'); if (pv && !pv.closest('.skin-grid')) { e.preventDefault(); previewSkin(pv.dataset.skinPreview, Number(pv.dataset.fin) || 0); return; } }
     if (e.target.closest('[data-news]')) { e.preventDefault(); openNews(); return; }
     if (e.target.closest('[data-sess]')) { e.preventDefault(); openSessionModal(); return; }
     if (e.target.closest('[data-intro]')) { e.preventDefault(); openIntro(); return; }
@@ -13234,7 +14182,17 @@
   setTimeout(awayRestore, 1200); // tirages faits onglet caché, page rechargée avant le retour (ann Joe worst gamble, 2026-10-30)
   QuestWatch.sync(true); // état des quêtes du jour, pour annoncer celles qui se terminent ensuite
   // Skin et bouton de tirage choisis sur un autre appareil : on les reprend au chargement (joueurs connus seulement).
-  if (Store.player.name) Online.shop().then(applyShop).catch(() => { /* hors ligne : on garde ce que l'appareil connaît */ });
+  // Hors ligne : on garde ce que l'appareil connaît, et on réessaie après 15 s, 30 s, 1 min, 2 min, 4 min.
+  const loadShop = (wait = 15000) => { if (Store.player.name) Online.shop().then(applyShop).catch(() => { if (wait <= 240000) setTimeout(() => loadShop(wait * 2), wait); }); };
+  loadShop();
+  // signalé par TOONY (2026-11-12) : plus de petit message ni de point rouge sur Social pour les messages d'amis. La
+  // relève des messages (et le temps de jeu, la présence) ne démarrait que si la toute première demande à la boutique
+  // réussissait : un serveur lent au chargement, et plus rien de toute la visite. Elle démarre maintenant seule, et
+  // aussi dès qu'un nouveau joueur choisit son pseudo (watch() ne démarre qu'une fois).
+  Messages.watch();
+  // imaApplied : a postulé comme Idea Manager (2026-11-12) ; le point rouge dira quand la réponse arrive.
+  if (Store.settings.hasSugg || Store.settings.imaApplied) Inbox.watch();
+  Store.onChange(() => { if (Store.player.name && !Messages.timer) Messages.watch(); });
   setInterval(() => HdrCoins.refresh(), 60000); // le solde bouge aussi ailleurs (cadeaux, duels, autre appareil)
   if (Store.player.name) Online.clan('look').then(d => setClanLook(d.look)).catch(() => {}); // aura, fond et émote du clan
   document.addEventListener('visibilitychange', () => { if (!document.hidden) HdrCoins.refresh(); });

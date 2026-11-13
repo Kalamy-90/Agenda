@@ -530,6 +530,8 @@
   // cfg : cols (couleurs), shapes, size [min, max], g (gravité, négative = ça monte), spin, glowc (lueur), ring,
   // live (ce qui vit en continu : rays, grid, chase, bulbs, flashes, arcs, sweep, waves, twinkle, scan),
   // drift (morceaux qui flottent : { rate, from: 'top' | 'bottom' | 'around', vy }), up (jaillit vers le haut), chars.
+  // core (0 à 1, 1 par défaut) : force du flash au centre du nombre à la révélation (fête de l'hiver, 2026-11-12 : à 1,
+  // il cachait les chiffres du milieu pendant l'impact d'un Mythic sur Dreidel et Christmas Stocking).
   const pieces = cfg => env => {
     const { ci, co, w, h, card, q, dark } = env;
     const bits = particles(), rings = timed(), pops = timed(), emit = emitter();
@@ -595,7 +597,7 @@
           co.restore();
         });
         co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
-        pops.run(dt, (f, k) => { dot(co, cfg.glowc, f.x, f.y, f.size * (.6 + 1.1 * outExpo(k)), (1 - k) * .75); dot(co, '#ffffff', f.x, f.y, f.size * .4, (1 - k) * (1 - k) * (dark ? 1 : .6)); });
+        pops.run(dt, (f, k) => { const s = f.big ? cfg.core === undefined ? 1 : cfg.core : 1; dot(co, cfg.glowc, f.x, f.y, f.size * (.6 + 1.1 * outExpo(k)), (1 - k) * .75 * s); dot(co, '#ffffff', f.x, f.y, f.size * .4, (1 - k) * (1 - k) * (dark ? 1 : .6) * s); });
         rings.run(dt, (r, k) => {
           const g = grown(card, r.grow * outCubic(k) * Math.min(card.w, 260) * .3), a = 1 - k;
           roundRect(co, g.x, g.y, g.w, g.h, cfg.square ? 2 : g.r);
@@ -616,7 +618,7 @@
         const p = POWER[tier];
         if (!p) { energy = .05; target = .25; return; }
         for (let i = burst(p, 210 * q, 6); i > 0; i--) { const from = along(card, rnd()), a = Math.atan2(from.y - cy, from.x - cx) + rnd(-.6, .6); bit(from.x, from.y, cfg.up ? a - .5 : a, rnd(90, 240 + 480 * p), { max: rnd(.8, 1.4 + 1.2 * p) * (cfg.life || 1), size: rnd(cfg.size[0], cfg.size[1]) * (1 + .5 * p) }); }
-        pops.add({ x: cx, y: cy, size: card.h * (.25 + 1.1 * p), life: .3 + .3 * p });
+        pops.add({ x: cx, y: cy, size: card.h * (.25 + 1.1 * p), life: .3 + .3 * p, big: true }); // core (0 à 1) : un skin peut adoucir ce flash au centre du nombre
         flash = .25 + 1.1 * p; energy = .8 + .8 * p; target = .35 + .35 * p;
         if (p >= .25) rings.add({ life: .85, grow: .2 + 1.4 * p, width: .6 + p });
         if (p > .55) rings.add({ delay: .14, life: .95, grow: .8 + 1.6 * p, width: .5 + .7 * p });
@@ -5466,6 +5468,331 @@
         for (let i = burst(p, 50 * q, 4); i > 0; i--) leaf(rnd(card.x - 60, card.x + card.w + 60), card.y - rnd(20, 120), { vy: rnd(50, 110) });
         if (p >= .6) fan(Math.round(9 + 6 * p), 2.4, 380 + 140 * p);
         if (p >= 1) setTimeout(() => fan(15, 3, 500), 220);
+      },
+    };
+  });
+
+  // Fête de l'hiver (2026-11-12) : formes partagées par Dreidel et Christmas Stocking, dessinées pleines avec un liseré
+  // (lisibles sur page claire comme sombre).
+  Object.assign(SHAPES, {
+    // pièce en chocolat (gelt) : feuille d'or, un bord en relief, un reflet ; elle se retourne (scaleX), le dos plus sombre
+    gelt(c, p, s) {
+      const f = Math.cos(p.flip + p.life * p.fs);
+      c.scale(Math.max(.08, Math.abs(f)), 1);
+      c.beginPath(); c.arc(0, 0, s, 0, TAU); c.fillStyle = f > 0 ? '#fbbf24' : '#d99a1e'; c.fill();
+      c.strokeStyle = '#92400e'; c.lineWidth = Math.max(.8, s * .14); c.stroke();
+      c.beginPath(); c.arc(0, 0, s * .66, 0, TAU); c.strokeStyle = f > 0 ? '#d97706' : '#b45309'; c.lineWidth = Math.max(.6, s * .1); c.stroke();
+      c.fillStyle = 'rgba(255,251,235,.85)'; c.beginPath(); c.ellipse(-s * .32, -s * .38, s * .3, s * .14, -.6, 0, TAU); c.fill();
+    },
+    // morceau de charbon : un caillou anguleux, une facette plus claire
+    coal(c, p, s) {
+      c.beginPath(); c.moveTo(-s, -s * .3); c.lineTo(-s * .4, -s * .95); c.lineTo(s * .55, -s * .8); c.lineTo(s, -s * .05); c.lineTo(s * .6, s * .85); c.lineTo(-s * .5, s * .9); c.closePath();
+      c.fillStyle = '#1f2328'; c.fill(); c.strokeStyle = '#6b7280'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#4b5563'; c.beginPath(); c.moveTo(-s * .4, -s * .95); c.lineTo(s * .55, -s * .8); c.lineTo(s * .1, -s * .2); c.closePath(); c.fill();
+    },
+    // bonbon emballé : le bonbon rond et les deux bouts tortillés du papier
+    wrapped(c, p, s) {
+      c.fillStyle = p.c2 || '#fef3c7';
+      c.beginPath(); c.moveTo(-s * .8, 0); c.lineTo(-s * 1.7, -s * .6); c.lineTo(-s * 1.7, s * .6); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(s * .8, 0); c.lineTo(s * 1.7, -s * .6); c.lineTo(s * 1.7, s * .6); c.closePath(); c.fill();
+      c.beginPath(); c.arc(0, 0, s, 0, TAU); c.fillStyle = p.c; c.fill(); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = .8; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.65)'; c.beginPath(); c.arc(-s * .35, -s * .35, s * .3, 0, TAU); c.fill();
+    },
+    // mini-chaussette : jambe et pied rouges (ou verts), revers blanc
+    minisock(c, p, s) {
+      c.beginPath(); c.moveTo(-s * .5, -s); c.lineTo(-s * .5, s * .45); c.quadraticCurveTo(-s * .5, s, 0, s); c.lineTo(s * .75, s); c.quadraticCurveTo(s * 1.05, s * .72, s * .75, s * .42); c.lineTo(s * .5, s * .42); c.lineTo(s * .5, -s); c.closePath();
+      c.fillStyle = p.c; c.fill(); c.strokeStyle = 'rgba(60,10,10,.55)'; c.lineWidth = .8; c.stroke();
+      c.fillStyle = '#f8fafc'; c.fillRect(-s * .65, -s * 1.2, s * 1.3, s * .5);
+    },
+  });
+
+  // 🪙 Dreidel (Hanoukka 2026, idée de Jacksonw) — chaque toupie qui se pose laisse un petit cercle de poussière d'argent
+  // autour de sa pointe et un éclat sur sa face. Tirage raté : une pièce en chocolat roule toute seule hors de la table.
+  // Dès Epic, quelques pièces sautent de la table en tournant ; dès Mythic, une pluie de pièces dorées tombe comme des
+  // confettis (plus longue et plus dense au-delà : Celestial, Divine, Godlike). Aucun symbole sur les pièces.
+  const DREIDEL = custom(pieces({ cols: ['#bfdbfe', '#e2e8f0', '#fde68a', '#ffffff'], shapes: ['star', 'spark'], size: [1.1, 2.4], g: 280, spin: 6, up: true, glowc: '#60a5fa', ring: '#fbbf24', drift: { rate: .5, from: 'around' }, core: .3 }), (env, { cx, st }) => {
+    const { co, card, q, dark } = env, rings = timed(), glints = timed(), gelt = particles(), rollers = timed(), emit = emitter();
+    const table = card.y + card.h * .63;
+    let rainFor = 0, rate = 0;
+    const coin = (o) => gelt.add(Object.assign({ g: 260, drag: .35, max: 3.2, size: rnd(4.2, 7), flip: rnd(TAU), fs: rnd(4, 10), rot: rnd(-.5, .5), vr: rnd(-1.5, 1.5) }, o));
+    const roll = () => rollers.add({ life: 2.2, x0: cx + rnd(-card.w * .3, card.w * .1), dir: Math.random() < .5 ? -1 : 1 });
+    env.miss = () => roll();
+    return {
+      frame(t, dt) {
+        co.globalCompositeOperation = 'source-over';
+        rings.run(dt, (r, k) => { const e = outCubic(k); co.globalAlpha = (1 - k) * .75; co.strokeStyle = dark ? '#dbeafe' : '#1d4ed8'; co.lineWidth = .6 + 1.4 * (1 - k); co.beginPath(); co.ellipse(r.x, r.y, r.r * (.35 + e), r.r * .26 * (.35 + e), 0, 0, TAU); co.stroke(); });
+        co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+        glints.run(dt, (g, k) => { const a = Math.sin(Math.PI * k), r = g.s * (.4 + .6 * a); dot(co, '#ffffff', g.x, g.y, r * .35, a); dot(co, dark ? '#bfdbfe' : '#3b82f6', g.x, g.y, r * 1.6, a * .8, 1.4); dot(co, dark ? '#bfdbfe' : '#3b82f6', g.x, g.y, 1.4, a * .8, r * 1.6); });
+        if (st.revealed && rainFor > st.since) for (let n = emit(rate * q, dt); n > 0; n--) coin({ x: rnd(card.x - card.w * .35, card.x + card.w * 1.35), y: card.y - rnd(30, 140), vx: rnd(-25, 25), vy: rnd(50, 120), g: 150, drag: .5, max: 3.6 });
+        co.globalCompositeOperation = 'source-over';
+        gelt.step(dt);
+        // les pièces passent derrière la carte : les chiffres restent devant
+        if (gelt.n) behind(env, () => gelt.each((p, k) => { co.save(); co.translate(p.x, p.y); co.rotate(p.rot + p.vr * p.life); co.globalAlpha = Math.min(1, k * 10, (1 - k) * 3); SHAPES.gelt(co, p, p.size); co.restore(); }));
+        // la pièce qui s'en va en roulant : elle roule sur la table, tombe au bord et disparaît
+        rollers.run(dt, (r, k) => {
+          const edge = r.dir > 0 ? card.x + card.w + 6 : card.x - 6, dist = Math.abs(edge - r.x0), d = Math.min(1, k / .7);
+          const x = r.x0 + r.dir * dist * (d * (2 - d)), over = Math.max(0, k - .7) / .3, y = table - 6 + over * over * 90, s = 6;
+          co.save(); co.translate(x + r.dir * over * 20, y); co.rotate(r.dir * (x - r.x0) / s); co.globalAlpha = Math.min(1, k * 8, (1 - over) * 1.5);
+          co.beginPath(); co.arc(0, 0, s, 0, TAU); co.fillStyle = '#fbbf24'; co.fill(); co.strokeStyle = '#92400e'; co.lineWidth = 1.2; co.stroke();
+          co.fillStyle = '#fef3c7'; co.fillRect(-s * .15, -s * .8, s * .3, s * .5); co.restore();
+        });
+      },
+      lock(p, o) {
+        const tip = p.y + card.h * .34;
+        rings.add({ x: p.x, y: tip, r: card.h * (o.ghost ? .14 : o.last ? .42 : .26), life: o.last ? .6 : .45 });
+        if (!o.ghost) glints.add({ delay: .12, life: .36, x: p.x + card.h * .1, y: p.y - card.h * .1, s: card.h * (o.last ? .3 : .2) });
+      },
+      reveal(tier, p) {
+        const up = ASCEND[tier] || 0;
+        if (!p) { roll(); return; }
+        if (p >= .6) for (let i = Math.round((4 + 10 * p) * q); i > 0; i--) { const a = -Math.PI / 2 + rnd(-.9, .9), v = rnd(220, 380 + 160 * p); coin({ x: cx + rnd(-card.w * .4, card.w * .4), y: table, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 700, drag: .4, max: 1.6 }); }
+        if (p >= 1) { rainFor = 2.6 + 1.2 * up; rate = 24 + 12 * up; }
+      },
+    };
+  });
+  SCENES.dreidel = env => { const s = DREIDEL(env); if (env.miss) s.miss = env.miss; return s; };
+
+  // 🧦 Christmas Stocking (Noël 2026, idée de Kj13) — au moment où la moufle du lutin frappe la chaussette (~0,13 s
+  // après le chiffre, comme le CSS), un « pof » blanc éclate au bout du pied et des brins de fourrure volent. À la
+  // révélation, ce qui tombe des chaussettes dépend du tirage : du charbon pour un tirage raté (un seul morceau pour
+  // Garbage et Land waste), des bonbons emballés dès Common, des étoiles dorées en plus dès Epic, et dès Mythic une pluie
+  // de bonbons, d'étoiles et de mini-chaussettes au-dessus de la carte (plus longue au-delà du Mythic).
+  const STOCKING = custom(pieces({ cols: ['#f8fafc', '#fecaca', '#fef3c7', '#e2e8f0'], shapes: ['drop'], size: [1.2, 2.4], g: 220, drag: 1.4, spin: 3, up: true, glowc: '#9a3412', ring: '#dc2626', drift: { rate: .4, from: 'around' }, core: .3 }), (env, { cx, st }) => {
+    const { co, card, q, dark } = env, pofs = timed(), loot = particles(), emit = emitter();
+    const floor = card.y + card.h * .85, CANDY = ['#dc2626', '#16a34a', '#f59e0b', '#2563eb', '#db2777'], GOLD = ['#fbbf24', '#fde047', '#f59e0b'];
+    let rainFor = 0, rate = 0;
+    const drop = (shape, o) => loot.add(Object.assign({ shape, g: 620, drag: .3, max: 1.8, size: rnd(3.4, 5), rot: rnd(TAU), vr: rnd(-5, 5), c: pick(CANDY), c2: '#fef3c7', bounce: shape === 'coal' }, o));
+    const coal = n => { for (let i = 0; i < n; i++) drop('coal', { x: cx + rnd(-card.w * .38, card.w * .38), y: card.y + card.h * rnd(.2, .45), vx: rnd(-40, 40), vy: rnd(-60, 0), size: rnd(4, 6), max: 2.2, vr: rnd(-3, 3) }); };
+    env.miss = () => coal(1);
+    return {
+      frame(t, dt) {
+        co.globalCompositeOperation = 'source-over';
+        // le « pof » : une étoile blanche cernée de rouge qui éclate puis rétrécit
+        pofs.run(dt, (f, k) => {
+          const s = f.s * (k < .25 ? outCubic(k / .25) * 1.2 : 1.2 - .7 * (k - .25) / .75);
+          co.save(); co.translate(f.x, f.y); co.rotate(f.rot); co.globalAlpha = k < .25 ? 1 : (1 - k) / .75;
+          co.beginPath(); for (let i = 0; i < 14; i++) { const r = i % 2 ? s * .45 : s, a = (i * Math.PI) / 7; co.lineTo(Math.cos(a) * r, Math.sin(a) * r); } co.closePath();
+          co.fillStyle = '#fffbeb'; co.fill(); co.strokeStyle = '#dc2626'; co.lineWidth = 1.4; co.stroke(); co.restore();
+        });
+        if (st.revealed && rainFor > st.since) for (let n = emit(rate * q, dt); n > 0; n--) {
+          const r = Math.random(), x = rnd(card.x - card.w * .35, card.x + card.w * 1.35), y = card.y - rnd(30, 140);
+          if (r < .5) drop('wrapped', { x, y, vx: rnd(-20, 20), vy: rnd(40, 110), g: 160, max: 3.4, size: rnd(3.6, 5.2) });
+          else if (r < .8) drop('star', { x, y, vx: rnd(-20, 20), vy: rnd(40, 110), g: 160, max: 3.4, size: rnd(3.4, 5), c: pick(GOLD), vr: rnd(-3, 3) });
+          else drop('minisock', { x, y, vx: rnd(-20, 20), vy: rnd(40, 100), g: 140, max: 3.6, size: rnd(5, 7), c: pick(['#dc2626', '#16a34a']), vr: rnd(-2, 2) });
+        }
+        loot.step(dt);
+        // le charbon rebondit une fois sur l'établi, puis glisse ; il reste devant la carte (il tombe dans l'atelier)
+        loot.each(p => { if (p.bounce && p.y > floor && p.vy > 0) { p.y = floor; p.vy *= -.35; p.vx *= .6; p.vr *= .5; if (Math.abs(p.vy) < 30) { p.vy = 0; p.g = 0; } } });
+        const draw = front => (p, k) => {
+          if (!p.bounce !== !front) return;
+          co.save(); co.translate(p.x, p.y); co.rotate(p.rot + p.vr * p.life); co.globalAlpha = Math.min(1, k * 10, (1 - k) * 3); co.fillStyle = p.c;
+          SHAPES[p.shape](co, p, p.size); if (p.shape === 'star' && dark) { co.globalCompositeOperation = 'lighter'; dot(co, '#fde68a', 0, 0, p.size * 2.4, .35); }
+          co.restore(); co.globalCompositeOperation = 'source-over';
+        };
+        // bonbons, étoiles et mini-chaussettes passent derrière la carte : les chiffres restent devant
+        if (loot.n) { behind(env, () => loot.each(draw(false))); loot.each(draw(true)); }
+      },
+      lock(p, o) { if (!o.ghost) pofs.add({ delay: .1, life: .32, x: p.x + card.h * .14, y: p.y + card.h * .25, s: card.h * (o.last ? .15 : .12), rot: rnd(TAU) }); },
+      reveal(tier, p) {
+        const up = ASCEND[tier] || 0;
+        if (!p) { coal(3 + Math.round(2 * Math.random())); return; }
+        for (let i = burst(p, 34 * q, 5); i > 0; i--) { const a = -Math.PI / 2 + rnd(-1, 1), v = rnd(160, 300 + 220 * p); drop('wrapped', { x: cx + rnd(-card.w * .4, card.w * .4), y: card.y + card.h * .35, vx: Math.cos(a) * v, vy: Math.sin(a) * v }); }
+        if (p >= .6) for (let i = Math.round((5 + 12 * p) * q); i > 0; i--) { const a = -Math.PI / 2 + rnd(-1.1, 1.1), v = rnd(200, 360 + 200 * p); drop('star', { x: cx + rnd(-card.w * .4, card.w * .4), y: card.y + card.h * .35, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: pick(GOLD) }); }
+        if (p >= 1) { rainFor = 2.4 + 1.2 * up; rate = 26 + 12 * up; }
+      },
+    };
+  });
+  SCENES.stocking = env => { const s = STOCKING(env); if (env.miss) s.miss = env.miss; return s; };
+
+  // 🎄 Christmas Tree (Noël 2026, idée d'Arlo, 2026-11-10) — le CSS (.skin-xmastree) dessine le sapin, ses guirlandes
+  // éteintes et allumées selon la rareté, l'étoile et la lune ; ici, la lumière qui vit. Les ampoules sont aux mêmes
+  // places que les tuiles du CSS (3 par tuile de 0,9 em, rangées à 0,36 / 0,98 / 1,58 em, centrées, dans la forme du
+  // sapin). Pendant le tirage, on « teste » les guirlandes : une ampoule s'allume un instant ici ou là, de plus en plus
+  // souvent avant le dernier chiffre. Chaque ornement posé fait tomber deux paillettes dorées. À la révélation, chaque
+  // ampoule allumée s'embrase quand l'allumage du CSS (du pied vers la cime, 0,7 s) passe sur elle, puis elles
+  // scintillent tour à tour ; dès Epic, l'étoile s'allume au sommet (éclair, rayons qui tournent, poussière d'or) ; dès
+  // Mythic, une pluie de paillettes tombe de l'étoile ; en mode difficile, dès Epic, la pleine lune rayonne. Un Trash :
+  // une ampoule grille (étincelles et fumée).
+  SCENES.xmastree = custom(pieces({ cols: ['#fde68a', '#fbbf24', '#fffbeb', '#f59e0b'], shapes: ['star', 'spark'], size: [1.2, 2.6], g: 160, drag: 1.4, spin: 4, up: true, life: 1.2, glowc: '#fbbf24', ring: '#fde68a', drift: { rate: .4, from: 'around' } }), (env, { cx, st }) => {
+    const { ci, co, w, h, card, q, dark, el } = env, flares = timed(), dust = particles(), smoke = particles(), rays = timed(), emit = emitter();
+    const TIERS = [[40, 100, 8, 592], [20, 72, 110, 490], [4, 44, 215, 385]]; // comme le SVG du CSS (y en %, x sur 600)
+    const ROWS = [[.36, ['#ffd447', '#ff4b4b', '#5aa2ff']], [.98, ['#ff4b4b', '#4ade80', '#ffd447']], [1.58, ['#5aa2ff', '#ffd447', '#ff6fc0']]];
+    const wireY = x => { const t = x / 78; return (1 - t) ** 2 * 7 + 2 * (1 - t) * t * 19 + t * t * 7; };
+    const inTree = (x, y, W, H) => TIERS.some(([a, b, l, r]) => { const yy = (y / H) * 100; return yy >= a && yy <= b + 4 && Math.abs((x / W) * 600 - 300) <= ((r - l) / 2) * (yy - a) / (b - a) - 4; });
+    let lit = 0, star = 0, moon = 0, starAt = -1, t0 = 0, now = 0, fs = 0, list = null;
+    // les ampoules, en pixels du canvas intérieur (la carte peut rétrécir quand les zéros de tête s'effacent)
+    const bulbs = () => {
+      const W = el.clientWidth || w, H = el.clientHeight || h, size = parseFloat(getComputedStyle(el).fontSize) || 40;
+      if (list && size === fs && list.W === W) return list;
+      fs = size; list = []; list.W = W;
+      const tw = .9 * fs, th = .42 * fs, off = ((W - tw) / 2) % tw - tw, sx = w / W, sy = h / H;
+      ROWS.forEach(([top, cols], r) => {
+        for (let x0 = off; x0 < W; x0 += tw) [13, 39, 65].forEach((bx, i) => {
+          const x = x0 + (bx / 78) * tw, y = top * fs + ((wireY(bx) + 9) / 36) * th;
+          if (x > 2 && x < W - 2 && inTree(x, y, W, H)) list.push({ x: x * sx, y: y * sy, r, c: cols[i] });
+        });
+      });
+      return list;
+    };
+    const starPos = () => ({ x: cx, y: card.y + (el.clientTop || 2) + (.377 * (fs || 40)) });
+    const moonPos = () => ({ x: card.x + (el.clientLeft || 2) + .58 * (fs || 40), y: card.y + (el.clientTop || 2) + .4 * (fs || 40) });
+    const flare = (b, delay, life, k = 1) => flares.add({ b, delay, life, k });
+    return {
+      frame(t, dt) {
+        now = t;
+        const B = bulbs();
+        // pendant le tirage : des ampoules qui s'allument un instant (on teste les guirlandes)
+        if (!st.revealed && B.length) for (let n = emit((1.2 + 5 * Math.max(0, st.heat - .3)) * q, dt); n > 0; n--) flare(pick(B), 0, rnd(.12, .3), .8);
+        // après : les ampoules allumées scintillent tour à tour
+        if (st.revealed && lit && B.length) for (let n = emit((1.5 + 3 * star) * q, dt); n > 0; n--) { const b = pick(B); if (b.r >= 3 - lit) flare(b, 0, rnd(.35, .7), .7); }
+        ci.globalCompositeOperation = 'lighter';
+        flares.run(dt, (f, k) => { const a = Math.sin(Math.PI * k) * f.k, s = fs || 40; dot(ci, f.b.c, f.b.x, f.b.y, s * .26, a * .9); dot(ci, '#ffffff', f.b.x, f.b.y, s * .06, a); });
+        ci.globalCompositeOperation = 'source-over';
+        // l'étoile : éclair, puis une lueur qui respire et des rayons qui tournent lentement
+        const S = starPos(), since = starAt < 0 ? -1 : t - starAt;
+        if (star && since >= 0) {
+          const on = clamp(since / .12), boom = Math.max(0, 1 - since / .6);
+          co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+          godrays(co, dark ? '#fde68a' : '#f59e0b', S.x, S.y, 8 + 4 * moon, card.h * .12, card.h * (.55 + .5 * star + .9 * boom), t * .35, card.h * .07, on * (dark ? .32 : .22) * (.8 + .2 * Math.sin(t * 2.4)));
+          // (petit et bref : l'éclair passait sur les chiffres du milieu au premier film)
+          dot(co, '#fbbf24', S.x, S.y, card.h * (.24 + .05 * Math.sin(t * 3) + .3 * boom), on * (dark ? .38 : .26) + boom * .3);
+          if (boom > 0) dot(co, '#ffffff', S.x, S.y, card.h * .2 * boom, boom * .8);
+          co.globalCompositeOperation = 'source-over';
+          if (star > 1 && since < 2.6 + 1.2 * st.p) for (let n = emit(26 * q, dt); n > 0; n--) dust.add({ x: S.x + rnd(-8, 8), y: S.y, vx: rnd(-1, 1) * card.w * .35, vy: rnd(-40, 30), g: 140, drag: 1.2, max: rnd(1.4, 2.4), size: rnd(1.2, 2.4), c: pick(['#fde68a', '#fbbf24', '#fffbeb']), ph: rnd(TAU) });
+        }
+        // la pleine lune du mode difficile (le CSS la dessine, on la fait rayonner)
+        if (moon) { const M = moonPos(); co.globalCompositeOperation = dark ? 'lighter' : 'source-over'; dot(co, '#fef9c3', M.x, M.y, card.h * (.35 + .05 * Math.sin(t * 1.7)), dark ? .5 : .3); co.globalCompositeOperation = 'source-over'; }
+        dust.step(dt);
+        co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+        dust.each((d, k) => { const x = d.x + Math.sin(d.life * 3 + d.ph) * 6, a = Math.min(1, (1 - k) * 2.5) * (.5 + .5 * Math.abs(Math.sin(d.life * 8 + d.ph))); dot(co, d.c, x, d.y, d.size * 2.4, a * .7); co.globalAlpha = a; co.fillStyle = dark ? '#fffbeb' : '#b45309'; co.fillRect(x - d.size * .4, d.y - d.size * .4, d.size * .8, d.size * .8); });
+        co.globalCompositeOperation = 'source-over';
+        smoke.step(dt);
+        smoke.each((s, k) => dot(co, dark ? '#cbd5e1' : '#64748b', s.x, s.y, s.size * (1 + 2 * k), (1 - k) * .35));
+      },
+      lock(p, o) {
+        if (o.ghost) return;
+        for (let i = 0; i < (o.last ? 4 : 2); i++) dust.add({ x: p.x + rnd(-card.h * .15, card.h * .15), y: p.y + card.h * .1, vx: rnd(-20, 20), vy: rnd(10, 40), g: 90, drag: 1, max: rnd(.9, 1.4), size: rnd(1, 1.8), c: '#fde68a', ph: rnd(TAU) });
+      },
+      reveal(tier, p) {
+        const B = bulbs();
+        t0 = now;
+        lit = p >= .42 ? 3 : p >= .25 ? 2 : p > 0 ? 1 : 0;
+        if (!p) { // Trash : une ampoule du bas grille
+          const low = B.filter(b => b.r === 2), b = low.length ? pick(low) : null;
+          if (b) { const x = card.x + (el.clientLeft || 2) + b.x, y = card.y + (el.clientTop || 2) + b.y; flare(b, .25, .18, 1.4);
+            setTimeout(() => { for (let i = 0; i < 9; i++) dust.add({ x, y, vx: rnd(-80, 80), vy: rnd(-120, -20), g: 420, drag: .5, max: rnd(.3, .6), size: rnd(.8, 1.4), c: '#fb923c', ph: 0 }); for (let i = 0; i < 4; i++) smoke.add({ x: x + rnd(-3, 3), y, vx: rnd(-6, 6), vy: rnd(-26, -14), max: rnd(.9, 1.4), size: card.h * .05 }); }, 420); }
+          return;
+        }
+        // chaque ampoule allumée s'embrase quand l'allumage du CSS (0,08 s puis 0,7 s, du bas vers le haut) passe sur elle
+        for (const b of B) if (b.r >= 3 - lit) flare(b, .08 + .7 * (1 - b.y / h) * .95, .55, 1.3);
+        if (p >= .62) { star = p >= 1 ? 2 + (ASCEND[tier] || 0) : 1; starAt = now + .8; }
+        moon = p >= .62 && root.document && document.documentElement.classList.contains('mode-hard') ? 1 : 0;
+      },
+    };
+  });
+
+  // 🍬 Candy Cane (Noël 2026, idée de Jguz01, 2026-11-10) — le CSS (.skin-candycane) fait les chiffres en sucre d'orge, les
+  // pastilles de menthe qui tournent et le cadre rayé ; ici : chaque chiffre posé fait jaillir une petite gerbe de sucre
+  // (éclats blancs et rouges) et un flocon ; à la révélation, une bourrasque de neige, plus forte selon la rareté ; dès
+  // Rare, des pastilles de menthe et de petites cannes tombent autour de la carte ; dès Mythic, une grande pastille de
+  // menthe tourne derrière la carte (visible autour d'elle seulement : les chiffres restent devant). Un Trash : une canne
+  // tombe et se casse en deux.
+  const peppermint = (c, r, rot, a = 1) => {
+    c.save(); c.globalAlpha = a; c.rotate(rot);
+    c.fillStyle = '#fff9f5'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+    c.fillStyle = '#e11d2e';
+    for (let i = 0; i < 8; i++) { const a0 = (i * TAU) / 8; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(Math.cos(a0 + .55) * r * .5, Math.sin(a0 + .55) * r * .5, Math.cos(a0 + .1) * r, Math.sin(a0 + .1) * r); c.arc(0, 0, r, a0 + .1, a0 + .42); c.quadraticCurveTo(Math.cos(a0 + .85) * r * .5, Math.sin(a0 + .85) * r * .5, 0, 0); c.fill(); }
+    c.strokeStyle = 'rgba(127,13,23,.6)'; c.lineWidth = Math.max(.8, r * .08); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(-r * .35, -r * .38, r * .32, r * .18, -.6, 0, TAU); c.fill();
+    c.restore();
+  };
+  const cane = (c, s, half = 0) => { // une petite canne : la crosse en haut ; half 1 = le haut seul, 2 = le bas seul
+    c.lineCap = 'round';
+    const path = () => { c.beginPath(); if (half !== 1) { c.moveTo(0, s * 2.2); c.lineTo(0, half === 2 ? s * .2 : -s * .6); } if (half !== 2) { if (half === 1) c.moveTo(0, s * .3); c.lineTo(0, -s * .6); c.arc(s * .7, -s * .6, s * .7, Math.PI, 0); c.lineTo(s * 1.4, -s * .2); } };
+    c.strokeStyle = '#7f0d17'; c.lineWidth = s * .78; path(); c.stroke();
+    c.strokeStyle = '#fff9f5'; c.lineWidth = s * .56; path(); c.stroke();
+    c.setLineDash([s * .32, s * .32]); c.strokeStyle = '#e11d2e'; path(); c.stroke(); c.setLineDash([]);
+  };
+  SCENES.candycane = custom(pieces({ cols: ['#ffffff', '#e11d2e', '#fecdd3', '#ffffff'], shapes: ['sprinkle', 'square', 'star'], size: [1.2, 2.6], g: 620, spin: 7, up: true, glowc: '#fecdd3', ring: '#e11d2e', drift: { rate: .5, from: 'around' } }), (env, { cx, cy, st }) => {
+    const { co, card, q, dark } = env, snow = particles(), sweets = particles(), wheel = timed(), emit = emitter();
+    const SNOW = dark ? '#f8fafc' : '#93c5fd';
+    const flake = (x, y, o = {}) => snow.add(Object.assign({ x, y, vx: rnd(-20, 20), vy: rnd(20, 60), max: rnd(1.6, 2.8), size: rnd(1, 2.4), ph: rnd(TAU) }, o));
+    const sweet = (x, y, o = {}) => sweets.add(Object.assign({ x, y, vx: rnd(-30, 30), vy: rnd(60, 160), g: 260, drag: .2, max: rnd(1.6, 2.4), size: rnd(4, 7), rot: rnd(TAU), vr: rnd(-5, 5), kind: Math.random() < .55 ? 'mint' : 'cane' }, o));
+    return {
+      frame(t, dt) {
+        // la grande pastille derrière la carte (Mythic+) : dessinée partout sauf sur la carte
+        wheel.run(dt, (W, k) => {
+          const a = Math.min(1, k * 6, (1 - k) * 2.5) * (dark ? .9 : .75), R = Math.max(card.w * .6, card.h * 1.3) * (1 + .08 * outCubic(k));
+          // (pas roundRect ici : il commence un nouveau chemin et la découpe ne gardait que la carte, au premier film)
+          co.save(); co.beginPath(); co.rect(0, 0, env.W, env.H); co.rect(card.x - 1, card.y - 1, card.w + 2, card.h + 2); co.clip('evenodd');
+          co.translate(cx, cy); peppermint(co, R, -t * (1.2 + .4 * W.up) - k * 2, a * .5); co.restore();
+          // et jamais sur la rareté, l'XP et les pièces écrites sous la carte (vu au deuxième film)
+          clearUnder(env, 1);
+        });
+        if (st.revealed && st.p >= .42 && st.since < 1.2 + 2.2 * st.p) for (let n = emit((6 + 22 * st.p) * q, dt); n > 0; n--) sweet(rnd(card.x - 110, card.x + card.w + 110), card.y - rnd(40, 120));
+        snow.step(dt); sweets.step(dt);
+        co.globalCompositeOperation = 'source-over';
+        snow.each((s, k) => { co.globalAlpha = Math.min(1, k * 6, (1 - k) * 3) * .9; co.fillStyle = SNOW; co.beginPath(); co.arc(s.x + Math.sin(s.life * 2 + s.ph) * 5, s.y, s.size, 0, TAU); co.fill(); });
+        sweets.each((s, k) => {
+          // devant la carte, les bonbons s'effacent à moitié (les chiffres restent le plus lisible)
+          const over = s.x > card.x && s.x < card.x + card.w && s.y > card.y && s.y < card.y + card.h, a = Math.min(1, (1 - k) * 3) * (over ? .35 : 1);
+          co.save(); co.translate(s.x, s.y); co.rotate(s.rot + s.vr * s.life);
+          if (s.kind === 'mint') peppermint(co, s.size, 0, a); else { co.globalAlpha = a; cane(co, s.size * .9, s.half || 0); }
+          co.restore();
+        });
+        co.globalAlpha = 1;
+      },
+      lock(p, o) { if (!o.ghost) for (let i = 0; i < (o.last ? 6 : 3); i++) flake(p.x + rnd(-15, 15), p.y - card.h * .3, { vx: rnd(-40, 40), vy: rnd(-60, -10), g: 60, max: rnd(.8, 1.3) }); },
+      reveal(tier, p) {
+        if (!p) { // Trash : une canne tombe sur la carte et se casse en deux
+          const x = cx + rnd(-card.w * .3, card.w * .3);
+          sweet(x, card.y - 60, { kind: 'cane', vx: 0, vy: 40, vr: .6, rot: .2, size: 8, max: .55, g: 900 });
+          setTimeout(() => { sweet(x - 4, card.y, { kind: 'cane', half: 1, vx: -60, vy: -120, vr: -6, size: 8, max: 1.1, g: 900 }); sweet(x + 4, card.y, { kind: 'cane', half: 2, vx: 60, vy: -100, vr: 5, size: 8, max: 1.1, g: 900 }); }, 520);
+          return;
+        }
+        for (let i = burst(p, 90 * q, 8); i > 0; i--) flake(rnd(card.x - 60, card.x + card.w + 60), card.y - rnd(0, 80), { vx: rnd(-90, 90) * (1 + p), vy: rnd(30, 90) });
+        if (p >= 1) wheel.add({ delay: .1, life: 3 + 1.5 * (ASCEND[tier] || 0), up: ASCEND[tier] || 0 });
+      },
+    };
+  });
+
+  // 🎅 Santa Hats (Noël 2026, idée d'Idkwhatnamemyself, 2026-11-10) — le CSS (.skin-santahat) fait les chiffres en peluche
+  // et leurs bonnets ; ici : chaque bonnet soulevé lâche une bouffée de fourrure blanche ; à la révélation, des flocons de
+  // fourrure et de neige ; dès Epic, des clochettes dorées jaillissent ; dès Mythic, une pluie de bonnets tombe en
+  // tournoyant autour de la carte. Un Trash : un petit soupir de fumée grise.
+  const santaHat = (c, s, gold) => {
+    c.fillStyle = '#d72632'; c.beginPath(); c.moveTo(-s, s * .5); c.bezierCurveTo(-s * .8, -s * .5, 0, -s * 1.3, s * .6, -s * 1.1); c.bezierCurveTo(s * 1, -s * .9, s * 1.1, -s * .5, s * 1.1, -s * .3); c.bezierCurveTo(s * .7, -s * .6, s * .4, -s * .2, s * .8, s * .5); c.closePath(); c.fill();
+    c.fillStyle = gold ? '#fde68a' : '#fdfbf5'; roundRect(c, -s * 1.15, s * .3, s * 2.1, s * .55, s * .27); c.fill();
+    c.beginPath(); c.arc(s * 1.12, -s * .32, s * .3, 0, TAU); c.fill();
+  };
+  const bell = (c, s) => {
+    c.fillStyle = '#fbbf24'; c.beginPath(); c.moveTo(-s, s * .7); c.quadraticCurveTo(-s * .8, -s, 0, -s); c.quadraticCurveTo(s * .8, -s, s, s * .7); c.closePath(); c.fill();
+    c.fillStyle = '#b45309'; c.beginPath(); c.arc(0, s * .8, s * .28, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(-s * .45, -s * .5, s * .22, s * .8);
+  };
+  SCENES.santahat = custom(pieces({ cols: ['#ffffff', '#fdfbf5', '#e8323c', '#f1ede0'], shapes: ['drop', 'drop', 'star'], size: [1.4, 3], g: 220, drag: 1.6, spin: 3, up: true, life: 1.1, glowc: '#ffffff', ring: '#e8323c', drift: { rate: .4, from: 'around' } }), (env, { cx, st }) => {
+    const { co, card, q, dark } = env, fluff = particles(), hats = particles(), bells = particles(), sigh = particles(), emit = emitter();
+    const puff = (x, y, n, sp) => { for (let i = 0; i < n; i++) fluff.add({ x: x + rnd(-6, 6), y, vx: rnd(-sp, sp), vy: rnd(-sp * 1.2, -sp * .2), g: 40, drag: 2, max: rnd(.7, 1.3), size: rnd(2, 4.2), ph: rnd(TAU) }); };
+    return {
+      frame(t, dt) {
+        if (st.revealed && st.p >= 1 && st.since < 2.4 + 1.2 * st.p) for (let n = emit(12 * q, dt); n > 0; n--) hats.add({ x: rnd(card.x - 100, card.x + card.w + 100), y: card.y - rnd(40, 110), vx: rnd(-20, 20), vy: rnd(50, 110), g: 60, drag: .3, max: rnd(2, 2.8), size: rnd(6, 10), rot: rnd(-.6, .6), vr: rnd(-2.5, 2.5), ph: rnd(TAU), gold: Math.random() < .35 });
+        fluff.step(dt); hats.step(dt); bells.step(dt); sigh.step(dt);
+        co.globalCompositeOperation = 'source-over';
+        fluff.each((f, k) => { co.globalAlpha = Math.min(1, (1 - k) * 2.5) * .95; co.fillStyle = dark ? '#ffffff' : '#e7e2d3'; co.beginPath(); co.arc(f.x + Math.sin(f.life * 4 + f.ph) * 3, f.y, f.size * (1 - .3 * k), 0, TAU); co.fill(); });
+        sigh.each((s, k) => dot(co, dark ? '#cbd5e1' : '#64748b', s.x, s.y, s.size * (1 + 1.5 * k), (1 - k) * .4));
+        bells.each((b, k) => { co.save(); co.translate(b.x, b.y); co.rotate(Math.sin(b.life * 14) * .5 * (1 - k)); co.globalAlpha = Math.min(1, (1 - k) * 3); bell(co, b.size); co.restore(); if (dark) { co.globalCompositeOperation = 'lighter'; dot(co, '#fbbf24', b.x, b.y, b.size * 3, (1 - k) * .4); co.globalCompositeOperation = 'source-over'; } });
+        hats.each((hh, k) => {
+          const over = hh.x > card.x && hh.x < card.x + card.w && hh.y > card.y && hh.y < card.y + card.h;
+          co.save(); co.translate(hh.x + Math.sin(hh.life * 2.2 + hh.ph) * 12, hh.y); co.rotate(hh.rot + Math.sin(hh.life * 2.2 + hh.ph) * .5); co.globalAlpha = Math.min(1, k * 8, (1 - k) * 3) * (over ? .35 : 1); santaHat(co, hh.size, hh.gold); co.restore();
+        });
+        co.globalAlpha = 1;
+      },
+      // la bouffée part au moment où le bonnet est soulevé (vers 0,2 s de sht-lift)
+      lock(p, o) { if (!o.ghost) setTimeout(() => puff(p.x, p.y - card.h * .32, o.last ? 9 : 5, o.last ? 70 : 45), 150); },
+      reveal(tier, p) {
+        if (!p) { for (let i = 0; i < 5; i++) sigh.add({ x: cx + rnd(-card.w * .3, card.w * .3), y: card.y + card.h * .2, vx: rnd(-5, 5), vy: rnd(-25, -12), max: rnd(1, 1.5), size: card.h * .06 }); return; }
+        for (let i = burst(p, 40 * q, 6); i > 0; i--) puff(rnd(card.x, card.x + card.w), card.y + rnd(0, card.h * .3), 1, 90 + 140 * p);
+        if (p >= .62) for (let i = Math.round((4 + 8 * p + 3 * (ASCEND[tier] || 0)) * q); i > 0; i--) { const a = -Math.PI / 2 + rnd(-1.1, 1.1), v = rnd(180, 300 + 120 * p); bells.add({ x: cx + rnd(-card.w * .3, card.w * .3), y: card.y + card.h * .2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, drag: .7, max: rnd(1.1, 1.6), size: rnd(4, 6.5) }); }
       },
     };
   });
@@ -15522,6 +15849,420 @@
         S.filter(z => z.fig).forEach((z, i) => later(.08 * i, () => rings.add({ si: z.i, ox: z.fig.pts[z.fig.top][0], oy: z.fig.pts[z.fig.top][1], life: .6, a: .5 + .5 * p, s: .8 + .6 * p })));
         if (p >= 1) { nebulaTo = 1; later(.35, () => { great = makeGreat(); }); }
         if (asc >= 2) later(1.6, () => { nova = { t0: t, x: card.x + card.w + room()[1], y: card.y + H * .4 }; for (let i = Math.round((14 + 6 * asc) * q); i > 0; i--) { const an = rnd(TAU), sp = H * rnd(.8, 2.2); sparks.add({ x: nova.x, y: nova.y, vx: Math.cos(an) * sp, vy: Math.sin(an) * sp, drag: 1.4, max: rnd(.8, 1.4), r: em * rnd(.08, .16), c: pick(dark ? ['#ffffff', '#f9a8d4', '#67e8f9', '#fde68a'] : ['#db2777', '#0891b2', '#d97706']) }); } });
+      },
+      miss() { this.reveal('trash'); },
+    };
+  };
+
+  // 🪩 Disco Ball (Nouvel An, idée de rnfinitg, 2026-11-11 ; Gray alt imaginait aussi une boule qui envoie ses faisceaux
+  // autour du nombre) — deux boules à facettes pendent de chaque côté de la carte (au-dessus, la barre du haut est trop
+  // près) et tournent ; les taches de lumière qu'elles renvoient balayent le mur, la carte et les chiffres, qui
+  // scintillent quand une tache passe dessus (css/premium.css, .skin-discoball : les chiffres en miroirs). Chaque chiffre
+  // posé : un projecteur part de la boule la plus proche et le frappe (éclair, paillettes). Avant le dernier chiffre, les
+  // boules s'emballent et la salle pulse. Révélation : plus de taches avec la rareté ; dès Rare, des confettis ; dès Epic,
+  // des faisceaux de couleur balayent la salle ; dès Mythic, les boules grossissent, des lasers en partent et une pluie
+  // de confettis tombe ; dès Divine, tout passe en arc-en-ciel et les lasers doublent. Trash et pire : coupure de
+  // courant, les lumières vacillent, les boules ralentissent et s'éteignent.
+  const DSC_COL = ['#f472b6', '#22d3ee', '#facc15', '#a78bfa', '#4ade80', '#fb923c'];
+  const DSC_COL_L = ['#db2777', '#0891b2', '#ca8a04', '#7c3aed', '#16a34a', '#ea580c'];
+  const DSC_TIER = { epic: '#c084fc', anomaly: '#fb923c', mythic: '#f472b6', celestial: '#67e8f9', divine: '#fde047', godlike: '#fb7185', infinite: '#ffffff' };
+  SCENES.discoball = env => {
+    const { ci, co, w, h, card, q, dark, el } = env;
+    const em = emOf(env), H = card.h, cw0 = card.w, add = dark ? 'lighter' : 'source-over', COL = dark ? DSC_COL : DSC_COL_L, pending = [];
+    let t = 0, spin = 1, spinTo = 1, lit = 1, litTo = 1, flicker = 0, party = .55, partyTo = .55, pulse = 0, beamA = 0, beamTo = 0, laser = 0, laserTo = 0, rainbow = 0, asc = 0, tierCol = '#ffffff', rainUntil = 0;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    // La place de chaque côté de la carte : jusqu'au bord de l'écran, ou du cadre de duel (il coupe ce qui dépasse), et
+    // jamais plus loin que le calque extérieur.
+    const room = (() => {
+      try {
+        const r = el.getBoundingClientRect(), box = el.closest('.room-side'), b = box ? box.getBoundingClientRect() : { left: 0, right: root.innerWidth || 1280 }, k = card.w / (r.width || card.w);
+        return [Math.min(card.x - 4, (r.left - b.left) * k), Math.min(card.x - 4, (b.right - r.right) * k)];
+      } catch (e) { return [H, H]; }
+    })();
+    // Deux boules : la grande à gauche, un peu plus bas ; la petite à droite. Trop peu de place : la boule ne se montre
+    // pas (ses taches tournent quand même).
+    const balls = [-1, 1].map((dir, k) => {
+      const free = room[k] - H * .12, R = clamp(free * .44, H * .2, H * .58) * (k ? .74 : 1);
+      return { dir, R, show: free > H * .42, g: 1, gTo: 1, dy: k ? .02 : .2, rot: rnd(TAU), spots: Array.from({ length: Math.round(9 * q) + 5 }, () => ({ lon: rnd(TAU), v: rnd(-1, 1), r: rnd(.15, .3), c: rnd(COL.length) | 0, on: rnd() })) };
+    });
+    const ballXY = b => { const R = b.R * b.g, gap = H * .12; return { x: b.dir < 0 ? card.x - gap - R : card.x + card.w + gap + R, y: card.y + H * b.dy + (b.g - 1) * H * .25, R }; };
+    // Une boule : le câble, la sphère, ses carreaux de miroir (une grille latitude × longitude qui tourne, chaque carreau
+    // éclairé d'en haut à gauche, certains renvoient une couleur ou un éclat), le bord assombri et un reflet.
+    const drawBall = b => {
+      const { x, y, R } = ballXY(b);
+      if (!b.show || R < 3) return;
+      const NL = clamp(Math.round(R / 3.6), 8, 14), NO = NL * 2; // des carreaux de ~4 px, comme une vraie boule
+      line(co, dark ? '#a1a1aa' : '#52525b', x, 0, x, y - R, Math.max(1, em * .025), .8);
+      co.globalCompositeOperation = 'source-over'; co.globalAlpha = 1;
+      const g = co.createRadialGradient(x - R * .3, y - R * .35, R * .1, x, y, R);
+      g.addColorStop(0, lit > .3 ? '#e5e7eb' : '#6b7280'); g.addColorStop(.6, '#6b7280'); g.addColorStop(1, '#1f2937');
+      co.fillStyle = g; co.beginPath(); co.arc(x, y, R, 0, TAU); co.fill();
+      const P = (la, lo) => [x + R * Math.cos(la) * Math.sin(lo), y - R * Math.sin(la)];
+      for (let i = 0; i < NL; i++) {
+        const la0 = -Math.PI / 2 + (i + .08) * Math.PI / NL, la1 = -Math.PI / 2 + (i + .92) * Math.PI / NL, lam = (la0 + la1) / 2;
+        for (let j = 0; j < NO; j++) {
+          const lo0 = b.rot + (j + .08) * TAU / NO, lo1 = b.rot + (j + .92) * TAU / NO, lom = (lo0 + lo1) / 2, nz = Math.cos(lam) * Math.cos(lom);
+          if (nz < .08) continue;
+          const nx = Math.cos(lam) * Math.sin(lom), ny = Math.sin(lam), d = Math.max(0, -.45 * nx + .5 * ny + .74 * nz);
+          const hsh = (Math.sin(i * 12.9898 + j * 78.233) * 43758.5453) % 1, hh = hsh < 0 ? hsh + 1 : hsh;
+          const glint = Math.pow(Math.max(0, Math.sin(t * 2.6 + hh * 40 + lom * 1.5)), 24) * lit;
+          const v = Math.round((35 + 170 * d * d + 45 * hh) * (.35 + .65 * lit) + 70 * glint);
+          co.fillStyle = hh > .94 && lit > .3 ? COL[(i + j) % COL.length] : `rgb(${Math.min(255, v)},${Math.min(255, v)},${Math.min(255, v + 12)})`;
+          co.globalAlpha = Math.min(1, .25 + nz);
+          const a = P(la0, lo0), bq = P(la0, lo1), c = P(la1, lo1), dd = P(la1, lo0);
+          co.beginPath(); co.moveTo(a[0], a[1]); co.lineTo(bq[0], bq[1]); co.lineTo(c[0], c[1]); co.lineTo(dd[0], dd[1]); co.closePath(); co.fill();
+          if (glint > .5 && nz > .4) twinkle(co, '#ffffff', (a[0] + c[0]) / 2, (a[1] + c[1]) / 2, R * .22 * glint, glint * nz, t);
+        }
+      }
+      const rim = co.createRadialGradient(x, y, R * .55, x, y, R * 1.02);
+      rim.addColorStop(0, 'rgba(0,0,0,0)'); rim.addColorStop(1, 'rgba(10,6,24,.55)');
+      co.globalAlpha = 1; co.fillStyle = rim; co.beginPath(); co.arc(x, y, R, 0, TAU); co.fill();
+      if (lit > .2) { co.globalCompositeOperation = add; dot(co, '#ffffff', x - R * .38, y - R * .42, R * .3, .55 * lit); dot(co, COL[0], x, y, R * 1.6, (dark ? .12 : .06) * lit * (1 + pulse)); }
+      co.globalCompositeOperation = 'source-over'; co.globalAlpha = 1;
+    };
+    // Les taches de lumière renvoyées par une boule : elles tournent avec elle, de face elles balayent la salle.
+    const spotsOf = (b, fn) => {
+      const { x, y } = ballXY(b), A = card.w * .75 + H * 1.3, B = H * 1.25;
+      b.spots.forEach((s, k) => {
+        if (s.on > party) return;
+        const a = s.lon + b.rot, f = Math.cos(a);
+        if (f < .05) return;
+        fn(lerp(x, card.x + card.w / 2, .55) + Math.sin(a) * A * b.dir, y + s.v * B + H * .35, em * s.r * (.6 + .4 * f), Math.min(1, f * 1.6) * lit * (flicker ? (Math.sin(t * 61 + k) > 0 ? 1 : .1) : 1), COL[s.c]);
+      });
+    };
+    const beams = timed(), flashes = timed(), glitter = particles(), confetti = particles(), emitC = emitter();
+    const near = (S, p) => { let bi = -1, d = Infinity; S.forEach((z, i) => { const dd = Math.abs(z.x - p.x); if (!z.gone && dd < d) { d = dd; bi = i; } }); return bi; };
+    const throwGlitter = (x, y, n, sp) => { for (let i = Math.round(n * q) + 2; i > 0; i--) { const an = rnd(TAU), v = H * rnd(.5, 1.6) * sp; glitter.add({ x, y, vx: Math.cos(an) * v, vy: Math.sin(an) * v - H * .5, g: H * 3, drag: 1.6, max: rnd(.5, .9), s: em * rnd(.04, .08), rot: rnd(TAU), spin: rnd(-12, 12), c: rnd() < .5 ? '#f8fafc' : pick(COL) }); } };
+    const drop = (n, spread) => { for (let i = Math.round(n * q); i > 0; i--) confetti.add({ x: card.x + card.w / 2 + rnd(-1, 1) * (card.w / 2 + H * spread), y: card.y - H * rnd(.3, 1.6), vx: rnd(-.2, .2) * H, vy: H * rnd(.2, .6), g: H * .9, drag: 1.1, max: rnd(2.2, 3.6), s: em * rnd(.06, .11), rot: rnd(TAU), spin: rnd(4, 11), ph: rnd(TAU), c: pick(COL.concat(dark ? '#f8fafc' : '#9ca3af')) }); };
+    const hue = k => `hsl(${(t * 140 + k * 60) % 360},95%,${dark ? 65 : 45}%)`;
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        const ease = (v, to, k) => v + (to - v) * Math.min(1, dt * k);
+        spin = ease(spin, spinTo, 1.5); lit = ease(lit, litTo, 3); party = ease(party, partyTo, 2); beamA = ease(beamA, beamTo, 2); laser = ease(laser, laserTo, 2.5); pulse = Math.max(0, pulse - dt * 1.5);
+        balls.forEach(b => { b.rot += spin * dt * (b.dir < 0 ? 1 : -1.25); b.g = ease(b.g, b.gTo, 2.2); });
+        const S = slotsA(env);
+        // ---- dans la carte : les taches qui passent derrière les chiffres, la lueur de la piste
+        ci.globalCompositeOperation = 'lighter';
+        inC(env, cw0, c => balls.forEach(b => spotsOf(b, (x, y, r, a, col) => dot(c, col, x, y, r * 1.5, a * .55, r * 1.1))));
+        if (pulse > .01) { ci.globalAlpha = pulse * .1; ci.fillStyle = '#ffffff'; ci.fillRect(0, 0, w, h); }
+        dot(ci, COL[(Math.floor(t * 2) % 4)], w / 2, h * 1.02, w * .5, (.18 + .2 * party) * lit, h * .18);
+        ci.globalCompositeOperation = 'source-over';
+        // ---- autour : faisceaux et lasers (derrière la carte), les taches sur le mur, puis les boules
+        if (beamA > .01) behind(env, () => { // (above : rien sous la carte)
+          co.globalCompositeOperation = add;
+          balls.forEach((b, k) => {
+            const { x, y } = ballXY(b);
+            for (let n = 0; n < 2; n++) {
+              const ang = -Math.PI / 2 + b.dir * (.55 + .55 * Math.sin(t * (.9 + .3 * n) + k * 2 + n * 2.4)), L = H * 4, wd = .16; // vers le plafond et les murs, jamais sur le texte sous la carte
+              const col = rainbow ? hue(k * 2 + n) : n ? tierCol : (dark ? '#ffffff' : '#a855f7');
+              const gr = co.createLinearGradient(x, y, x + Math.cos(ang) * L, y + Math.sin(ang) * L);
+              gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+              co.globalAlpha = beamA * (dark ? .32 : .22) * lit; co.fillStyle = gr;
+              co.beginPath(); co.moveTo(x, y); co.lineTo(x + Math.cos(ang - wd) * L, y + Math.sin(ang - wd) * L); co.lineTo(x + Math.cos(ang + wd) * L, y + Math.sin(ang + wd) * L); co.closePath(); co.fill();
+            }
+          });
+        }, true);
+        if (laser > .01) behind(env, () => {
+          co.globalCompositeOperation = add; co.lineCap = 'round';
+          balls.forEach((b, k) => {
+            const { x, y } = ballXY(b), n = 5 + 3 * Math.min(2, asc);
+            for (let i = 0; i < n; i++) {
+              const ang = (b.dir < 0 ? -t : t) * .8 + i * TAU / n, L = H * 3.2, col = rainbow ? hue(i + k) : COL[(i + k) % 3];
+              line(co, col, x, y, x + Math.cos(ang) * L, y + Math.sin(ang) * L, Math.max(2, em * .09), .22 * laser * lit);
+              line(co, dark ? '#ffffff' : col, x, y, x + Math.cos(ang) * L, y + Math.sin(ang) * L, Math.max(.8, em * .025), .7 * laser * lit);
+            }
+          });
+        }, true);
+        behind(env, () => { co.globalCompositeOperation = add; balls.forEach(b => spotsOf(b, (x, y, r, a, col) => { dot(co, col, x, y, r * 1.6, a * (dark ? .75 : .45), r * 1.1); dot(co, dark ? '#ffffff' : col, x, y, r * .45, a * (dark ? .5 : .35)); })); }, true);
+        co.globalCompositeOperation = 'source-over';
+        balls.forEach(drawBall);
+        // les projecteurs d'un chiffre posé (arrêtés au bord de la carte) puis l'éclair sur le chiffre
+        beams.run(dt, (bm, k) => {
+          const z = S[bm.i]; if (!z || z.gone) return;
+          const { x, y } = ballXY(balls[bm.b]), a = (1 - k) * (k < .15 ? k / .15 : 1);
+          behind(env, () => {
+            co.globalCompositeOperation = add;
+            const gr = co.createLinearGradient(x, y, z.x, z.y); gr.addColorStop(0, dark ? '#ffffff' : '#c026d3'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            co.globalAlpha = a * (dark ? .45 : .3); co.fillStyle = gr; co.beginPath(); co.moveTo(x, y); co.lineTo(z.x, z.top); co.lineTo(z.x, z.bottom); co.closePath(); co.fill();
+          });
+        });
+        flashes.run(dt, (f, k) => {
+          const z = S[f.i]; if (!z || z.gone) return;
+          const a = (1 - k) * (1 - k);
+          co.globalCompositeOperation = add;
+          dot(co, dark ? '#ffffff' : '#f0abfc', z.x, z.y, em * .8 * f.s, a * .55);
+          twinkle(co, dark ? '#ffffff' : '#a21caf', z.x + em * .26, z.y - em * .4, em * .36 * f.s * (1 - .4 * k), a, .4 + k);
+          co.globalCompositeOperation = 'source-over';
+        });
+        // les chiffres attrapent la lumière : une tache qui passe sur un chiffre posé y allume une étoile
+        co.globalCompositeOperation = add;
+        if (lit > .2) S.forEach((z, i) => {
+          if (!z.on || z.ghost || z.gone) return;
+          let best = 0, bc = '#ffffff';
+          balls.forEach(b => spotsOf(b, (x, y, r, a, col) => { const d = Math.hypot((x - z.x) / (em * .45), (y - z.y) / (em * .6)); if (d < 1 && a * (1 - d) > best) { best = a * (1 - d); bc = col; } }));
+          if (best > .05) { dot(co, bc, z.x, z.y, em * .55, best * .3); twinkle(co, dark ? '#ffffff' : '#7e22ce', z.x + em * (.15 - .1 * (i % 2)), z.y - em * .25, em * .32 * best, best, t * .7 + i); }
+        });
+        co.globalCompositeOperation = 'source-over';
+        // paillettes et confettis
+        glitter.step(dt);
+        glitter.each((p, k) => { co.save(); co.globalAlpha = (1 - k); co.translate(p.x, p.y); co.rotate(p.rot + p.life * p.spin); co.fillStyle = p.c; co.fillRect(-p.s / 2, -p.s / 2, p.s, p.s); co.restore(); });
+        if (t < rainUntil) for (let n = emitC((10 + 8 * asc) * q, dt); n > 0; n--) drop(1, 1.4);
+        confetti.step(dt); // ils s'effacent sous la carte : le texte de la rareté reste lisible
+        confetti.each((p, k) => { p.x += Math.sin(t * 3 + p.ph) * H * .25 * dt; const below = clamp(1 - (p.y - card.y - H) / (H * .3)); if (below <= 0) return; co.save(); co.globalAlpha = Math.min(1, (1 - k) * 3) * below; co.translate(p.x, p.y); co.rotate(p.rot + p.life * 1.5); co.scale(1, Math.cos(p.life * p.spin)); co.fillStyle = p.c; co.fillRect(-p.s, -p.s * .45, p.s * 2, p.s * .9); co.restore(); });
+        co.globalAlpha = 1;
+      },
+      lock(p, o) {
+        const S = slotsA(env), i = near(S, p);
+        if (i < 0) return;
+        if (o.ghost) return;
+        const z = S[i], bi = z.x < card.x + card.w / 2 ? (balls[0].show ? 0 : 1) : (balls[1].show ? 1 : 0);
+        beams.add({ i, b: bi, life: .5 });
+        flashes.add({ i, life: .45, s: o.last ? 1.4 : 1, delay: .1 });
+        later(.12, () => { const zz = slotsA(env)[i]; if (zz && !zz.gone) throwGlitter(zz.x, zz.y, o.last ? 12 : 6, o.last ? 1.3 : 1); });
+        partyTo = Math.min(1, partyTo + .06);
+        if (o.last) spinTo = 1.2;
+      },
+      build() { spinTo = 4; partyTo = 1; later(.15, () => { pulse = 1; }); later(.45, () => { pulse = 1; }); later(.7, () => { pulse = 1; }); },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0;
+        if (!p) { // coupure de courant : les lumières vacillent, puis tout s'éteint et les boules ralentissent
+          flicker = 1; spinTo = .6;
+          later(.9, () => { flicker = 0; litTo = .15; spinTo = 0; partyTo = .2; });
+          return;
+        }
+        spinTo = 1 + 1.2 * p; partyTo = .45 + .55 * p; pulse = .6 * p;
+        if (p >= .42) drop(burst(p, 26, 6), .6);
+        if (p >= .62) { tierCol = DSC_TIER[tier] || '#ffffff'; beamTo = 1; later(5 + 2 * asc, () => { beamTo = .25; }); }
+        if (p >= 1) {
+          balls.forEach(b => { b.gTo = clamp((room[b.dir < 0 ? 0 : 1] - H * .12) / (2 * b.R) * .95, 1, 1.35); }); // elles grossissent, tant qu'il y a la place
+          later(.25, () => { laserTo = 1; });
+          rainUntil = t + 3 + 1.5 * asc;
+          later(6 + 2 * asc, () => { laserTo = 0; });
+          if (asc >= 2) rainbow = 1;
+        }
+      },
+      miss() { this.reveal('trash'); },
+    };
+  };
+
+  // 👑 Frost Crown (Winter Festival, 2026-11-12 ; la dernière récompense de la Winter Road) — une couronne de glace se
+  // forme au-dessus du nombre, une flèche de cristal par chiffre posé (les plus hautes au milieu), sur un bandeau givré
+  // serti de gemmes (css/premium.css, .skin-frostcrown : les chiffres en cristal taillé). Pendant le tirage, une buée
+  // froide tourne dans la carte et des paillettes de glace flottent. Chaque chiffre posé : une fougère de givre pousse
+  // derrière lui en six branches, sa flèche jaillit (elle dépasse et revient, une étoile à sa pointe) et une bouffée de
+  // poudre glacée s'échappe. Avant le dernier chiffre, le givre gagne les bords de la carte. Révélation : les flèches
+  // scintillent de gauche à droite ; dès Epic, les gemmes s'allument à la couleur de la rareté ; dès Mythic, la couronne
+  // s'élève, des rayons partent derrière elle, la poussière de diamant tourbillonne et un grand flocon s'ouvre derrière
+  // la carte ; dès Divine, une aurore l'entoure. Trash et pire : le dégel, la couronne se fêle, une flèche tombe et
+  // l'eau goutte du bandeau.
+  const FRC_GEM = { epic: '#c084fc', anomaly: '#fb923c', mythic: '#f472b6', celestial: '#67e8f9', divine: '#fde047', godlike: '#fb7185', infinite: '#ffffff' };
+  // Une dendrite de givre : six bras, chacun garni de rameaux à 60°, de plus en plus courts vers la pointe. Les segments
+  // sont rangés avec leur distance au centre (d0, d1) : la croissance les dévoile du centre vers l'extérieur.
+  function frcDendrite(L, rot) {
+    const segs = [], push = (x0, y0, x1, y1, d0) => segs.push([x0, y0, x1, y1, d0, d0 + Math.hypot(x1 - x0, y1 - y0)]);
+    for (let k = 0; k < 6; k++) {
+      const a = rot + k * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), len = L * (k % 2 ? .82 : 1);
+      push(0, 0, ca * len, sa * len, 0);
+      for (const [f, s] of [[.3, .36], [.55, .27], [.78, .16]]) {
+        const bx = ca * len * f, by = sa * len * f;
+        for (const sg of [-1, 1]) { const b = a + sg * Math.PI / 3; push(bx, by, bx + Math.cos(b) * len * s, by + Math.sin(b) * len * s, len * f); }
+      }
+    }
+    return segs;
+  }
+  SCENES.frostcrown = env => {
+    const { ci, co, w, h, card, q, dark, el } = env;
+    const em = emOf(env), H = card.h, cw0 = card.w, add = dark ? 'lighter' : 'source-over', pending = [];
+    const ICE = dark ? ['#ffffff', '#dbeafe', '#bae6fd', '#c4b5fd'] : ['#60a5fa', '#3b82f6', '#818cf8', '#38bdf8'];
+    let t = 0, frost = 0, frostTo = 0, gem = 0, gemTo = 0, gemCol = '#bae6fd', lift = 0, liftTo = 0, rays = 0, raysTo = 0, flake = 0, flakeTo = 0, aur = 0, aurTo = 0, asc = 0, thaw = null, dustUntil = 0;
+    const later = (dt, fn) => pending.push({ at: t + dt, fn });
+    // La place au-dessus de la carte : jusqu'à la barre du haut, ou jusqu'au nom du joueur dans un cadre de duel.
+    const top = (() => {
+      try {
+        const r = el.getBoundingClientRect(), k = card.w / (r.width || card.w), bar = document.querySelector('.topbar'), box = el.closest('.room-side'), nm = box && box.querySelector('.room-name');
+        const lim = Math.max(bar ? bar.getBoundingClientRect().bottom : 0, nm ? nm.getBoundingClientRect().bottom : -1e9, r.top - card.y / k);
+        return Math.max(0, (r.top - lim) * k);
+      } catch (e) { return H * .6; }
+    })();
+    const HMAX = clamp(top * .86, H * .2, H * .78); // dans un cadre de duel, le nom du joueur est juste au-dessus : une couronne basse
+    const S = el ? Array.from(el.querySelectorAll('.slot'), () => null) : []; // par case : sa flèche et sa fougère
+    const mist = Array.from({ length: Math.round(16 * q) + 6 }, () => ({ u: rnd(), v: rnd(), r: rnd(.5, 1.1), ph: rnd(TAU), s: rnd(.4, 1) }));
+    const motes = Array.from({ length: Math.round(18 * q) + 6 }, () => ({ u: rnd(), v: rnd(), ph: rnd(TAU), s: rnd(.6, 1.2) }));
+    const puffs = particles(), dust = particles(), shards = particles(), drops = particles(), glints = timed(), emitD = emitter(), emitW = emitter();
+    // la hauteur d'une flèche selon sa place : la plus haute au milieu de la couronne
+    const spireH = (x, span) => HMAX * (1 - .55 * Math.pow(Math.min(1, Math.abs(x - span.c) / Math.max(em, span.half)), 1.1));
+    // Une flèche : un prisme de glace à pointe hexagonale (facette gauche claire, droite plus sombre, arête blanche), deux
+    // éclats à son pied et sa gemme. k : sa croissance (0 à 1, avec dépassement), tilt : son inclinaison (le dégel).
+    const drawSpire = (x, by, hh, k, crack, tilt = 0, fall = 0) => {
+      if (k <= .01) return;
+      const wd = em * .22, hk = hh * k;
+      co.save(); co.translate(x, by + fall); co.rotate(tilt);
+      // les deux éclats du pied
+      for (const sg of [-1, 1]) {
+        co.save(); co.rotate(sg * .5); co.globalAlpha = .9; co.fillStyle = dark ? '#bfdbfe' : '#93c5fd';
+        co.beginPath(); co.moveTo(-wd * .18, 0); co.lineTo(0, -hk * .42); co.lineTo(wd * .18, 0); co.closePath(); co.fill(); co.restore();
+      }
+      const L = -wd / 2, R = wd / 2, sh = -hk * .62, tip = -hk;
+      if (dark) { co.globalCompositeOperation = 'lighter'; dot(co, '#60a5fa', 0, -hk * .5, wd * 1.6, .35, hk * .6); co.globalCompositeOperation = 'source-over'; }
+      const gl = co.createLinearGradient(0, 0, 0, tip); gl.addColorStop(0, dark ? '#dbeafe' : '#bfdbfe'); gl.addColorStop(1, '#ffffff');
+      co.globalAlpha = .95; co.fillStyle = gl; co.beginPath(); co.moveTo(L, 0); co.lineTo(L * .82, sh); co.lineTo(0, tip); co.lineTo(0, 0); co.closePath(); co.fill();
+      co.fillStyle = dark ? '#7fb8ea' : '#60a5fa'; co.beginPath(); co.moveTo(0, 0); co.lineTo(0, tip); co.lineTo(R * .82, sh); co.lineTo(R, 0); co.closePath(); co.fill();
+      co.globalAlpha = .55; co.fillStyle = '#c4b5fd'; co.beginPath(); co.moveTo(R * .82, sh); co.lineTo(0, tip); co.lineTo(R * .3, sh * 1.05); co.closePath(); co.fill();
+      co.globalAlpha = 1; co.strokeStyle = dark ? 'rgba(255, 255, 255, .85)' : '#1e40af'; co.lineWidth = Math.max(.8, em * .018); co.lineJoin = 'round';
+      co.beginPath(); co.moveTo(L, 0); co.lineTo(L * .82, sh); co.lineTo(0, tip); co.lineTo(R * .82, sh); co.lineTo(R, 0); co.stroke();
+      co.globalAlpha = .9; co.strokeStyle = '#ffffff'; co.lineWidth = Math.max(.6, em * .012); co.beginPath(); co.moveTo(0, -hk * .05); co.lineTo(0, tip); co.stroke();
+      if (crack) { co.globalAlpha = .9 * crack; co.strokeStyle = dark ? '#1e293b' : '#0f172a'; co.lineWidth = Math.max(.8, em * .02); co.beginPath(); co.moveTo(L * .7, sh * .3); co.lineTo(R * .2, sh * .5); co.lineTo(L * .3, sh * .75); co.lineTo(R * .5, sh * .95); co.stroke(); }
+      co.restore(); co.globalAlpha = 1;
+    };
+    const spanOf = Z => { const on = Z.filter(z => z && !z.gone); if (!on.length) return null; const x0 = Math.min(...on.map(z => z.x)), x1 = Math.max(...on.map(z => z.x)); return { x0, x1, c: card.x + card.w / 2, half: Math.max(x1 - card.x - card.w / 2, card.x + card.w / 2 - x0) }; };
+    // Les flocons (Mythic+) : deux grands flocons de part et d'autre de la carte (dans la place libre de l'écran ou du
+    // cadre de duel) et quelques petits autour, qui s'ouvrent en tournant ; au-dessus de la carte il n'y a pas la place.
+    const bigFlake = frcDendrite(1, 0), side = (() => {
+      try { const r = el.getBoundingClientRect(), box = el.closest('.room-side'), b = box ? box.getBoundingClientRect() : { left: 0, right: root.innerWidth || 1280 }, k = card.w / (r.width || card.w); return [Math.min(card.x - 4, (r.left - b.left) * k), Math.min(card.x - 4, (b.right - r.right) * k)]; } catch (e) { return [H, H]; }
+    })();
+    const flakes = [-1, 1].map((dir, k) => { const R = clamp(side[k] * .38, H * .25, H * .62); return { dir, R, dx: R + H * .12, dy: .42, rot: rnd(TAU), sp: dir * .25, d: 0 }; })
+      .concat([[-1, .55, -.25, .18], [1, .4, -.2, .28], [-1, .25, 1.05, .45], [1, .7, 1.1, .6]].map(([dir, u, v, d]) => ({ dir, R: H * .16, dx: Math.min(side[dir < 0 ? 0 : 1] * u, card.w * .3) + H * .2, dy: v, rot: rnd(TAU), sp: -dir * .5, d, small: true })));
+    const drawFlake = () => {
+      co.save(); co.globalCompositeOperation = add; co.lineCap = 'round';
+      for (const f of flakes) {
+        const k = outBack(clamp((flake - f.d) / (1 - f.d))); if (k <= .01 || (f.small && asc < 1 && f.d > .3)) continue;
+        const R = f.R * k, x = f.dir < 0 ? card.x - f.dx : card.x + card.w + f.dx, y = card.y + H * f.dy;
+        co.save(); co.translate(x, y); co.rotate(f.rot + t * f.sp);
+        dot(co, dark ? '#93c5fd' : '#bfdbfe', 0, 0, R * 1.2, (dark ? .22 : .35) * k);
+        for (const [wdt, a, col] of [[Math.max(2, R * .16), .3, '#93c5fd'], [Math.max(1, R * .05), .9, dark ? '#ffffff' : '#2563eb']]) {
+          co.globalAlpha = a * Math.min(1, k) * (thaw ? .3 : 1); co.strokeStyle = col; co.lineWidth = wdt; co.beginPath();
+          for (const [x0, y0, x1, y1] of bigFlake) { co.moveTo(x0 * R, y0 * R); co.lineTo(x1 * R, y1 * R); }
+          co.stroke();
+        }
+        co.restore();
+        if (!f.small) twinkle(co, dark ? '#ffffff' : '#1d4ed8', x, y, R * .3 * (.8 + .2 * Math.sin(t * 3 + f.dir)), .8 * Math.min(1, k), t * .5);
+      }
+      co.restore();
+    };
+    // L'aurore (Divine+) : un anneau de voiles colorés qui ondule autour de la carte.
+    const drawAurora = () => {
+      const g = grown(card, H * (.35 + .1 * Math.sin(t * .7))), n = Math.round(70 * q) + 20;
+      co.save(); co.globalCompositeOperation = add;
+      for (let i = 0; i < n; i++) {
+        const s = i / n, p = along(g, s), hue = (s + t * .05) % 1, col = hue < .33 ? (dark ? '#6ee7b7' : '#059669') : hue < .66 ? (dark ? '#67e8f9' : '#0891b2') : (dark ? '#c4b5fd' : '#7c3aed');
+        dot(co, col, p.x, p.y - H * .1 * Math.sin(s * 18 + t * 2), H * .32, aur * (dark ? .2 : .14) * (.5 + .5 * Math.sin(s * 31 + t * 3)), H * .5);
+      }
+      co.restore();
+    };
+    return {
+      frame(tt, dt) {
+        t = tt;
+        for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
+        const ease = (v, to, k) => v + (to - v) * Math.min(1, dt * k);
+        frost = ease(frost, frostTo, 1.8); gem = ease(gem, gemTo, 2); lift = ease(lift, liftTo, 2.5); rays = ease(rays, raysTo, 1.5); flake = Math.min(flakeTo, flake + dt / 1.6); aur = ease(aur, aurTo, 1.4);
+        const Z = slotsA(env);
+        // ---- dans la carte : la buée froide, les paillettes de glace, les fougères de givre, le givre des bords
+        ci.globalCompositeOperation = 'lighter';
+        for (const m of mist) { const x = ((m.u + t * .02 * m.s) % 1) * w, y = (m.v + .06 * Math.sin(t * .5 + m.ph)) * h; dot(ci, '#c7d2fe', x, y, h * .45 * m.r, .07 + .05 * frost, h * .3 * m.r); }
+        for (const m of motes) { const a = .5 + .5 * Math.sin(t * 2.2 * m.s + m.ph); twinkle(ci, '#ffffff', ((m.u + t * .01 * m.s) % 1) * w, ((m.v + t * .03 * m.s) % 1) * h, em * .07 * m.s, a * .7, m.ph + t * .3); }
+        if (frost > .01) { const g = ci.createLinearGradient(0, 0, w * .22, 0); g.addColorStop(0, `rgba(219, 234, 254, ${.35 * frost})`); g.addColorStop(1, 'rgba(219, 234, 254, 0)'); ci.globalAlpha = 1; ci.fillStyle = g; ci.fillRect(0, 0, w * .22, h); const g2 = ci.createLinearGradient(w, 0, w * .78, 0); g2.addColorStop(0, `rgba(219, 234, 254, ${.35 * frost})`); g2.addColorStop(1, 'rgba(219, 234, 254, 0)'); ci.fillStyle = g2; ci.fillRect(w * .78, 0, w * .22, h); }
+        inC(env, cw0, c => {
+          c.lineCap = 'round';
+          S.forEach((s, i) => {
+            const z = Z[i]; if (!s || !s.fern || !z || z.gone) return;
+            const k = outCubic(clamp((t - s.t0) / .55)), L = em * .72, rad = k * L, melt = thaw ? clamp(1 - (t - thaw.t0) / 2.5, .15, 1) : 1, a = (t - s.t0 < .7 ? .55 : .32) * melt;
+            for (const [wdt, aa, col] of [[Math.max(1.5, em * .06), .25, '#93c5fd'], [Math.max(.7, em * .022), 1, '#ffffff']]) {
+              c.globalAlpha = a * aa; c.strokeStyle = col; c.lineWidth = wdt; c.beginPath();
+              for (const [x0, y0, x1, y1, d0, d1] of s.fern) { if (d0 * L >= rad) continue; const f = Math.min(1, (rad / L - d0) / (d1 - d0)); c.moveTo(z.x + x0 * L, z.y + y0 * L); c.lineTo(z.x + (x0 + (x1 - x0) * f) * L, z.y + (y0 + (y1 - y0) * f) * L); }
+              c.stroke();
+            }
+          });
+        });
+        ci.globalCompositeOperation = 'source-over'; ci.globalAlpha = 1;
+        // ---- derrière la carte : le grand flocon, l'aurore, les rayons de la couronne
+        if (flake > .01) behind(env, drawFlake, true);
+        if (aur > .01) behind(env, drawAurora, true);
+        const span = spanOf(Z.map((z, i) => (S[i] && S[i].spire ? z : null)));
+        const by = card.y + Math.max(1, em * .05) - lift * Math.min(H * .1, Math.max(0, top - HMAX) + H * .04);
+        if (rays > .01 && span) behind(env, () => { co.globalCompositeOperation = add; godrays(co, dark ? '#fef3c7' : '#f59e0b', span.c, by - HMAX * .5, 14 + 4 * asc, HMAX * .4, H * (1.6 + .3 * asc), t * .06, H * .14, rays * (dark ? .32 : .22)); dot(co, dark ? '#e0f2fe' : '#93c5fd', span.c, by - HMAX * .4, H * 1.1, rays * (dark ? .3 : .2), HMAX * .9); }, true);
+        co.globalCompositeOperation = 'source-over';
+        // ---- la couronne : le bandeau, puis les flèches (celle qui tombe au dégel se dessine à part)
+        if (span) {
+          const x0 = span.x0 - em * .42, x1 = span.x1 + em * .42, bh = Math.max(3, em * .15), grow = outCubic(clamp((t - Math.min(...S.filter(s => s && s.spire).map(s => s.t0))) / .3));
+          const cx = (x0 + x1) / 2, hw = (x1 - x0) / 2 * grow;
+          co.globalAlpha = 1;
+          const gb = co.createLinearGradient(0, by - bh, 0, by + bh * .4); gb.addColorStop(0, '#ffffff'); gb.addColorStop(.5, dark ? '#bfdbfe' : '#93c5fd'); gb.addColorStop(1, dark ? '#6d8fd6' : '#3b82f6');
+          co.fillStyle = gb; co.beginPath(); co.moveTo(cx - hw, by + bh * .4);
+          // le bord haut festonné : une petite pointe entre deux flèches
+          const N = 12; for (let i = 0; i <= N; i++) { const x = cx - hw + 2 * hw * i / N; co.lineTo(x, by - bh * (i % 2 ? 1.6 : 1)); }
+          co.lineTo(cx + hw, by + bh * .4); co.closePath(); co.fill();
+          co.strokeStyle = dark ? 'rgba(255, 255, 255, .8)' : '#1e40af'; co.lineWidth = Math.max(.8, em * .016); co.stroke();
+          // deux petites flèches aux bouts du bandeau, penchées vers l'extérieur
+          for (const sg of [-1, 1]) drawSpire(cx + sg * hw * .97, by - bh * .5, HMAX * .32 * grow, grow, thaw ? clamp((t - thaw.t0) / .3) : 0, sg * .35);
+          let mid = -1, md = Infinity;
+          S.forEach((s, i) => { const z = Z[i]; if (s && s.spire && z && !z.gone && !s.fallen && Math.abs(z.x - span.c) < md) { md = Math.abs(z.x - span.c); mid = i; } });
+          S.forEach((s, i) => {
+            const z = Z[i]; if (!s || !s.spire || !z || z.gone || s.fallen) return;
+            const k = outBack(clamp((t - s.t0) / .38)), hh = spireH(z.x, span) * (1 + .03 * Math.sin(t * 1.3 + i));
+            drawSpire(z.x, by - bh * .6, hh, k, thaw ? clamp((t - thaw.t0 - i * .06) / .3) : 0);
+            // la flèche du milieu porte l'étoile de glace de la couronne
+            if (i === mid && k > .9 && !thaw) { const sy = by - bh * .6 - hh * k - em * .1, sr = em * (.15 + .04 * Math.sin(t * 2)); co.globalCompositeOperation = add; dot(co, gem > .05 ? gemCol : '#bae6fd', z.x, sy, sr * 3, .5 + .3 * gem); co.globalCompositeOperation = 'source-over'; co.save(); co.translate(z.x, sy); co.rotate(t * .4); co.strokeStyle = dark ? '#ffffff' : '#1d4ed8'; co.lineWidth = Math.max(1, em * .03); co.lineCap = 'round'; co.beginPath(); for (let a = 0; a < 6; a++) { const an = a * Math.PI / 3; co.moveTo(0, 0); co.lineTo(Math.cos(an) * sr, Math.sin(an) * sr); co.moveTo(Math.cos(an) * sr * .55, Math.sin(an) * sr * .55); co.lineTo(Math.cos(an + .5) * sr * .8, Math.sin(an + .5) * sr * .8); co.moveTo(Math.cos(an) * sr * .55, Math.sin(an) * sr * .55); co.lineTo(Math.cos(an - .5) * sr * .8, Math.sin(an - .5) * sr * .8); } co.stroke(); co.restore(); }
+            // la gemme du pied, allumée dès Epic
+            const gc = gem > .05 ? gemCol : (dark ? '#bae6fd' : '#60a5fa'), gy = by - bh * .1;
+            co.globalCompositeOperation = add; dot(co, gc, z.x, gy, em * (.16 + .2 * gem), .5 + .5 * gem); co.globalCompositeOperation = 'source-over';
+            co.globalAlpha = 1; co.fillStyle = gc; co.beginPath(); co.moveTo(z.x, gy - em * .07); co.lineTo(z.x + em * .055, gy); co.lineTo(z.x, gy + em * .07); co.lineTo(z.x - em * .055, gy); co.closePath(); co.fill();
+            co.fillStyle = '#ffffff'; co.globalAlpha = .8; co.beginPath(); co.arc(z.x - em * .015, gy - em * .025, em * .016, 0, TAU); co.fill(); co.globalAlpha = 1;
+          });
+          // le dégel : la flèche la plus haute bascule et tombe, l'eau goutte des deux bouts du bandeau
+          if (thaw && thaw.i >= 0 && Z[thaw.i]) {
+            const s = t - thaw.t0 - .5, z = Z[thaw.i];
+            if (s > 0) { const tilt = Math.min(1.3, s * s * 2.4) * thaw.dir, fall = Math.max(0, s - .45) ** 2 * H * 6; if (fall < H * 4) { co.globalAlpha = clamp(1 - fall / (H * 3)); drawSpire(z.x, by - bh * .6, spireH(z.x, span), 1, 1, tilt, fall); co.globalAlpha = 1; } }
+          }
+          if (thaw && t - thaw.t0 < 5) for (let n = emitW(2.2 * q + .6, dt); n > 0; n--) { const left = rnd() < .5; drops.add({ x: left ? x0 + em * .1 : x1 - em * .1, y: by + bh * .3, vx: 0, vy: H * .1, g: H * 3.5, max: 1.4, s: em * rnd(.04, .07) }); }
+        }
+        // ---- par-dessus : bouffées de poudre, éclats, poussière de diamant, étoiles des pointes, gouttes
+        puffs.step(dt); puffs.each((p, k) => dot(co, dark ? '#e0f2fe' : '#93c5fd', p.x, p.y, p.s * (1 + 1.5 * k), (1 - k) * (dark ? .45 : .5)));
+        shards.step(dt); shards.each((c, k) => { co.save(); co.globalAlpha = Math.min(1, (1 - k) * 2); co.translate(c.x, c.y); co.rotate(c.rot + c.life * c.spin); co.fillStyle = c.c; co.beginPath(); co.moveTo(0, -c.s); co.lineTo(c.s * .45, 0); co.lineTo(0, c.s); co.lineTo(-c.s * .45, 0); co.closePath(); co.fill(); co.restore(); });
+        if (t < dustUntil) for (let n = emitD((14 + 10 * asc) * q, dt); n > 0; n--) { const an = rnd(TAU), rr = rnd(.6, 1.1); dust.add({ x: card.x + card.w / 2 + Math.cos(an) * (card.w * .55 + H * .3) * rr, y: card.y + H / 2 + Math.sin(an) * H * 1.1 * rr, vx: -Math.sin(an) * H * .5, vy: Math.cos(an) * H * .3 - H * .1, drag: .4, max: rnd(1.2, 2.2), s: em * rnd(.08, .16), ph: rnd(TAU) }); }
+        dust.step(dt);
+        co.globalCompositeOperation = add;
+        dust.each((p, k) => { const a = Math.sin(k * Math.PI) * (.6 + .4 * Math.sin(t * 9 + p.ph)); const inside = p.x > card.x && p.x < card.x + card.w && p.y > card.y && p.y < card.y + H; twinkle(co, dark ? '#ffffff' : '#2563eb', p.x, p.y, p.s * (inside ? .5 : 1), a * (inside ? .4 : 1), p.ph + t); });
+        glints.run(dt, (g, k) => { const a = Math.sin(k * Math.PI); dot(co, dark ? '#e0f2fe' : '#60a5fa', g.x, g.y, em * .35 * g.s, a * (dark ? .5 : .7)); twinkle(co, '#ffffff', g.x, g.y, em * .3 * g.s * (.6 + .4 * a), a, k * .8); });
+        co.globalCompositeOperation = 'source-over';
+        drops.step(dt); drops.each((d, k) => { co.globalAlpha = 1 - k; co.fillStyle = dark ? '#bfdbfe' : '#3b82f6'; co.beginPath(); co.ellipse(d.x, d.y, d.s * .7, d.s * 1.2, 0, 0, TAU); co.fill(); });
+        co.globalAlpha = 1;
+      },
+      lock(p, o) {
+        const Z = slotsA(env); let i = -1, d = Infinity;
+        Z.forEach((z, j) => { const dd = Math.abs(z.x - p.x); if (!z.gone && dd < d) { d = dd; i = j; } });
+        if (i < 0 || o.ghost) return;
+        const z = Z[i];
+        S[i] = { t0: t + .14, spire: true, fern: frcDendrite(1, rnd(TAU)) };
+        if (o.last) frostTo = .35;
+        // la pointe brille quand la flèche a fini de jaillir ; la poudre glacée s'échappe du pied
+        later(.5, () => { const zz = slotsA(env)[i]; if (!zz || zz.gone) return; const span = spanOf(slotsA(env).map((q2, j) => (S[j] && S[j].spire ? q2 : null))); glints.add({ x: zz.x, y: card.y - spireH(zz.x, span) - em * .05, life: .55, s: o.last ? 1.3 : 1 }); });
+        later(.14, () => {
+          for (let n = Math.round(5 * q) + 2; n > 0; n--) puffs.add({ x: z.x + rnd(-.3, .3) * em, y: card.y + rnd(-.05, .05) * em, vx: rnd(-1, 1) * H * .4, vy: -H * rnd(.1, .5), drag: 2.2, max: rnd(.5, .9), s: em * rnd(.1, .2) });
+          for (let n = Math.round(6 * q) + 2; n > 0; n--) { const an = rnd(-Math.PI * .95, -Math.PI * .05), v = H * rnd(.8, 2); shards.add({ x: z.x, y: card.y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, g: H * 6, drag: .5, max: rnd(.4, .7), s: em * rnd(.04, .08), rot: rnd(TAU), spin: rnd(-12, 12), c: pick(ICE) }); }
+        });
+      },
+      build() { frostTo = 1; },
+      reveal(tier) {
+        const p = POWER[tier] || 0;
+        asc = ASCEND[tier] || 0; frostTo = 0;
+        const Z = slotsA(env), on = Z.map((z, i) => i).filter(i => S[i] && S[i].spire && !Z[i].gone);
+        if (!p) { // le dégel : la plus haute flèche (au milieu) tombe du côté le plus proche du bord
+          const span = spanOf(Z.map((z, i) => (S[i] && S[i].spire ? z : null)));
+          let best = -1, bh = -1; on.forEach(i => { const hh = span ? spireH(Z[i].x, span) : 0; if (hh > bh) { bh = hh; best = i; } });
+          thaw = { t0: t, i: best, dir: best >= 0 && Z[best].x < card.x + card.w / 2 ? -1 : 1 };
+          later(1.6, () => { if (best >= 0 && S[best]) S[best].fallen = true; });
+          return;
+        }
+        // les pointes scintillent de gauche à droite
+        const span = spanOf(Z.map((z, i) => (S[i] && S[i].spire ? z : null)));
+        on.forEach((i, k) => later(.07 * k, () => { const zz = slotsA(env)[i]; if (zz && span) glints.add({ x: zz.x, y: card.y - spireH(zz.x, span) - em * .05, life: .6, s: .8 + .6 * p }); }));
+        dustUntil = t + 1 + 2 * p + (p >= 1 ? 3 + 2 * asc : 0);
+        if (p >= .62) { gemCol = FRC_GEM[tier] || '#bae6fd'; gemTo = 1; }
+        if (p >= 1) { liftTo = 1; raysTo = 1; later(.3, () => { flakeTo = 1; }); later(7 + 2 * asc, () => { raysTo = .3; }); }
+        if (asc >= 2) later(.8, () => { aurTo = 1; });
       },
       miss() { this.reveal('trash'); },
     };
