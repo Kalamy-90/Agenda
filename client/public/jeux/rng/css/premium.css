@@ -2147,3 +2147,46 @@ html.perf :is(.num-card[data-tier="mythic"], .num-card[data-tier="celestial"], .
 @keyframes frc-deco { 0%, 100% { filter: drop-shadow(0 0 2px #bae6fd); transform: translateY(0); } 50% { filter: drop-shadow(0 0 8px #e0f2fe) brightness(1.25); transform: translateY(-2px); } }
 .room-stage.many .side-frostcrown::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .side-frostcrown::before { animation: none; } }
+
+/* ================================================================== 🔷 Sapphire — la gemme du créateur, en saphir bleu
+   (Sacha, 2026-11-13) Même matière que le rubis du skin Owner (css/style.css, .owner-ruby) : verre bleu nuit marbré,
+   chiffres taillés dans le saphir avec un reflet qui glisse. En plus : le chiffre est serti en se posant (éclair, chute
+   rigide, sans écrasement : c'est une pierre dure). La signature animée est SCENES.sapphire (js/skinfx.js). */
+.num-card.skin-sapphire {
+  border: 2px solid #3b82f6; border-radius: .8rem; color: #60a5fa;
+  background:
+    radial-gradient(ellipse 60% 80% at 20% 15%, rgba(96, 165, 250, .22), transparent 60%),
+    radial-gradient(ellipse 50% 70% at 85% 90%, rgba(30, 64, 175, .45), transparent 62%),
+    linear-gradient(135deg, #030a1f, #0a1d4f 50%, #020611);
+  box-shadow: 0 0 0 1px rgba(219, 234, 254, .25) inset, 0 0 22px rgba(37, 99, 235, .6), 0 0 46px rgba(30, 64, 175, .35), 0 10px 20px rgba(0, 0, 0, .5), inset 0 10px 18px rgba(147, 197, 253, .14), inset 0 -12px 18px rgba(0, 0, 0, .45);
+}
+.skin-sapphire .slot {
+  font-weight: 800; color: transparent; -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: .6px rgba(219, 234, 254, .7);
+  background-image: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .9) 50%, transparent 60%), linear-gradient(170deg, #f2f7ff 0%, #b7d4ff 16%, #6aa1ff 40%, #3b82f6 62%, #2457d6 82%, #8ab8ff 100%);
+  background-size: 300% 100%, 100% 100%; background-position: 150% 0, 0 0;
+  filter: brightness(1) drop-shadow(0 1px 0 #0a1d4f) drop-shadow(0 0 5px rgba(59, 130, 246, .8)) drop-shadow(0 0 14px rgba(37, 99, 235, .4));
+  animation: ruby-shine 3.6s ease-in-out infinite; padding: 0 .05em; margin: 0 -.05em;
+}
+.skin-sapphire .slot:nth-child(2n) { animation-delay: -.5s; }
+.skin-sapphire .slot.spinning { opacity: .8; animation: ruby-shine 3.6s ease-in-out infinite, m2-reel .11s linear infinite; }
+.skin-sapphire .slot.revealed { animation: ruby-shine 3.6s ease-in-out infinite, sapphire-set .5s var(--ease-out) backwards; animation-delay: 0s, 0s; }
+.skin-sapphire .slot.revealed:nth-child(2n) { animation-delay: -.5s, 0s; }
+/* Serti : le chiffre arrive d'un cran plus haut et plus grand, chauffé à blanc, frappe son logement, rebondit à peine. */
+@keyframes sapphire-set {
+  0% { transform: translateY(-.15em) scale(1.12); opacity: .6; filter: brightness(2.2) drop-shadow(0 1px 0 #0a1d4f) drop-shadow(0 0 9px rgba(191, 219, 254, 1)) drop-shadow(0 0 22px rgba(59, 130, 246, .9)); }
+  30% { transform: translateY(.03em) scale(.97); filter: brightness(1.9) drop-shadow(0 1px 0 #0a1d4f) drop-shadow(0 0 8px rgba(147, 197, 253, 1)) drop-shadow(0 0 20px rgba(59, 130, 246, .7)); }
+  55% { transform: translateY(-.01em) scale(1.01); }
+  100% {}
+}
+.skin-sapphire .slot.ghost { opacity: .22; }
+.num-card.skin-sapphire.neutral, .num-card.skin-sapphire[data-tier] { --t-border: #3b82f6; }
+.skin-sapphire .skin-fx-in { opacity: .45; }
+@media (prefers-reduced-motion: reduce) { .skin-sapphire .slot, .skin-sapphire .slot.revealed { animation: none; } }
+/* Cadre de duel : nuit bleue taillée en facettes, deux étincelles qui s'allument tour à tour. */
+.side-sapphire { --side-border: #3b82f6; --side-glow: 0 0 18px rgba(37, 99, 235, .35), inset 0 0 18px rgba(96, 165, 250, .12); --side-ink: #93c5fd; --side-ink-glow: 0 0 6px #fff, 0 0 12px #3b82f6;
+  --side-bg: repeating-linear-gradient(60deg, transparent 0 21px, rgba(96, 165, 250, .16) 21px 22px), repeating-linear-gradient(-60deg, transparent 0 21px, rgba(96, 165, 250, .16) 21px 22px), repeating-linear-gradient(0deg, transparent 0 18px, rgba(96, 165, 250, .1) 18px 19px), radial-gradient(ellipse 70% 55% at 50% 50%, rgba(37, 99, 235, .22), transparent 72%), linear-gradient(160deg, rgba(30, 64, 175, .14), rgba(3, 10, 31, .1));
+  --deco-a: '✦'; --deco-b: '🔷'; }
+.side-sapphire::before { animation: sapphire-twinkle 2.4s ease-in-out infinite; }
+.side-sapphire::after { animation: sapphire-twinkle 2.4s 1.2s ease-in-out infinite; }
+@keyframes sapphire-twinkle { 0%, 100% { opacity: .45; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
+.room-stage.many .side-sapphire::before, .room-stage.many .side-sapphire::after { animation: none; }

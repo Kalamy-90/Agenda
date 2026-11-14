@@ -100,6 +100,16 @@
     '🔒 Never share personal info: phone number, e-mail, address, age, school or social media accounts.': '🔒 Ne partage jamais d\'infos personnelles : numéro de téléphone, e-mail, adresse, âge, école ou comptes de réseaux sociaux.',
     '🔁 No spam: don\'t post the same thing again and again.': '🔁 Pas de spam : ne poste pas la même chose encore et encore.',
     '🪙 Don\'t beg for coins.': '🪙 Ne réclame pas de pièces.', '🛡️ Don\'t ask to become a moderator.': '🛡️ Ne demande pas à devenir modérateur.',
+    // Chat global, 2026-11-14 : règle contre l'usurpation (Ratlord65), raisons Begging / Impersonation (We luv u bee),
+    // note des modérateurs (jsand), joueurs masqués (jonahfr), bulle des nouveaux messages (Jacksonw).
+    '🎭 Don\'t pretend to be another player.': '🎭 Ne te fais pas passer pour un autre joueur.', 'Begging': 'Mendier des pièces', 'Pretending to be someone else': 'Se fait passer pour quelqu\'un d\'autre',
+    'Details for Sacha and the moderators (optional)': 'Détails pour Sacha et les modérateurs (facultatif)', '📝 Note:': '📝 Note :', '📋 Recent mutes': '📋 Derniers silences',
+    'by every moderator, with their note': 'de tous les modérateurs, avec leur note', 'New messages': 'Nouveaux messages', 'hidden player': 'joueur masqué',
+    '🙈 Hide this player': '🙈 Masquer ce joueur', 'Their messages disappear for you only': 'Ses messages disparaissent pour toi seulement',
+    'is hidden. Tap here to undo (or ⚙️ Settings).': 'est masqué. Touche ici pour annuler (ou ⚙️ Réglages).', 'Player shown again': 'Joueur réaffiché',
+    'Hidden in the chat': 'Masqués dans le chat', 'Nobody is hidden. In the chat, press ⋯ on a message, then “🙈 Hide this player”: their messages disappear for you only.': 'Personne n\'est masqué. Dans le chat, appuie sur ⋯ sur un message, puis « 🙈 Masquer ce joueur » : ses messages disparaissent pour toi seulement.',
+    'You cannot hide this message': 'Tu ne peux pas masquer ce message', 'You cannot hide yourself': 'Tu ne peux pas te masquer toi-même',
+    'You can hide 100 players at most: unhide someone in Settings first': 'Tu peux masquer 100 joueurs au plus : réaffiches-en un dans les Réglages d\'abord',
     'Break a rule and your message is hidden. Keep breaking them and you get muted.': 'Si tu enfreins une règle, ton message est masqué. Si tu continues, tu es rendu muet.',
     'Disappointed': 'Déçu',
     'Claim the daily bonus 30 days in a row': 'Prends le bonus quotidien 30 jours de suite',
@@ -109,7 +119,7 @@
     'Odd Week': 'Semaine impaire', 'Roll 200 odd numbers': 'Tire 200 nombres impairs',
     // badges qui arrêtent le tirage auto (idée de CococoC, 2026-10-28)
     'Also stop auto-roll on badges you pick': 'Arrêter aussi le tirage auto sur des badges choisis', 'Stop auto-roll on badges': 'Arrêter le tirage auto sur des badges',
-    'Auto-roll also stops on a roll that earns one of these badges, whatever you chose in "stop on". Pick up to 5.': 'Le tirage auto s\'arrête aussi sur un tirage qui obtient l\'un de ces badges, quel que soit ton choix dans « arrêt sur ». Choisis-en 5 au plus.',
+    'Auto-roll also stops on a roll that earns one of these badges, whatever you chose in "stop on". Pick up to 10.': 'Le tirage auto s\'arrête aussi sur un tirage qui obtient l\'un de ces badges, quel que soit ton choix dans « arrêt sur ». Choisis-en 10 au plus.',
     'Search a badge…': 'Chercher un badge…', 'Search a badge': 'Chercher un badge', 'No badge matches.': 'Aucun badge ne correspond.',
     'Weekly quests': 'Quêtes de la semaine', 'Quest chest': 'Coffre des quêtes', 'Quest chests': 'Coffres des quêtes', 'All opened': 'Tous ouverts',
     'Make 400 rolls this week': 'Fais 400 tirages cette semaine', 'Make 700 rolls this week': 'Fais 700 tirages cette semaine', 'Make 1,000 rolls this week': 'Fais 1 000 tirages cette semaine',
@@ -223,6 +233,8 @@
     // tirage / résultat
     'Roll again': 'Relancer', 'Roll': 'Tirer', 'Share': 'Partager', 'Copy': 'Copier', 'Share this roll': 'Partager ce tirage', 'Share image': 'Partager l\'image', 'Copy image': 'Copier l\'image', 'Download': 'Télécharger', 'Copy text': 'Copier le texte', 'Send the image to Discord, a story or a friend.': 'Envoie l\'image sur Discord, en story ou à un ami.', 'Copy the image, then paste it in Discord (Ctrl/Cmd + V).': 'Copie l\'image, puis colle-la dans Discord (Ctrl/Cmd + V).', 'Image copied: paste it in Discord': 'Image copiée : colle-la dans Discord', 'Your browser cannot copy images: use Download': 'Ton navigateur ne sait pas copier les images : utilise Télécharger', 'Your browser cannot share images: use Download': 'Ton navigateur ne sait pas partager les images : utilise Télécharger', 'Roll speed': 'Vitesse de tirage', 'a faster reveal, so more rolls per minute': 'une révélation plus rapide, donc plus de tirages par minute', '8 s between rolls': '8 s entre deux tirages', 'Max level': 'Niveau max', 'Your rolls are as fast as they get. Duels with other players keep their shared pace.': 'Tes tirages ne peuvent pas aller plus vite. Les duels contre d\'autres joueurs gardent leur rythme commun.', 'Roll speed is already at its maximum': 'La vitesse de tirage est déjà au maximum', 'Buttons': 'Boutons', 'Emotes': 'Émotes', 'Cases': 'Caisses', 'Speed': 'Vitesse', 'Earn coins by rolling, with the daily quests and by winning duels.': 'Gagne des pièces en tirant, avec les quêtes du jour et en gagnant des duels.', 'How much? ⓘ': 'Combien ? ⓘ', 'how your number looks, on your rolls and in duels': 'l\'apparence de ton nombre, sur tes tirages et en duel', 'Your Generate button follows your skin. You can also wear the button of any skin you own, or one of the buttons sold only here.': 'Ton bouton Generate suit ton skin. Tu peux aussi porter le bouton de n\'importe quel skin que tu possèdes, ou l\'un des boutons vendus seulement ici.', 'Live': 'En direct', 'gave': 'a donné', 'took': 'a pris', 'At most 12 different bets per spin': '12 mises différentes au plus par tour', 'Too fast, try again in a second': 'Trop rapide, réessaie dans une seconde', 'Slots': 'Machine à sous', 'three of a kind pays the most · 7 7 7 pays 250×': 'trois symboles identiques paient le plus · 7 7 7 paie 250×', 'Pull the lever': 'Tirer le levier', 'click as fast as you like, or hold the button': 'clique aussi vite que tu veux, ou maintiens le bouton', 'you get 1 coin': 'tu reçois 1 pièce', 'Upgrades': 'Améliorations', 'free · unlocked by playing, not with coins': 'gratuit · se débloque en jouant, pas avec des pièces', 'Unlocked': 'Débloqué', '🔒 Locked': '🔒 Verrouillé', 'on: badges you already own land instantly': 'activé : les badges que tu as déjà se posent d\'un coup', 'off: every badge plays its full reveal': 'désactivé : chaque badge joue sa révélation complète', 'Known badges will now be skipped': 'Les badges connus seront maintenant passés', 'Every badge plays its full reveal again': 'Chaque badge rejoue sa révélation complète', 'Badges you have already collected land at once instead of one by one, so a roll ends sooner. A badge you have never seen always gets its full reveal, and the digits and the rarity are never skipped.': 'Les badges que tu as déjà collectés se posent d\'un coup au lieu d\'un par un : le tirage se termine plus vite. Un badge jamais vu garde toujours sa révélation complète, et les chiffres et la rareté ne sont jamais passés.', 'Pays for the server each month.': 'Paie le serveur chaque mois.', 'Goal reached this month, thank you!': 'Objectif atteint ce mois-ci, merci !', 'Contributors get the 💗 Supporter skin and title.': 'Les contributeurs reçoivent le skin et le titre 💗 Supporter.', 'Contribute': 'Contribuer', '💗 Contribute to get it': '💗 Contribuer pour l\'obtenir', 'Server fund': 'Cagnotte du serveur', '🖥️ Server fund': '🖥️ Cagnotte du serveur', 'Rose gold, for those who keep the server alive': 'Or rose, pour ceux qui gardent le serveur en vie', 'Contribute to the server fund': 'Contribue à la cagnotte du serveur', '💗 Supporter skin and title': '💗 Skin et titre Supporter', 'A thank-you for any contribution, whatever the amount. It is only a look: no coins, no luck, no advantage in the game.': 'Un remerciement pour toute contribution, quel que soit le montant. Ce n\'est qu\'une apparence : pas de pièces, pas de chance, aucun avantage en jeu.', 'Open the contribution page and give what you want.': 'Ouvre la page de contribution et donne ce que tu veux.', 'Your skin arrives right away if your name is recognised, otherwise within a day.': 'Ton skin arrive tout de suite si ton pseudo est reconnu, sinon dans la journée.', 'Under 18? Ask a parent first: it is their money and their decision.': 'Moins de 18 ans ? Demande d\'abord à un parent : c\'est son argent et sa décision.', 'Write your player name in the message': 'Écris ton pseudo dans le message', 'max win 250×': 'gain max 250×', 'max win reached': 'gain maximum atteint', 'A thank-you for contributing to the server fund. Only a look: no coins, no advantage.': 'Un remerciement pour ta contribution à la cagnotte du serveur. Seulement une apparence : pas de pièces, aucun avantage.', 'or type your own': 'ou tape le tien', 'Type an amount of XP, like 300k or 2m': 'Tape un nombre d\'XP, par exemple 300k ou 2m', 'Type a number of rounds': 'Tape un nombre de manches', 'XP to reach': 'XP à atteindre', 'Rounds to win': 'Manches à gagner', 'Copied to clipboard': 'Copié dans le presse-papiers', 'NEW': 'NOUVEAU', '(earned)': '(obtenu)',
     'First roll on this device — welcome!': 'Premier tirage sur cet appareil — bienvenue !', 'Wait for the reveal to finish': 'Attends la fin de la révélation',
+    // ruan (2026-11-13) : le clic attend la fin de la pause au lieu d'être refusé
+    '⏳ Short pause between two rolls: your roll starts by itself': '⏳ Petite pause entre deux tirages : ton tirage part tout seul',
     'Leaderboard offline: this roll stays on your device only': 'Classement hors ligne : ce tirage reste sur ton appareil', 'Offline roll: not on the leaderboard': 'Tirage hors ligne : pas au classement',
     'Player id reset, roll again': 'Identifiant réinitialisé, retire', 'Session expired: sign in with Google again to get your player back': 'Session expirée : reconnecte-toi avec Google pour retrouver ton joueur',
     'Your lifetime XP': 'Ton XP à vie', 'coin': 'pièce', 'coins': 'pièces','Badge breakdown': 'Détail des badges', 'Total': 'Total', 'Rarity': 'Rareté', 'Family': 'Famille', 'First found': 'Trouvé le', 'Expected': 'Attendu',
@@ -483,6 +495,8 @@
     // Skins premium et aperçu (boutique)
     'Legendary skins': 'Skins légendaires', 'a full animated signature around your number': 'une signature animée complète autour de ton nombre', 'also plays in duels': 'jouée aussi en duel',
     '▶ Preview': '▶ Aperçu', 'Preview': 'Aperçu', '↻ Replay': '↻ Rejouer', 'shown as a Mythic roll, the strongest reveal': 'montré comme un tirage Mythic, la révélation la plus forte',
+    // Skin Sapphire (Sacha, 2026-11-13)
+    'Digits cut in sapphire on midnight-blue glass: a crystal grows beside your number for every digit, sapphire dust rises around it, and when it lands the gem opens in a fan of light and a star sapphire shines above it': 'Des chiffres taillés dans le saphir sur du verre bleu nuit : un cristal pousse à côté de ton nombre à chaque chiffre, une poussière de saphir monte autour, et quand il tombe la gemme s\'ouvre en un éventail de lumière et une étoile de saphir brille au-dessus',
     'A blade, a branch in bloom, a rising moon': 'Une lame, une branche en fleurs, la lune qui se lève', 'Lightning strikes every digit': 'La foudre frappe chaque chiffre', 'A dragon circles your number and forges it': 'Un dragon tourne autour de ton nombre et le forge', 'Light bends around your number': 'La lumière se courbe autour de ton nombre',
     'Every digit lands as a new element, rock, ice, fire then wind, and the card turns into it': 'Chaque chiffre se pose dans un nouvel élément, roche, glace, feu puis vent, et la carte en prend la matière',
     'The Milky Way spins around your number, every digit ignites like a star, and Mythic rolls set the galaxy core ablaze': 'La Voie lactée tourne autour de ton nombre, chaque chiffre s\'allume comme une étoile, et les tirages Mythic embrasent le cœur de la galaxie',
@@ -686,6 +700,10 @@
     'Suspend a player': 'Suspendre un joueur', 'for bots and cheaters: they can no longer roll, chat, gift, play or join anything, and leave the leaderboards and the online count. Nothing is deleted; Restore gives them access back (not their old leaderboard spots).': 'pour les bots et les tricheurs : ils ne peuvent plus tirer, écrire, donner, jouer ni rejoindre quoi que ce soit, et quittent les classements et le compteur en ligne. Rien n\'est effacé ; Réintégrer leur rend l\'accès (pas leurs anciennes places au classement).',
     '⛔ Suspend': '⛔ Suspendre', '↩️ Restore': '↩️ Réintégrer', 'You cannot suspend yourself': 'Tu ne peux pas te suspendre toi-même',
     'This account is suspended': 'Ce compte est suspendu',
+    // Réseau suspendu (Sacha, 2026-11-13, api/_ipban.js).
+    'This network is suspended': 'Ce réseau est suspendu', '🌐 Suspend + network': '🌐 Suspendre + réseau',
+    '🌐 Suspend + network: when they come back, their network (IP address) is blocked too, new players included, for 30 days. A network used by more than 3 different players in 7 days (a school, a library) is never blocked.': "🌐 Suspendre + réseau : quand il revient, son réseau (adresse IP) est bloqué aussi, nouveaux joueurs compris, pendant 30 jours. Un réseau utilisé par plus de 3 joueurs différents en 7 jours (une école, une bibliothèque) n'est jamais bloqué.",
+    '🚫 blocked': '🚫 bloqué', '🏫 shared network, not blocked': '🏫 réseau partagé, pas bloqué', '⏳ waiting for them to come back': '⏳ en attente de son retour',
     'Too many new players from this network today. Try again later, or sign in to your player.': 'Trop de nouveaux joueurs sur ce réseau aujourd\'hui. Réessaie plus tard, ou connecte-toi à ton joueur.',
     'Account recovery': 'Récupération de compte', 'a one-time code (7 days) that gives a lost player back to whoever types it in ⚙️ Settings. Only send it after checking it is really them.': 'un code à usage unique (7 jours) qui rend un joueur perdu à celui qui le tape dans ⚙️ Réglages. Ne l\'envoie qu\'après avoir vérifié que c\'est bien lui.', 'Old player name': 'Ancien pseudo', '🔑 Create a code': '🔑 Créer un code',
     'This code has expired': 'Ce code a expiré', 'Redeemed the Halloween 2026 code': 'A utilisé le code d\'Halloween 2026', 'Helps sort the ideas box': 'Aide à trier la boîte à idées', 'Helps keep the chat friendly': 'Aide à garder le chat sympa',
@@ -775,7 +793,7 @@
     // Chat du duel
     'Chat': 'Chat', 'be kind': 'reste sympa', 'never share personal details': 'ne donne jamais d\'informations personnelles', 'Write a message…': 'Écris un message…', 'Message': 'Message',
     'Only players in this duel can write.': 'Seuls les joueurs de ce duel peuvent écrire.', 'Only players in this duel can write': 'Seuls les joueurs de ce duel peuvent écrire', 'No message yet. Say hi!': 'Aucun message pour l\'instant. Dis bonjour !',
-    'Hide': 'Masquer', 'Hide this player\'s messages': 'Masquer les messages de ce joueur', 'Show again': 'Réafficher', 'Slow down a little': 'Doucement, pas si vite', 'Message not sent': 'Message non envoyé', 'Write something first': 'Écris d\'abord quelque chose',
+    'Hide': 'Masquer', 'Hide this player\'s messages': 'Masquer les messages de ce joueur', 'Show again': 'Réafficher', 'Slow down a little': 'Doucement, pas si vite', 'You are creating duels too fast: wait a minute': 'Tu crées des duels trop vite : attends une minute', 'Message not sent': 'Message non envoyé', 'Write something first': 'Écris d\'abord quelque chose',
     // Émotes spéciales (boutique, duel)
     'Emotes': 'Émotes', 'reactions for your duels': 'des réactions pour tes duels', 'everyone sees them': 'tout le monde les voit', 'Owned': 'Possédée',
     'The six classic emotes are free. Buy any of these once and it joins your reaction bar in every duel.': 'Les six émotes classiques sont gratuites. Achète une de celles-ci une fois : elle rejoint ta barre de réactions dans tous les duels.',
@@ -981,6 +999,14 @@
     'Counted live since November 10, 2026; the time before that is an estimate from your roll history. Active: the page is open and you clicked or typed in the last 5 minutes. AFK: the page is open with no action, auto-roll included.': 'Compté en direct depuis le 10 novembre 2026 ; le temps d\'avant est une estimation tirée de ton historique de tirages. Actif : la page est ouverte et tu as cliqué ou tapé dans les 5 dernières minutes. AFK : la page est ouverte sans action, tirage auto compris.',
     'Caught by the filter': 'Attrapé par le filtre', 'refused messages, newest first · 5 in 10 minutes = automatic 10-minute mute': 'messages refusés, les plus récents d\'abord · 5 en 10 minutes = silence automatique de 10 minutes', 'Nothing refused yet.': 'Rien de refusé pour l\'instant.',
     'Images in private messages are turned off for now': 'Les images en message privé sont désactivées pour le moment',
+    // Images en privé rouvertes avec garde-fous (2026-11-13, demandé par Sacha)
+    'Turn off images from all your friends? You will not see the images they send.': 'Couper les images de tous tes amis ? Tu ne verras plus les images qu\'ils envoient.',
+    'Images from friends are on': 'Images de tes amis activées', 'Images from friends are off': 'Images de tes amis coupées',
+    '📷 Images from friends are off · Turn on': '📷 Images de tes amis coupées · Les activer', '📷 Turn off images from friends': '📷 Couper les images de tes amis',
+    '🖼️ Image hidden (images from friends are off)': '🖼️ Image cachée (images de tes amis coupées)', '🖼️ Image': '🖼️ Image', 'Tap to view': 'Touche pour voir',
+    'This friend does not accept images': 'Cet ami n\'accepte pas les images', 'You turned off images from friends': 'Tu as coupé les images de tes amis',
+    '🔍 View the conversation': '🔍 Voir la conversation', '🖼️ image (not kept)': '🖼️ image (pas gardée)', 'Nothing kept.': 'Rien de gardé.',
+    'This report has no saved conversation (kept 30 days)': 'Ce signalement n\'a pas de conversation gardée (30 jours)',
     'Pick another name: this one is not allowed': 'Choisis un autre pseudo : celui-ci n\'est pas autorisé',
     'This player is not accepting your friend requests right now': 'Ce joueur n\'accepte pas tes demandes d\'ami pour le moment',
     'You can no longer write messages': 'Tu ne peux plus écrire de messages',
@@ -1178,6 +1204,28 @@
     // Titres d'idées ajoutées (Jacksonw), de dons au clan (sodacan), Infinite du mode difficile (Big Sexy), 2026-11-11.
     'Idea Machine': 'Machine à idées', 'Send 5 ideas that get added to the game': 'Propose 5 idées ajoutées au jeu',
     'Mastermind': 'Cerveau', 'Send 10 ideas that get added to the game': 'Propose 10 idées ajoutées au jeu',
+    // Titres de bugs corrigés (We luv u bee, Jacksonw, NeospartanOnYT), 2026-11-14.
+    'Bug Squasher': 'Écraseur de bugs', 'Report 5 bugs that get fixed': 'Signale 5 bugs qui sont corrigés',
+    'Exterminator': 'Exterminateur', 'Report 10 bugs that get fixed': 'Signale 10 bugs qui sont corrigés',
+    // Fonds unis (IXOLAF2, Ratlord65), 2026-11-14.
+    'Plain Red': 'Rouge uni', 'A calm, solid red background': 'Un fond rouge uni et calme',
+    'Plain Orange': 'Orange uni', 'A calm, solid orange background': 'Un fond orange uni et calme',
+    'Plain Yellow': 'Jaune uni', 'A calm, solid yellow background': 'Un fond jaune uni et calme',
+    'Plain Green': 'Vert uni', 'A calm, solid green background': 'Un fond vert uni et calme',
+    'Plain Blue': 'Bleu uni', 'A calm, solid blue background': 'Un fond bleu uni et calme',
+    'Plain Purple': 'Violet uni', 'A calm, solid purple background': 'Un fond violet uni et calme',
+    'Plain Pink': 'Rose uni', 'A calm, solid pink background': 'Un fond rose uni et calme',
+    'Plain Grey': 'Gris uni', 'A calm, solid grey background': 'Un fond gris uni et calme',
+    // Fenêtre « Change skin » : recherche, onglets Fonds et Sons (R77, Jacksonw), 2026-11-14.
+    '🖼️ Change wallpaper': '🖼️ Changer de fond', '🔊 Change sounds': '🔊 Changer de sons',
+    'Your wallpapers: only you see yours. More wallpapers in the Shop.': 'Tes fonds : toi seul vois le tien. D\'autres fonds dans la Boutique.',
+    'Your sound packs: they play on every roll. More sounds in the Shop.': 'Tes packs de sons : ils jouent à chaque tirage. D\'autres sons dans la Boutique.',
+    'Search your skins, wallpapers and sounds': 'Cherche dans tes skins, fonds et sons',
+    // Surnoms privés des amis (Jguz01), 2026-11-14.
+    '✏️ Nickname': '✏️ Surnom', 'Nickname': 'Surnom', 'A nickname for': 'Un surnom pour', 'that only you can see, in your friends list and your messages.': 'que toi seul vois, dans ta liste d\'amis et tes messages.',
+    'Letters, digits and spaces, 20 at most.': 'Lettres, chiffres et espaces, 20 au plus.', 'Remove nickname': 'Retirer le surnom',
+    'Nickname saved': 'Surnom enregistré', 'Nickname removed': 'Surnom retiré', 'Change the nickname': 'Changer le surnom', 'Give a nickname only you can see': 'Donner un surnom que toi seul vois',
+    'Pick another nickname: this one is not allowed': 'Choisis un autre surnom : celui-ci n\'est pas autorisé',
     'Clan Supporter': 'Soutien du clan', 'Donate 5,000 coins in total to a clan vault': 'Verser 5 000 pièces au total dans le coffre d\'un clan',
     'Loyal Donator': 'Donateur fidèle', 'Donate 15,000 coins in total to a clan vault': 'Verser 15 000 pièces au total dans le coffre d\'un clan', 'Coin Patron': 'Mécène en or', 'Donate 25,000 coins in total to a clan vault': 'Verser 25 000 pièces au total dans le coffre d\'un clan',
     'Absolute Infinite': 'Infini absolu', 'Roll an Infinite in Hard mode, the rarest roll in the game': 'Tire un Infinite en mode difficile, le tirage le plus rare du jeu',
@@ -1216,6 +1264,10 @@
     'Roll once to start your level': 'Fais un premier tirage pour commencer ton niveau',
     // nouvelle allure de la route XP (Sacha, 2026-11-11 : « la carte fait vide »)
     'Claim': 'Réclamer', 'to go': 'restants', 'In 1 level': 'Dans 1 niveau', 'More exclusives are coming': 'D\'autres objets exclusifs arrivent', 'Every exclusive reached': 'Tous les objets exclusifs atteints',
+    // amis sur la route XP (Sacha, 2026-11-14)
+    'Friends on the road': 'Tes amis sur la route', 'Where your friends are on the XP Road. Tap a name to see their profile.': 'Où en sont tes amis sur la route XP. Touche un pseudo pour voir son profil.',
+    'Loading friends…': 'Chargement des amis…', 'Add friends to see where they are on the road.': 'Ajoute des amis pour voir où ils en sont sur la route.', 'Find friends': 'Trouver des amis',
+    'Friends are unavailable right now.': 'Les amis sont indisponibles pour le moment.', 'Show on the road': 'Voir sur la route', 'Friends here': 'Amis à ce niveau',
     // route d'XP, phase 2 (Sacha, 2026-11-11) : skins Aurora Road (niveau 150) et Constellation (niveau 250)
     'Aurora Road': 'Route de l\'aurore',
     'XP Road reward at level 150: your digits are woven from ribbons of northern lights above a snowy night road, each one folding into place with a bright crest; Epic+ rolls make the curtains pulse, Mythic+ rolls set the whole sky ablaze in a corona, Divine+ rolls bring shooting stars, and bad rolls fade into grey haze': 'Récompense de la route d\'XP au niveau 150 : tes chiffres sont tissés de rubans d\'aurore boréale au-dessus d\'une route enneigée, et chacun se plie en place avec une crête de lumière ; les tirages Epic+ font pulser les voiles, les Mythic+ embrasent tout le ciel en couronne, les Divine+ amènent des étoiles filantes, et les mauvais tirages s\'éteignent dans une brume grise',
@@ -1309,6 +1361,17 @@
     '📡 Live': '📡 En direct', 'Great rolls from everyone': 'Les grands tirages de tout le monde', 'Live great rolls': 'Grands tirages en direct',
     'See the full live feed →': 'Voir tout le direct →', 'Waiting for the next great roll…': 'En attente du prochain grand tirage…',
     'Live feed unavailable right now.': 'Le direct est indisponible pour le moment.',
+    // Écran de tirage, historique, fenêtre d'un badge, quêtes, mode focus (2026-11-14)
+    'Your account is already rolling in another tab or on another device': 'Ton compte tire déjà dans un autre onglet ou sur un autre appareil',
+    'Too many requests, slow down': 'Trop de demandes, ralentis un peu',
+    'Type 000023 to find exactly 23': 'Tape 000023 pour trouver exactement 23', 'Type 0000000023 to find exactly 23': 'Tape 0000000023 pour trouver exactement 23',
+    'Your rolls with this badge': 'Tes tirages avec ce badge', 'Sort your rolls': 'Trier tes tirages', 'Latest': 'Derniers', 'Best': 'Meilleurs',
+    '🤏 So close! One digit away from a new best roll:': '🤏 Presque ! À un chiffre d\'un nouveau record :',
+    'Daily quests reset at 00:00 UTC': 'Les quêtes du jour changent à 00:00 UTC',
+    'Focus': 'Focus', 'Focus mode': 'Mode focus', '⛶ Hide the menus': '⛶ Cacher les menus',
+    'Hide the menus: only the number, Generate and auto-roll stay (Esc to leave)': 'Cache les menus : seuls le nombre, Generate et le tirage auto restent (Échap pour sortir)',
+    'Leave focus mode (Esc)': 'Quitter le mode focus (Échap)', 'Leave focus mode': 'Quitter le mode focus',
+    'Only the number, Generate and auto-roll stay on the Roll page, full screen where your device allows it. Press Esc or ✕ to leave.': 'Seuls le nombre, Generate et le tirage auto restent sur l\'écran de tirage, en plein écran si ton appareil le permet. Échap ou ✕ pour sortir.',
     'Great rolls from every player as they land: Celestial or better in Normal, Anomaly or better in 🔥 Hard · shown 15 s after the roll': 'Les grands tirages de tous les joueurs, dès qu\'ils tombent : Celestial ou mieux en Normal, Anomaly ou mieux en 🔥 Difficile · affichés 15 s après le tirage',
   };
 
@@ -1322,6 +1385,10 @@
   // Matière de l'étoile de renaissance (« Your silver star » → « Ton étoile d'argent »).
   const RB_FR = { bronze: 'de bronze', silver: 'd\'argent', gold: 'd\'or', amethyst: 'd\'améthyste', celestial: 'céleste', Bronze: 'de bronze', Silver: 'd\'argent', Gold: 'd\'or', Amethyst: 'd\'améthyste', Celestial: 'céleste' };
   const P = [
+    // Images en privé : pourquoi on ne peut pas encore en envoyer (api/friends.js imageWait, 2026-11-13)
+    [/^Images unlock when your account is (\d+) days old \((\d+) (days|hours|hour) left\)$/, m => `Les images se débloquent quand ton compte a ${m[1]} jours (encore ${m[2]} ${{ days: 'jours', hours: 'heures', hour: 'heure' }[m[3]]})`],
+    [/^Make (\d+) rolls to send images \((\d+) so far\)$/, m => `Fais ${m[1]} tirages pour envoyer des images (${m[2]} pour l'instant)`],
+    [/^You can send images to a new friend after 24 hours \((\d+) (days|hours|hour) left\)$/, m => `Tu peux envoyer des images à un nouvel ami après 24 heures (encore ${m[1]} ${{ days: 'jours', hours: 'heures', hour: 'heure' }[m[2]]})`],
     // Winter Festival (2026-11-12)
     [/^(\d+) steps$/, m => `${m[1]} étapes`], [/^step (\d+) of (\d+)$/, m => `étape ${m[1]} sur ${m[2]}`], [/^❄️ Community unlock · step (\d+)$/, m => `❄️ Déblocage commun · étape ${m[1]}`],
     [/^❄️ \+([\d,]+) coins$/, m => `❄️ +${nb(m[1])} pièces`], [/^Unlocks when the community reaches Winter Road step (\d+)$/, m => `Se débloque quand la communauté atteint l'étape ${m[1]} de la route d'hiver`],
@@ -1420,6 +1487,7 @@
     [/^Make (\d+) rolls to write in the chat \(you have (\d+)\)$/, m => `Fais ${m[1]} tirages pour écrire dans le chat (tu en as ${m[2]})`],
     // page des modérateurs (2026-11-05) : « until 14:32 », « Lift the mute of X? »
     [/^until (\d{1,2}:\d{2}(?: ?[AP]M)?)$/, m => `jusqu'à ${m[1]}`], [/^Lift the mute of (.+)\?$/, m => `Lever le silence de ${m[1]} ?`],
+    [/^Hide (.+) in the chat\? Their messages will disappear for you only\.$/, m => `Masquer ${m[1]} dans le chat ? Ses messages disparaîtront pour toi seulement.`], // jonahfr, 2026-11-14
     [/^([\d,]+) right now$/, m => `${nb(m[1])} en ce moment`], [/^until (.+)$/, m => `jusqu'au ${m[1]}`],
     [/^Free · needs (\d+) rolls · at least (\d+) players$/, m => `Gratuit · ${m[1]} tirages requis · ${m[2]} joueurs minimum`],
     [/^Cancelled: fewer than (\d+) players signed up$/, m => `Annulé : moins de ${m[1]} joueurs inscrits`],
@@ -1484,6 +1552,9 @@
     [/^Finish (\d+) of your (\d+) quests today \((\d+)\/(\d+)\) for a bonus(?: · best: ([\d,]+) days?)?$/, m => `Finis ${m[1]} de tes ${m[2]} quêtes aujourd'hui (${m[3]}/${m[4]}) pour un bonus${m[5] ? ` · record : ${m[5]} jour${s(m[5])}` : ''}`],
     [/^Finish all (\d+) quests today \((\d+)\/(\d+)\) for a bonus(?: · best: ([\d,]+) days?)?$/, m => `Finis tes ${m[1]} quêtes aujourd'hui (${m[2]}/${m[3]}) pour un bonus${m[4] ? ` · record : ${m[4]} jour${s(m[4])}` : ''}`],
     [/^All quests done today, come back tomorrow(?: · best: ([\d,]+) days?)?$/, m => `Toutes les quêtes sont finies aujourd'hui, reviens demain${m[1] ? ` · record : ${m[1]} jour${s(m[1])}` : ''}`],
+    // Profil : les deux records de série, chacun à son nom (signalé par Trial, 2026-11-13).
+    [/^best daily streak ([\d,]+) days?$/, m => `meilleure série du bonus du jour : ${nb(m[1])} jour${s(m[1])}`],
+    [/^best quest streak ([\d,]+) days?$/, m => `meilleure série de quêtes : ${nb(m[1])} jour${s(m[1])}`],
     [/^🏅 All quests done! \+([\d,]+) coins · quest streak: ([\d,]+) days?$/, m => `🏅 Toutes les quêtes finies ! +${nb(m[1])} pièces · série de quêtes : ${m[2]} jour${s(m[2])}`],
     [/^([\d,]+) days?$/, m => `${m[1]} jour${s(m[1])}`],
     [/^([\d,]+) days? streak$/, m => `série de ${m[1]} jour${s(m[1])}`],
@@ -1545,7 +1616,9 @@
     [/^([\d,]+) each$/, m => `${nb(m[1])} chacun`],
     [/^(.+)'s game$/, m => `Partie de ${m[1]}`], [/^(.+) wants a rematch: play$/, m => `${m[1]} veut une revanche : jouer`],
     [/^Start vs ([\d,]+) bots?$/, m => `Lancer contre ${m[1]} bot${s(m[1])}`], [/^Play vs ([\d,]+) bots?$/, m => `Jouer contre ${m[1]} bot${s(m[1])}`],
-    [/^Each player pays 🪙 ([\d,]+) when joining\. The winner takes the pot of 🪙 ([\d,]+)\. Refunded on a draw or if everyone leaves\. Needs 30 rolls on your account\.$/, m => `Chaque joueur paie 🪙 ${nb(m[1])} en entrant. Le gagnant prend le pot de 🪙 ${nb(m[2])}. Remboursé en cas d'égalité ou si tout le monde part. Il faut 30 tirages sur ton compte.`],
+    [/^Each player pays 🪙 ([\d,]+) when joining\. The winner takes the pot of 🪙 ([\d,]+)\. Refunded on a draw or if everyone leaves\. Needs 300 rolls and an account 3 days old; up to 2,500 coins a day in bets against other players\.$/, m => `Chaque joueur paie 🪙 ${nb(m[1])} en entrant. Le gagnant prend le pot de 🪙 ${nb(m[2])}. Remboursé en cas d'égalité ou si tout le monde part. Il faut 300 tirages et un compte de 3 jours ; jusqu'à 2 500 pièces de mises par jour contre d'autres joueurs.`],
+    [/^Stakes unlock (\d+) days after your first roll \((\d+) (days?|hours?) left\)$/, m => `Les mises se débloquent ${m[1]} jours après ton premier tirage (encore ${m[2]} ${/^d/.test(m[3]) ? 'jour' : 'heure'}${m[2] === '1' ? '' : 's'})`],
+    [/^You can only bet ([\d,]+) more coins against other players today \(([\d,]+) a day, poker and chess included\)$/, m => `Tu ne peux plus miser que ${nb(m[1])} pièces contre d'autres joueurs aujourd'hui (${nb(m[2])} par jour, poker et échecs compris)`],
     [/^No coins or achievements for this win: (.+)\. It still counts in your head-to-head\.$/, m => `Pas de pièces ni de succès pour cette victoire : ${one(m[1])}. Elle compte quand même dans ton face-à-face.`],
     [/^Stakes unlock after (\d+) rolls \(you have ([\d,]+)\)$/, m => `Les mises se débloquent après ${m[1]} tirages (tu en as ${nb(m[2])})`],
     [/^you already own it: 🪙 ([\d,]+) refunded$/, m => `tu l'as déjà : 🪙 ${nb(m[1])} remboursées`],
@@ -1556,6 +1629,7 @@
     [/^Your best roll today: #(\d+) on$/, m => `Ton meilleur tirage du jour : n° ${m[1]} sur`], [/^today's leaderboard$/, () => 'le classement du jour'],
     [/^Achievement unlocked: (.+)\. Equip its title from your profile$/, m => `Succès débloqué : ${m[1]}. Équipe son titre depuis ton profil`],
     [/^(\d+) achievements unlocked: (.+)$/, m => `${m[1]} succès débloqués : ${m[2]}`],
+    [/^(\d+) achievements unlocked · tap to see them$/, m => `${m[1]} succès débloqués · touche pour les voir`], // bulle compacte (PotatoSoupAlt, 2026-11-13)
     [/^XP · (\S+) to (\S+)$/, m => `XP · de ${m[1]} à ${m[2]}`], [/^(rounds?) · type a number up to (\d+)$/, m => `${m[1] === 'round' ? 'manche' : 'manches'} · tape un nombre jusqu'à ${m[2]}`], [/^Between (\S+) and (\S+) XP$/, m => `Entre ${m[1]} et ${m[2]} XP`], [/^Between (\d+) and (\d+) rounds$/, m => `Entre ${m[1]} et ${m[2]} manches`],
     [/^🖥️ Server fund · (\w+)$/, m => `🖥️ Cagnotte du serveur · ${({ January: 'janvier', February: 'février', March: 'mars', April: 'avril', May: 'mai', June: 'juin', July: 'juillet', August: 'août', September: 'septembre', October: 'octobre', November: 'novembre', December: 'décembre' })[m[1]] || m[1]}`], [/^Server fund · (\w+)$/, m => `Cagnotte du serveur · ${({ January: 'janvier', February: 'février', March: 'mars', April: 'avril', May: 'mai', June: 'juin', July: 'juillet', August: 'août', September: 'septembre', October: 'octobre', November: 'novembre', December: 'décembre' })[m[1]] || m[1]}`],
     [/^RNG∞ is free and has no ads\. The fund pays for the server: when it reaches (.+) in a month, the game can move to a better one\. Contributing is optional\.$/, m => `RNG∞ est gratuit et sans pub. La cagnotte paie le serveur : quand elle atteint ${m[1]} dans le mois, le jeu peut passer sur un meilleur. Contribuer est facultatif.`],
@@ -1635,7 +1709,9 @@
     [/^🔁 The rebirth bar starts again: the next star needs (.+) XP\.$/, m => `🔁 La barre de renaissance repart : la prochaine étoile demande ${m[1]} XP.`],
     [/^⚔️ Your duel (\w+) is still going · tap to go back$/, m => `⚔️ Ton duel ${m[1]} continue · touche pour y retourner`],
     [/^(\d+) sign-up bursts? to check$/, m => `${m[1]} rafale${m[1] === '1' ? '' : 's'} d'inscriptions à vérifier`],
+    [/^Suspend (.+) and their network\? They can no longer play\.$/, m => `Suspendre ${m[1]} et son réseau ? Il ne pourra plus jouer.`],
     [/^Suspend (.+)\? They can no longer play\.$/, m => `Suspendre ${m[1]} ? Il ne pourra plus jouer.`],
+    [/^(\d[\d,  ]*) (player|players) in 7 days$/, m => `${m[1]} ${m[2] === 'player' ? 'joueur' : 'joueurs'} en 7 jours`],
     [/^(.+) is (suspended|restored) \(([\d,]+) suspended in total\)$/, m => `${m[1]} est ${m[2] === 'suspended' ? 'suspendu' : 'réintégré'} (${nb(m[3])} suspendus en tout)`],
     [/^Gifts unlock after (\d+) rolls \(you have ([\d,]+)\)$/, m => `Les cadeaux se débloquent après ${m[1]} tirages (tu en as ${nb(m[2])})`],
     [/^Give between (\d+) and (\d+) coins$/, m => `Donne entre ${m[1]} et ${m[2]} pièces`],
@@ -1686,6 +1762,8 @@
     [/^🛣️ XP Road · level ([\d,]+)$/, m => `🛣️ Route XP · niveau ${m[1]}`], [/^Rebirth (\d)$/, m => `Renaissance ${m[1]}`],
     [/^Level ([\d,]+) exclusive$/, m => `Exclusif du niveau ${m[1]}`], [/^Rebirth (\d) exclusive$/, m => `Exclusif de la renaissance ${m[1]}`],
     [/^In ([\d,]+) levels$/, m => `Dans ${nb(m[1])} niveaux`], [/^Levels ([\d,]+)–([\d,]+)$/, m => `Niveaux ${nb(m[1])}–${nb(m[2])}`], [/^Levels ([\d,]+)\+$/, m => `Niveaux ${nb(m[1])}+`],
+    // amis sur la route XP (Sacha, 2026-11-14) : bulle d'un groupe de pions, « 3 friends · Level 42 » / « Level 301+ »
+    [/^([\d,]+) friends$/, m => `${nb(m[1])} amis`], [/^Level ([\d,]+)\+$/, m => `Niveau ${nb(m[1])}+`],
     [/^([\d,]+) case keys?$/, m => `${nb(m[1])} clé${s(m[1])} de caisse`],
     [/^Exclusive: reach level ([\d,]+) \((.+) XP\) and claim it on the XP Road\. It cannot be bought, won in a case or gifted\.$/, m => `Exclusif : atteins le niveau ${m[1]} (${m[2]} XP) et réclame-le sur la route XP. Il ne s'achète pas, ne sort d'aucune caisse et ne s'offre pas.`],
     [/^Exclusive: it comes with rebirth (\d), on the Star Path of the XP Road\. It cannot be bought, won in a case or gifted\.$/, m => `Exclusif : il vient avec la renaissance ${m[1]}, sur le chemin des étoiles de la route XP. Il ne s'achète pas, ne sort d'aucune caisse et ne s'offre pas.`],
@@ -1706,6 +1784,8 @@
     [/^Round (\d+)$/, m => `Session ${m[1]}`], [/^(\d+) applications?$/, m => `${m[1]} candidature${s(m[1])}`], [/^(\d+) to decide$/, m => `${m[1]} à décider`],
     [/^at least (\d+) days and ([\d,]+) rolls$/, m => `au moins ${m[1]} jours et ${nb(m[2])} tirages`], [/^Applicant #(\d+)$/, m => `Candidat n° ${m[1]}`],
     [/^expected (\S+) (.+)$/, m => `attendu ${m[1]} ${FR[m[2]] || m[2]}`], [/^(\d+) verdicts? since$/, m => `${m[1]} avis depuis`],
+    // Fenêtre d'un badge, Latest / Best (IAmNotLucky, 2026-11-14)
+    [/^Your rolls with this badge \((latest|best) (\d+)\)$/, m => `Tes tirages avec ce badge (les ${m[2]} ${m[1] === 'best' ? 'meilleurs' : 'derniers'})`],
   ];
 
   // ---------------------------------------------------------------- traduction d'un texte

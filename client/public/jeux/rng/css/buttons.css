@@ -423,6 +423,20 @@
 .btn-roll.gen-owner::before { top: 0; bottom: 0; left: -45%; width: 24%; transform: skewX(-18deg); background: linear-gradient(100deg, transparent, rgba(255, 228, 234, .35), transparent); animation: gen-owner-sheen 6s ease-in-out infinite; }
 @keyframes gen-owner-sheen { 0%, 78% { left: -45%; } 100% { left: 125%; } }
 
+/* Sapphire (Sacha, 2026-11-13) — le pendant bleu du bouton Owner : nuit de saphir, liseré bleu, un reflet toutes les 6 s. */
+.btn-roll.gen-sapphire {
+  overflow: hidden; border-radius: .5rem; border: 2px solid #3b82f6; color: #e0ecff;
+  background:
+    radial-gradient(ellipse 60% 80% at 20% 15%, rgba(96, 165, 250, .28), transparent 60%),
+    radial-gradient(ellipse 50% 70% at 85% 90%, rgba(30, 64, 175, .5), transparent 62%),
+    linear-gradient(135deg, #030a1f, #0a1d4f 50%, #020611);
+  text-shadow: 0 0 8px rgba(96, 165, 250, .9), 0 0 20px rgba(37, 99, 235, .6);
+  --gs: 0 0 16px rgba(37, 99, 235, .5), inset 0 0 14px rgba(37, 99, 235, .25), 0 .5em 1em rgba(0, 0, 0, .5);
+  --gs-h: 0 0 26px rgba(37, 99, 235, .75), inset 0 0 20px rgba(37, 99, 235, .38), 0 .5em 1.1em rgba(0, 0, 0, .55);
+  --gs-a: 0 0 8px rgba(37, 99, 235, .4), inset 0 3px 10px rgba(0, 0, 0, .6);
+}
+.btn-roll.gen-sapphire::before { top: 0; bottom: 0; left: -45%; width: 24%; transform: skewX(-18deg); background: linear-gradient(100deg, transparent, rgba(224, 236, 255, .35), transparent); animation: gen-owner-sheen 6s ease-in-out infinite; }
+
 /* Sakura — laque et feuille d'or : lune pâle, pétales qui glissent au survol, lettres crème. */
 .btn-roll.gen-sakura {
   overflow: hidden; border-radius: .45rem; border: 2px solid #d4a84a; color: #fff4ec; letter-spacing: .16em;

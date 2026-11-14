@@ -3916,6 +3916,9 @@
         G.lanes = [0, 1, 2, 3.5, 4.5, 5.5].map(i => -G.Wr + G.lw * (i + .5));
         G.mid = -G.Wr + G.lw * 3.25;
         G.endX = X(0, G.zMax);
+        // deadshot44474 (2026-11-13) : profondeur sous laquelle un point de la route (hauteur des phares) est sous le bas
+        // de l'écran, marge comprise ; et la plus petite profondeur dessinée (au-delà, 1/z exploserait, et c'est hors champ).
+        G.zOut = G.F * .98 / (H - hz + Math.max(12, u * 3)); G.zNear = G.zOut * .35;
         lamps = []; for (let z = 1.7; z < 48; z *= 1.2) lamps.push({ z });
         const n = portrait ? 11 : 16;
         if (cars.length !== n * 2) { cars = []; for (const dir of [-1, 1]) for (let i = 0; i < n; i++) cars.push(newCar(dir, G.z0 + (i + R()) / n * (G.zMax - G.z0))); }
@@ -3980,7 +3983,11 @@
         for (const c of cars) {
           c.z += c.dir * c.v * dt;
           if (c.dir > 0 && c.z > G.zMax + 4) Object.assign(c, newCar(1, rnd(.6, 1.1)));
-          if (c.dir < 0 && c.z < .9) Object.assign(c, newCar(-1, G.zMax + rnd(0, 12)));
+          // signalé par deadshot44474 (2026-11-13) : « the headlight just disappears on the bottom left ». La voiture qui
+          // vient vers nous était retirée dès que ses phares passaient sous l'écran, et toute sa traînée (qui remonte
+          // jusqu'au milieu de la route) s'effaçait d'un coup. Elle repart maintenant quand le bout de sa traînée est
+          // sorti à son tour : la traînée glisse hors de l'écran, à toutes les tailles (G.zOut, voir layout).
+          if (c.dir < 0 && c.z + c.trail < G.zOut) Object.assign(c, newCar(-1, G.zMax + rnd(0, 12)));
         }
         for (const p of pulses) p.t += dt;
         pulses = pulses.filter(p => p.frozen || p.t < 4.5);
@@ -4043,14 +4050,19 @@
         // 4. les voitures : une traînée de pose longue (plus pâle vers l'arrière), puis les deux feux
         g.lineCap = 'round';
         for (const c of cars) {
-          if (c.z < G.z0 * .95 || c.z > G.zMax) continue;
-          const L = G.lanes[c.lane], zt = clamp(c.z - c.dir * c.trail, G.z0 * .9, G.zMax), inc = c.dir < 0, fade = clamp(1.25 - c.z / 60, .2, 1);
+          const inc = c.dir < 0;
+          // la voiture qui vient vers nous reste dessinée tant que sa traînée est à l'écran (deadshot44474, 2026-11-13) ;
+          // ses phares, passés sous le bas de l'écran, ne sont plus suivis en dessous de G.zNear
+          if (inc ? c.z + c.trail < G.zOut || c.z > G.zMax : c.z < G.z0 * .95 || c.z > G.zMax) continue;
+          const L = G.lanes[c.lane], zt = inc ? Math.min(c.z + c.trail, G.zMax) : clamp(c.z - c.trail, G.z0 * .9, G.zMax), fade = clamp(1.25 - c.z / 60, .2, 1);
           const rgb = inc ? '255,240,215' : '255,60,60', offs = c.z < 9 ? [-lw * c.o, lw * c.o] : [0];
           for (const o of offs) for (let j = 0; j < 3; j++) {
-            const za = c.z + (zt - c.z) * j / 3, zb = c.z + (zt - c.z) * (j + 1) / 3;
+            const za = Math.max(G.zNear, c.z + (zt - c.z) * j / 3), zb = Math.max(G.zNear, c.z + (zt - c.z) * (j + 1) / 3);
+            if (zb - za < 1e-3) continue;
             g.strokeStyle = `rgba(${rgb},${(fade * [.95, .5, .2][j]).toFixed(3)})`; g.lineWidth = clamp(lw * .055 / za, .8, 4);
             g.beginPath(); g.moveTo(X(L + o, za), Y(za, .02)); g.lineTo(X(L + o, zb), Y(zb, .02)); g.stroke();
           }
+          if (c.z < G.z0 * .95) continue; // phares déjà sous l'écran : il ne reste que la traînée
           const s = clamp(lw * (inc ? .3 : .22) / c.z, 1.4, 9);
           g.globalAlpha = fade;
           for (const o of offs) g.drawImage(inc ? HEAD : TAIL, X(L + o, c.z) - s, Y(c.z, .02) - s, s * 2, s * 2);
@@ -4091,7 +4103,12 @@
         } else pulses.push({ t: 0, k, mask: mask(), rgb, inf });
       },
       stop() { const c = layer.querySelector(':scope > .wcalm'); if (c) c.remove(); },
-      debug(S, what) { if (what in TIER_N) st.roll(what, 1, TIER_N[what]); return { cars: cars.length, pulses: pulses.length, waves: waves.length, flick: !!flick }; },
+      debug(S, what) {
+        if (what in TIER_N) st.roll(what, 1, TIER_N[what]);
+        // 'cars' : les voitures qui viennent vers nous, avec le haut de leur traînée à l'écran (film de vérification)
+        if (what === 'cars') return { H: S.H, W: S.W, zOut: G.zOut, inc: cars.map((c, i) => ({ i, z: c.z, tailY: Y(Math.min(c.z + c.trail, G.zMax), .02), tailX: X(G.lanes[c.lane], Math.min(c.z + c.trail, G.zMax)) })).filter((c, i) => cars[i].dir < 0) };
+        return { cars: cars.length, pulses: pulses.length, waves: waves.length, flick: !!flick };
+      },
     });
     return st;
   };

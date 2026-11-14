@@ -50,6 +50,10 @@
     // (js/skinfx.js), leur propre feuille de style (css/premium.css). Hors caisses (trop chers pour leurs fourchettes).
     { id: 'sakura', name: 'Sakura', emoji: '🌸', price: 7500, desc: 'A blade, a branch in bloom, a rising moon', premium: true },
     { id: 'storm', name: 'Storm', emoji: '⚡', price: 10000, desc: 'Lightning strikes every digit', premium: true },
+    // Sapphire (Sacha, 2026-11-13) : la version achetable du skin Owner que les joueurs demandaient, en saphir bleu et avec
+    // une étoile au lieu de la couronne, pour qu'on ne la confonde pas avec la sienne. idea: 'Sacha' : il touche 5 % de
+    // chaque achat, comme les joueurs dont l'idée est devenue un skin (payIdea, api/shop.js).
+    { id: 'sapphire', name: 'Sapphire', emoji: '🔷', price: 10000, added: '2026-11-13', desc: 'Digits cut in sapphire on midnight-blue glass: a crystal grows beside your number for every digit, sapphire dust rises around it, and when it lands the gem opens in a fan of light and a star sapphire shines above it', premium: true, idea: 'Sacha' },
     { id: 'dragon', name: 'Dragon', emoji: '🐉', price: 12500, desc: 'A dragon circles your number and forges it', premium: true },
     // Idée de shadow2 Jr (2026-10-26) : légendaire, la Voie lactée tourne autour du nombre ; son cœur s'embrase dès Mythic.
     { id: 'milkyway', name: 'Milky Way', emoji: '🌌', price: 13500, desc: 'The Milky Way spins around your number, every digit ignites like a star, and Mythic rolls set the galaxy core ablaze', premium: true, idea: 'shadow2 Jr' },
@@ -631,7 +635,20 @@
     // Idée de Big Sexy (2026-11-06, acceptée par Sacha le 2026-11-11) : « un fond de feux d'artifice, plus la rareté est
     // grande, plus le boum est gros, et la couleur est celle de la rareté ». Légendaire : il réagit à chaque tirage, donc
     // premium, hors caisse, au prix de 4th Dimension. Id « fireworks » : « firework » est le skin de HSI.
-    { id: 'fireworks', name: 'Fireworks Night', emoji: '🎇', price: 4500, premium: true, idea: 'Big Sexy', added: '2026-11-11', desc: 'Fireworks over a festival town at night: every roll launches a show in its rarity colour, bigger the rarer it is, up to a grand finale on Divine+, and bad rolls fizzle out like a wet firecracker' },
+    // idée d'IXOLAF2 (2026-11-14) : des fonds unis pas chers (« Red, Yellow, etc. »). Ratlord65 voulait des fonds unis
+    // assortis aux skins, gratuits : même look, nommé avec IXOLAF2 (with), mais payants (200 pièces) comme tout le reste.
+    // Statiques (aucune animation : rien à dessiner, économes en batterie), une teinte claire en thème clair et foncée en
+    // thème sombre (css/style.css, .wp-plain*) pour que le texte reste lisible. noCase : à 200 pièces, ils videraient la
+    // caisse de fonds (chances au prorata de 1 / prix), comme le bouton Cardboard Box.
+    { id: 'plainred', name: 'Plain Red', emoji: '🟥', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid red background' },
+    { id: 'plainorange', name: 'Plain Orange', emoji: '🟧', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid orange background' },
+    { id: 'plainyellow', name: 'Plain Yellow', emoji: '🟨', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid yellow background' },
+    { id: 'plaingreen', name: 'Plain Green', emoji: '🟩', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid green background' },
+    { id: 'plainblue', name: 'Plain Blue', emoji: '🟦', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid blue background' },
+    { id: 'plainpurple', name: 'Plain Purple', emoji: '🟪', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid purple background' },
+    { id: 'plainpink', name: 'Plain Pink', emoji: '🩷', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid pink background' },
+    { id: 'plaingrey', name: 'Plain Grey', emoji: '🩶', price: 200, noCase: true, idea: 'IXOLAF2', with: ['Ratlord65'], added: '2026-11-14', desc: 'A calm, solid grey background' },
+    { id: 'fireworks', name: 'Fireworks Night', emoji: '🎇', price: 4500, premium: true, idea: 'Big Sexy', added: '2026-11-11', desc:'Fireworks over a festival town at night: every roll launches a show in its rarity colour, bigger the rarer it is, up to a grand finale on Divine+, and bad rolls fizzle out like a wet firecracker' },
     // Fonds exclusifs de la route d'XP (Sacha, 2026-11-11) : ni en vente ni dans les caisses (price 0, premium : ils
     // réagissent aux tirages). road : le niveau de la route d'XP qui le donne ; rebirth : la Renaissance (prestige) qui le
     // donne. Le serveur refuse de les vendre (api/shop.js, buywall) : seule la route les range dans walls:<id>.
@@ -703,7 +720,7 @@
   const casePool = c => c.emo ? EMOTES.filter(e => !e.until && !e.hidden && !exclusive(e)).sort((a, b) => a.price - b.price)
     : c.snd ? SOUNDS.filter(p => p.price && !p.until && !p.hidden && !exclusive(p)).sort((a, b) => a.price - b.price)
     : c.btn ? BUTTONS.filter(b => !b.until && !b.hidden && !b.noCase && !exclusive(b)).sort((a, b) => a.price - b.price)
-    : c.wall ? WALLPAPERS.filter(w => !w.until && !w.premium && !w.hidden && !exclusive(w)).sort((a, b) => a.price - b.price) : SKINS.filter(s => !s.caseOnly && !s.until && !exclusive(s) && s.price >= c.min && s.price <= c.max).concat(caseOnly(c));
+    : c.wall ? WALLPAPERS.filter(w => !w.until && !w.premium && !w.hidden && !w.noCase && !exclusive(w)).sort((a, b) => a.price - b.price) : SKINS.filter(s => !s.caseOnly && !s.until && !exclusive(s) && s.price >= c.min && s.price <= c.max).concat(caseOnly(c));
   // Doublon : une part du prix de la caisse revient, selon la rareté du skin tiré (de la moitié pour un Common à
   // 90 % pour un Legendary). Toujours moins que le prix de la caisse.
   const DUPLICATE_REFUND = { blue: .5, purple: .55, pink: .65, red: .75, gold: .9 };

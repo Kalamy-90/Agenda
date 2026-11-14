@@ -176,6 +176,11 @@
     { id: 'spooky', emoji: '🎃', title: 'Spooky', desc: 'Redeemed the Halloween 2026 code', hidden: true, ...step(st => num(st.spooky), 1) },
     // Visible verrouillé (2026-10-16) : les joueurs savent qu'il y a 3 codes à chercher.
     { id: 'bughunter', emoji: '🐛', title: 'Bug Hunter', desc: 'Report a bug that gets fixed', ...step(st => num(st.bugsFixed), 1) },
+    // idée de We luv u bee, Jacksonw et NeospartanOnYT (2026-11-14) : 5 et 10 bugs corrigés, comme les paliers d'idées.
+    // Même compteur (stats.bugsFixed, posé quand le signalement passe à « Fixed ») : les bugs déjà corrigés comptent.
+    // « Exterminator » est le nom de Jacksonw ; « Bug God » (We luv u bee) laissé de côté pour rester sobre.
+    { id: 'bugs5', emoji: '🪲', title: 'Bug Squasher', desc: 'Report 5 bugs that get fixed', ...step(st => num(st.bugsFixed), 5) },
+    { id: 'bugs10', emoji: '🪤', title: 'Exterminator', desc: 'Report 10 bugs that get fixed', ...step(st => num(st.bugsFixed), 10) },
     { id: 'contributor', emoji: '💡', title: 'Contributor', desc: 'Send an idea that gets added to the game', ...step(st => num(st.ideasAdded), 1) },
     // Idée de Jacksonw (2026-11-11) : 5 et 10 idées ajoutées, même compteur (stats.ideasAdded, posé quand l'idée passe à
     // « Added »). Il proposait « Einstein » : pas de nom de vraie personne, donc des titres dans le même esprit.
@@ -265,7 +270,7 @@
     { id: 'coins', emoji: '🪙', name: 'Coins & shop', desc: 'Coins you earn and what you collect in the shop', ids: ['piggybank', 'moneymaker', 'coinmachine', 'coinmillionaire', 'cardshark', 'connoisseur', 'allbuttons', 'allemotes', 'allwalls', 'allsounds', 'shopaholic'] },
     { id: 'clan', emoji: '🏯', name: 'Clans', desc: 'Helping your clan', ids: ['clan5k', 'clanpatron', 'clan15k', 'clan25k', 'clanbenefactor', 'clanpillar', 'clanchamp', 'clanmvp'] },
     { id: 'time', emoji: '⏱️', name: 'Dedication', desc: 'Time played and daily bonus streaks', ids: ['time1', 'time10', 'time50', 'time100', 'time250', 'time500', 'time1000', 'afk10', 'afk100', 'afk250', 'afk500', 'afk1000', 'streak30', 'streak100', 'streak365'] },
-    { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'bughunter', 'supporter', 'eventhunter', 'codehunter'] },
+    { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'bughunter', 'bugs5', 'bugs10', 'supporter', 'eventhunter', 'codehunter'] },
     // Titres d'un événement limité dans le temps (Winter Festival 2026) : pas de titre de maîtrise pour cette catégorie.
     { id: 'season', emoji: '❄️', name: 'Seasonal', desc: 'Titles from limited-time events', ids: ['snowbound', 'festive', 'winterlegend'] },
     { id: 'special', emoji: '🔑', name: 'Special', desc: 'Secret codes, staff roles and Prestige shop titles', ids: ['gatekeep', 'epitech', 'spooky', 'owner', 'manager', 'mod', 'ideas', 'tycoon', 'magnate', 'emperor'] },

@@ -1021,10 +1021,10 @@
   // béryl rouge. Six cristaux hexagonaux poussent autour de la carte, un par chiffre ; une poussière de rubis flotte ;
   // deux filets de lumière courent sur le cadre ; avant le dernier chiffre, des veines d'énergie relient les pointes ;
   // à la révélation, la gemme s'ouvre : éventail de rayons, anneaux hexagonaux qui tournent, éclats, et une couronne.
-  const OWNER = env => {
+  const gemSig = pal => env => {
     const { ci, co, w, h, card, q, dark } = env;
     const cx = card.x + card.w / 2, cy = card.y + card.h / 2, add = dark ? 'lighter' : 'source-over';
-    const DEEP = '#7f0f2c', RED = '#e11d48', ROSE = '#fb7185', PALE = '#ffe4e9', GOLD = '#f8c8a0';
+    const { DEEP, RED, ROSE, PALE, GOLD, FACET, EDGE } = pal; // RED / ROSE : teinte principale et claire de la gemme
     const dust = particles(), shards = particles(), glints = timed(), hexes = timed(), emit = emitter();
     // Six cristaux : trois de chaque côté, penchés vers l'extérieur, de tailles différentes.
     const crystals = [-1, -1, -1, 1, 1, 1].map((side, i) => { const k = i % 3; return { x: cx + side * (card.w * .5 + 6 + k * 15), y: card.y + card.h + 8, len: card.h * (1.05 + .5 * ((k * 7 + 3) % 5) / 4), wid: 9 + ((k * 5 + i) % 4) * 2.5, lean: side * (.16 + k * .2), grow: 0, to: 0, glow: 0 }; });
@@ -1040,7 +1040,7 @@
       pane(-W, -W * .34, DEEP, .92); pane(-W * .34, W * .38, RED, .92); pane(W * .38, W, ROSE, .9);
       co.globalAlpha = .95; co.fillStyle = PALE; co.beginPath(); co.moveTo(-W * .34, -L + tip * .34); co.lineTo(0, -L - tip * .28); co.lineTo(W * .38, -L + tip * .38); co.closePath(); co.fill(); // facette du sommet
       co.fillStyle = ROSE; co.beginPath(); co.moveTo(-W, -L + tip); co.lineTo(0, -L - tip * .28); co.lineTo(-W * .34, -L + tip * .34); co.closePath(); co.fill();
-      co.fillStyle = '#fda4af'; co.beginPath(); co.moveTo(W, -L + tip); co.lineTo(0, -L - tip * .28); co.lineTo(W * .38, -L + tip * .38); co.closePath(); co.fill();
+      co.fillStyle = FACET; co.beginPath(); co.moveTo(W, -L + tip); co.lineTo(0, -L - tip * .28); co.lineTo(W * .38, -L + tip * .38); co.closePath(); co.fill();
       co.globalAlpha = .55 + .45 * c.glow; co.strokeStyle = '#ffffff'; co.lineWidth = 1; co.beginPath(); co.moveTo(W * .38, -2); co.lineTo(W * .38, -L + tip * .38); co.stroke(); // arête éclairée
       co.restore();
       return { x: c.x + Math.sin(c.lean) * (L + tip * .28), y: c.y - Math.cos(c.lean) * (L + tip * .28) };
@@ -1049,10 +1049,28 @@
     function crown(a, s) { // la couronne, au-dessus de la carte
       co.save(); co.translate(cx, card.y - 26 - 10 * s); co.scale(s, s); co.globalAlpha = a;
       const g = co.createLinearGradient(0, -16, 0, 12); g.addColorStop(0, PALE); g.addColorStop(.5, ROSE); g.addColorStop(1, RED);
-      co.fillStyle = g; co.strokeStyle = dark ? '#fff1f2' : DEEP; co.lineWidth = 1.2; co.lineJoin = 'round';
+      co.fillStyle = g; co.strokeStyle = dark ? EDGE : DEEP; co.lineWidth = 1.2; co.lineJoin = 'round';
       co.beginPath(); co.moveTo(-22, 10); co.lineTo(-24, -8); co.lineTo(-12, 1); co.lineTo(0, -16); co.lineTo(12, 1); co.lineTo(24, -8); co.lineTo(22, 10); co.closePath(); co.fill(); co.stroke();
       co.fillStyle = GOLD; co.fillRect(-22, 10, 44, 4);
       for (const [x, y] of [[-24, -8], [0, -16], [24, -8]]) { co.fillStyle = '#ffffff'; co.beginPath(); co.arc(x, y, 2.6, 0, TAU); co.fill(); }
+      co.restore();
+    }
+    // Saphir : pas de couronne (réservée au créateur), un cabochon serti de platine et son étoile à six branches
+    // (l'astérisme des saphirs étoilés), qui tourne lentement.
+    function star(a, s) {
+      const x = cx, y = card.y - 26 - 10 * s;
+      co.save(); co.translate(x, y); co.scale(s, s); co.globalAlpha = a;
+      const g = co.createRadialGradient(-5, -5, 1, 0, 0, 17); g.addColorStop(0, PALE); g.addColorStop(.35, ROSE); g.addColorStop(.75, RED); g.addColorStop(1, DEEP);
+      co.fillStyle = g; co.beginPath(); co.ellipse(0, 0, 16, 12, 0, 0, TAU); co.fill();
+      co.strokeStyle = GOLD; co.lineWidth = 2.4; co.beginPath(); co.ellipse(0, 0, 17.5, 13.5, 0, 0, TAU); co.stroke(); // sertissure
+      co.strokeStyle = dark ? EDGE : DEEP; co.lineWidth = 1; co.beginPath(); co.ellipse(0, 0, 19, 15, 0, 0, TAU); co.stroke();
+      co.restore();
+      co.save(); co.globalCompositeOperation = add; co.lineCap = 'round';
+      for (let k = 0; k < 3; k++) {
+        const ang = spin * .12 + (k * Math.PI) / 3, dx = Math.cos(ang) * 30 * s, dy = Math.sin(ang) * 30 * s * .8;
+        for (const sg of [1, -1]) { if (!dark) tail(co, RED, x + sg * dx, y + sg * dy, x, y, 4 * s, a * .5); tail(co, '#ffffff', x + sg * dx, y + sg * dy, x, y, 1.6 * s, a * .95); }
+      }
+      dot(co, '#ffffff', x, y, 3.5 * s, a); dot(co, PALE, x, y, 11 * s, a * .7);
       co.restore();
     }
     return {
@@ -1088,7 +1106,7 @@
         co.globalCompositeOperation = add;
         glints.run(dt, (g, k) => { const a = 1 - outCubic(k), r = g.size * (.4 + outExpo(k)); dot(co, '#ffffff', g.x, g.y, r * .32, a); dot(co, PALE, g.x, g.y, r * 2.4, a * .95, 1.5); dot(co, PALE, g.x, g.y, 1.5, a * .95, r * 2.4); dot(co, ROSE, g.x, g.y, r, a * .5); });
         co.globalCompositeOperation = 'source-over';
-        if (revealed) { const k = Math.min(1, since / .5), a = Math.min(1, since * 3) * Math.max(0, Math.min(1, (5 + 4 * p - since))); crown(a, .7 + .5 * outExpo(k) * (.6 + .4 * p)); if (since > .5 && since < 1.3) { co.globalCompositeOperation = add; dot(co, '#ffffff', cx - 30 + 60 * ((since - .5) / .8), card.y - 34, 9, .8 * Math.sin(Math.PI * (since - .5) / .8), 16); } }
+        if (revealed) { const k = Math.min(1, since / .5), a = Math.min(1, since * 3) * Math.max(0, Math.min(1, (5 + 4 * p - since))); (pal.star ? star : crown)(a, .7 + .5 * outExpo(k) * (.6 + .4 * p)); if (since > .5 && since < 1.3) { co.globalCompositeOperation = add; dot(co, '#ffffff', cx - 30 + 60 * ((since - .5) / .8), card.y - 34, 9, .8 * Math.sin(Math.PI * (since - .5) / .8), 16); } }
       },
       lock(pos, o) {
         if (o.ghost) return;
@@ -1110,6 +1128,11 @@
       },
     };
   };
+  const OWNER = gemSig({ DEEP: '#7f0f2c', RED: '#e11d48', ROSE: '#fb7185', PALE: '#ffe4e9', GOLD: '#f8c8a0', FACET: '#fda4af', EDGE: '#fff1f2' });
+  // 🔷 Sapphire — la version achetable de la signature du créateur (Sacha, 2026-11-13 : les joueurs la demandaient).
+  // Même gemme, même mouvement, en saphir bleu (le rubis et le saphir sont le même minéral, le corindon) et une étoile
+  // de saphir au lieu de la couronne, pour qu'on ne la confonde jamais avec la sienne.
+  SCENES.sapphire = gemSig({ DEEP: '#1e3a8a', RED: '#2563eb', ROSE: '#60a5fa', PALE: '#dbeafe', GOLD: '#e2e8f0', FACET: '#93c5fd', EDGE: '#eff6ff', star: true });
   // ---------------------------------------------------------------- skins premium : une signature complète chacun
   // Même ambition que celle du créateur : une structure qui se construit chiffre après chiffre, une matière qui vit
   // en continu, une tension avant le dernier chiffre, et une révélation en plusieurs temps, dosée par la rareté.

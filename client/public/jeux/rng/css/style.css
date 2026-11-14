@@ -736,6 +736,9 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
 .kv:first-child { border-top: 0; }
 .kv .k { color: var(--prose-2); }
 .kv .v { font-family: var(--font-mono); font-weight: 700; }
+/* Fenêtre d'un badge : titre de « Your rolls with this badge » et le choix Latest / Best (idée d'IAmNotLucky, 2026-11-14) */
+.bm-rolls-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem .8rem; margin: 1.1rem 0 .6rem; }
+.bm-sort button { padding: .3rem .6rem; }
 
 /* ------------------------------------------------------------------ collection */
 .progress { height: .45rem; border-radius: 999px; background: var(--surface-raised); overflow: hidden; margin: .5rem 0 1rem; }
@@ -804,7 +807,7 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
   color: var(--prose-3);
 }
 .lb-tabs button.on { color: var(--prose); border-bottom-color: var(--prose); }
-.lb-row { display: grid; grid-template-columns: 2.6rem 1fr 5.5rem auto 8rem; align-items: center; gap: .75rem; padding: .7rem 1rem; border-top: 1px solid var(--outline); cursor: pointer; }
+.lb-row { display: grid; grid-template-columns: minmax(2.6rem, max-content) 1fr 5.5rem auto 8rem; align-items: center; gap: .75rem; padding: .7rem 1rem; border-top: 1px solid var(--outline); cursor: pointer; }
 .lb-row:first-child { border-top: 0; }
 .lb-row:hover { background: var(--surface-dim); }
 .lb-row.me { background: color-mix(in srgb, var(--chart-accent) 9%, transparent); }
@@ -837,7 +840,7 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
 .lb-ep { font-size: .78rem; color: var(--prose-3); text-align: right; white-space: nowrap; }
 .lb-gap { text-align: center; color: var(--prose-3); padding: .2rem; border-top: 1px solid var(--outline); }
 @media (max-width: 560px) {
-  .lb-row { grid-template-columns: 2.1rem 1fr auto auto; }
+  .lb-row { grid-template-columns: minmax(2.1rem, max-content) 1fr auto auto; }
   .lb-ep { grid-column: 2 / 5; text-align: left; margin-top: -.45rem; }
 }
 .soon .big { font-size: 2.6rem; }
@@ -2011,8 +2014,10 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
     radial-gradient(120% 90% at 50% 0%, rgba(236, 72, 153, .22), transparent 70%),
     linear-gradient(180deg, rgba(80, 7, 36, .35), rgba(59, 7, 100, .25)); }
 .room-side.side-candy .room-name { color: #fbcfe8; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .room-side.side-candy .room-name { color: #9d174d; } }
-:root[data-theme="light"] .room-side.side-candy .room-name { color: #9d174d; }
+/* Thème clair : le site met la classe .dark sur <html> (réglage Light / System / Dark), jamais data-theme. Ces règles
+   suivaient le thème de l'appareil : appareil en clair et site en sombre, le nom passait en foncé sur le cadre sombre
+   (nom illisible sur le cadre Blocks en duel, signalé par Ratlord65, 2026-11-13). */
+html:not(.dark) .room-side.side-candy .room-name { color: #9d174d; }
 
 /* Blocks : ciel propre (dégradé + deux nuages pixel), plus de lignes horizontales. */
 .num-card.skin-blocks {
@@ -2022,12 +2027,17 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
     linear-gradient(180deg, #5eb8ff 0%, #9fd8ff 62%, #74c043 62%, #5fa83a 74%, #8b5a2b 74%);
 }
 .room-side.side-blocks .room-name { color: #fef3c7; text-shadow: 0 2px 0 #3f2a14; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .room-side.side-blocks .room-name { color: #3f2a14; text-shadow: none; } }
-:root[data-theme="light"] .room-side.side-blocks .room-name { color: #3f2a14; text-shadow: none; }
+html:not(.dark) .room-side.side-blocks .room-name { color: #3f2a14; text-shadow: none; } /* Ratlord65, 2026-11-13 : voir Candy plus haut */
+/* Cadres de matière sombre dans les deux thèmes (nuit, espace, écailles) : en thème clair, le nom et le score gardaient
+   l'encre foncée du site, presque invisible (vérifié sur les 192 cadres après le signalement de Ratlord65, 2026-11-13).
+   Nom et score prennent la couleur claire du décor du cadre (--side-ink), avec une ombre. */
+.room-side:is(.side-milkyway, .side-blackhole, .side-divine, .side-dragon, .side-vaporwave) :is(.room-name, .room-score) {
+  color: var(--side-ink); text-shadow: 0 1px 2px rgba(0, 0, 0, .8), 0 0 6px rgba(0, 0, 0, .45); }
+/* Même vérification : sur ces cadres plus sombres en thème clair, la ligne du score (gris moyen) passait sous 3:1. */
+html:not(.dark) .room-side:is(.side-storm, .side-sakura, .side-rocket, .side-pumpkin, .side-hellborn, .side-haunted, .side-cursed, .side-brew, .side-infinity, .side-cards) .room-score { color: var(--prose); }
 /* retouche : ciel Blocks sans nuages (ils touchaient le dessus des blocs) ; cadre Candy rose poudré en thème clair */
 .num-card.skin-blocks { background: linear-gradient(180deg, #5eb8ff 0%, #9fd8ff 62%, #74c043 62%, #5fa83a 74%, #8b5a2b 74%); }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba(244, 114, 182, .22) 0 3px, transparent 4px) 0 0 / 52px 52px, radial-gradient(circle at 70% 75%, rgba(45, 212, 191, .2) 0 2.5px, transparent 3.5px) 0 0 / 52px 52px, linear-gradient(180deg, #fff1f7, #fce7f3); } }
-:root[data-theme="light"] .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba(244, 114, 182, .22) 0 3px, transparent 4px) 0 0 / 52px 52px, radial-gradient(circle at 70% 75%, rgba(45, 212, 191, .2) 0 2.5px, transparent 3.5px) 0 0 / 52px 52px, linear-gradient(180deg, #fff1f7, #fce7f3); }
+html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba(244, 114, 182, .22) 0 3px, transparent 4px) 0 0 / 52px 52px, radial-gradient(circle at 70% 75%, rgba(45, 212, 191, .2) 0 2.5px, transparent 3.5px) 0 0 / 52px 52px, linear-gradient(180deg, #fff1f7, #fce7f3); }
 /* Cadres de duel : une bande libre en bas pour les décors (ils passaient derrière la carte dans les petits cadres),
    textes de décor courts, blocs un peu plus compacts pour ne jamais déborder. */
 .room-side[class*="side-"] { padding-bottom: 1.9rem; }
@@ -2281,6 +2291,9 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
 /* ================================================================== quêtes, caisses, amis (2026-10-06) */
 .quests-card { width: min(100%, 26rem); margin: 1.2rem auto 0; padding: .9rem 1rem; border: 1px solid var(--outline); border-radius: .8rem; background: var(--surface); text-align: left; }
 .quests-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
+/* « New quests in … » sous le titre des quêtes du jour (idée de Jacksonw, 2026-11-14) */
+.qh-title { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.qh-reset { font-size: .7rem; line-height: 1.2; white-space: nowrap; }
 .quest { display: flex; align-items: center; gap: .7rem; padding: .55rem 0; border-top: 1px solid var(--outline); }
 .quest.done { opacity: .55; }
 .quest-emoji { font-size: 1.15rem; width: 1.6rem; text-align: center; }
@@ -2330,6 +2343,11 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
 .fr-star:hover { color: #d97706; }
 .fr-star.on { color: #d97706; }
 .dark .fr-star.on { color: #fbbf24; }
+/* Surnoms privés des amis (idée de Jguz01, 2026-11-14) : le surnom en lien, le vrai pseudo en petit et gris à côté. */
+.fr-real { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75em; font-weight: 500; color: var(--prose-3); }
+.fr-nick { flex: none; border: 0; background: none; padding: .1rem .15rem; font: inherit; font-size: .8rem; line-height: 1; opacity: .45; cursor: pointer; }
+.fr-nick:hover, .fr-nick:focus-visible { opacity: 1; }
+.dm-head #dm-who .fr-real { display: block; margin: .15rem 0 0 1.6em; font-size: .78rem; text-transform: none; letter-spacing: normal; overflow: hidden; text-overflow: ellipsis; }
 .flb .panel-head { flex-wrap: wrap; gap: .4rem; }
 .flb-tabs { display: flex; flex-wrap: wrap; gap: .25rem; }
 .flb-tab { border: 1px solid var(--outline); border-radius: 999px; background: none; padding: .2rem .55rem; font: inherit; font-size: .74rem; font-weight: 600; color: var(--prose-2); cursor: pointer; }
@@ -3500,6 +3518,21 @@ html.perf .rays, html.perf .vignette, html.perf .skin-fx-in, html.perf .skin-fx-
 .solo-badges { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .5rem; border: 1px solid var(--outline-mid); border-radius: .4rem; background: var(--surface); color: var(--prose-2); font: 700 .72rem var(--font-sans); cursor: pointer; }
 .solo-badges.on { border-color: #818cf8; color: var(--prose); background: color-mix(in srgb, #818cf8 14%, var(--surface)); }
 .solo-badges:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+/* Mode focus (idées de DemonChasser22 et deadshot44474, 2026-11-14) : le bouton d'entrée suit le style de 🎯 Badges ;
+   en mode focus, seuls restent les ???, le nombre, Generate / Roll again et l'auto-roll. */
+.zen-go { display: inline-flex; align-items: center; gap: .25rem; padding: .2rem .5rem; border: 1px solid var(--outline-mid); border-radius: .4rem; background: var(--surface); color: var(--prose-2); font: 700 .72rem var(--font-sans); cursor: pointer; }
+.zen-go:hover { color: var(--prose); border-color: var(--outline-strong); }
+.zen-go:focus-visible, .zen-exit:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+.zen-exit { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); z-index: 70; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--outline-mid); background: var(--surface); color: var(--prose-2); font: 700 1rem/1 var(--font-sans); opacity: .8; box-shadow: 0 4px 12px rgba(0, 0, 0, .15); cursor: pointer; }
+.zen-exit:hover { opacity: 1; color: var(--prose); }
+.zen-exit[hidden] { display: none; }
+body.zen :is(.topbar, #subnav, .site-foot, .corners, .gc-panel, .update-bar) { display: none !important; }
+body.zen .zen-go { display: none; }
+body.zen .hero { min-height: 72vh; min-height: 72dvh; justify-content: center; padding-top: 3rem; }
+body.zen .hero > :not(.qmarks, .btn-roll, .solo-auto-box) { display: none !important; }
+body.zen .hero > .btn-roll { margin: 1.6rem 0 1rem; }
+body.zen .result > :is(.lifetime, .hint, .sess-rolls, .breakdown) { display: none !important; }
+body.zen .result { padding-top: 2.5rem; }
 .ab-search { width: 100%; margin-top: .3rem; }
 .ab-tiers { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
 .ab-tier { padding: .15rem .45rem; border: 1px solid var(--outline); border-radius: 999px; background: var(--surface); color: var(--prose); font: 600 .72rem var(--font-sans); cursor: pointer; }
@@ -6102,6 +6135,21 @@ html:not(.dark) .wp-fireworks { background: radial-gradient(ellipse 70% 18% at 6
 html:not(.dark) .wall-preview.wp-fireworks::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMax slice'><path d='M53.1 34L65 35.4M52.8 35.7L64 41.2M51.9 37.3L61 46.3M50.5 38.4L56.5 50.1M48.9 39L51 52.1M47.1 39L45 52.1M45.5 38.4L39.5 50.1M44.1 37.3L35 46.3M43.2 35.7L32 41.2M42.9 34L31 35.4M43.2 32.3L32 29.5M44.1 30.7L35 24.4M45.4 29.6L39.5 20.6M47.1 29L45 18.6M48.9 29L51 18.6M50.5 29.6L56.5 20.6M51.9 30.7L61 24.4M52.8 32.3L64 29.5' stroke='%232f68c5' stroke-width='0.9' stroke-linecap='round' opacity='.75'/><g fill='%232f68c5'><circle cx='65' cy='35.4' r='0.81'/><circle cx='64' cy='41.2' r='0.81'/><circle cx='61' cy='46.3' r='0.81'/><circle cx='56.5' cy='50.1' r='0.81'/><circle cx='51' cy='52.1' r='0.81'/><circle cx='45' cy='52.1' r='0.81'/><circle cx='39.5' cy='50.1' r='0.81'/><circle cx='35' cy='46.3' r='0.81'/><circle cx='32' cy='41.2' r='0.81'/><circle cx='31' cy='35.4' r='0.81'/><circle cx='32' cy='29.5' r='0.81'/><circle cx='35' cy='24.4' r='0.81'/><circle cx='39.5' cy='20.6' r='0.81'/><circle cx='45' cy='18.6' r='0.81'/><circle cx='51' cy='18.6' r='0.81'/><circle cx='56.5' cy='20.6' r='0.81'/><circle cx='61' cy='24.4' r='0.81'/><circle cx='64' cy='29.5' r='0.81'/></g><path d='M156.6 30.7L171.9 34M156.1 32.5L170.4 40M155.2 34.1L167.2 45.4M153.8 35.4L162.7 49.7M152.1 36.2L157.1 52.6M150.3 36.6L150.9 53.7M148.4 36.4L144.7 53.1M146.7 35.7L138.9 50.8M145.2 34.5L134 46.9M144.1 33L130.4 41.7M143.5 31.2L128.4 35.8M143.4 29.3L128.1 29.6M143.9 27.5L129.6 23.5M144.8 25.9L132.8 18.1M146.2 24.6L137.3 13.8M147.9 23.8L142.9 10.9M149.7 23.4L149.1 9.8M151.6 23.6L155.3 10.4M153.3 24.3L161.1 12.8M154.8 25.5L166 16.7M155.9 27L169.6 21.8M156.5 28.8L171.6 27.7' stroke='%23b09a20' stroke-width='1' stroke-linecap='round' opacity='.75'/><g fill='%23b09a20'><circle cx='171.9' cy='34' r='0.9'/><circle cx='170.4' cy='40' r='0.9'/><circle cx='167.2' cy='45.4' r='0.9'/><circle cx='162.7' cy='49.7' r='0.9'/><circle cx='157.1' cy='52.6' r='0.9'/><circle cx='150.9' cy='53.7' r='0.9'/><circle cx='144.7' cy='53.1' r='0.9'/><circle cx='138.9' cy='50.8' r='0.9'/><circle cx='134' cy='46.9' r='0.9'/><circle cx='130.4' cy='41.7' r='0.9'/><circle cx='128.4' cy='35.8' r='0.9'/><circle cx='128.1' cy='29.6' r='0.9'/><circle cx='129.6' cy='23.5' r='0.9'/><circle cx='132.8' cy='18.1' r='0.9'/><circle cx='137.3' cy='13.8' r='0.9'/><circle cx='142.9' cy='10.9' r='0.9'/><circle cx='149.1' cy='9.8' r='0.9'/><circle cx='155.3' cy='10.4' r='0.9'/><circle cx='161.1' cy='12.8' r='0.9'/><circle cx='166' cy='16.7' r='0.9'/><circle cx='169.6' cy='21.8' r='0.9'/><circle cx='171.6' cy='27.7' r='0.9'/></g><path d='M106.6 50.5L112.8 52.5M106 51.8L110.7 56.7M104.9 52.6L106.9 59.3M103.5 52.6L102.2 59.5M102.2 52L98 57.5M101.4 50.9L95.5 53.6M101.4 49.5L95.2 48.9M102 48.2L97.3 44.8M103.1 47.4L101.1 42.2M104.5 47.4L105.8 41.9M105.8 48L110 44M106.6 49.1L112.5 47.9' stroke='%23b02d43' stroke-width='0.7' stroke-linecap='round' opacity='.75'/><g fill='%23b02d43'><circle cx='112.8' cy='52.5' r='0.63'/><circle cx='110.7' cy='56.7' r='0.63'/><circle cx='106.9' cy='59.3' r='0.63'/><circle cx='102.2' cy='59.5' r='0.63'/><circle cx='98' cy='57.5' r='0.63'/><circle cx='95.5' cy='53.6' r='0.63'/><circle cx='95.2' cy='48.9' r='0.63'/><circle cx='97.3' cy='44.8' r='0.63'/><circle cx='101.1' cy='42.2' r='0.63'/><circle cx='105.8' cy='41.9' r='0.63'/><circle cx='110' cy='44' r='0.63'/><circle cx='112.5' cy='47.9' r='0.63'/></g><path d='M152 30.6L156.7 32.6M151.3 31.7L154.2 36.2M150 32.1L150.1 37.6M148.8 31.7L146 36.3M148 30.7L143.4 32.8M148 29.4L143.3 28.5M148.7 28.3L145.8 25M150 27.9L149.9 23.6M151.2 28.3L154 24.8M152 29.3L156.6 28.3' stroke='%23555' stroke-width='0.6' stroke-linecap='round' opacity='.75'/><g fill='%23555'><circle cx='156.7' cy='32.6' r='0.54'/><circle cx='154.2' cy='36.2' r='0.54'/><circle cx='150.1' cy='37.6' r='0.54'/><circle cx='146' cy='36.3' r='0.54'/><circle cx='143.4' cy='32.8' r='0.54'/><circle cx='143.3' cy='28.5' r='0.54'/><circle cx='145.8' cy='25' r='0.54'/><circle cx='149.9' cy='23.6' r='0.54'/><circle cx='154' cy='24.8' r='0.54'/><circle cx='156.6' cy='28.3' r='0.54'/></g><path d='M180.4 60L186 60.6M179.9 61.4L184.5 65.3M178.7 62.3L180.5 68.2M177.3 62.3L175.5 68.2M176.1 61.4L171.5 65.3M175.6 60L170 60.6M176.1 58.6L171.5 55.9M177.3 57.7L175.5 53M178.7 57.7L180.5 53M179.9 58.6L184.5 55.9' stroke='%23863fc5' stroke-width='0.6' stroke-linecap='round' opacity='.75'/><g fill='%23863fc5'><circle cx='186' cy='60.6' r='0.54'/><circle cx='184.5' cy='65.3' r='0.54'/><circle cx='180.5' cy='68.2' r='0.54'/><circle cx='175.5' cy='68.2' r='0.54'/><circle cx='171.5' cy='65.3' r='0.54'/><circle cx='170' cy='60.6' r='0.54'/><circle cx='171.5' cy='55.9' r='0.54'/><circle cx='175.5' cy='53' r='0.54'/><circle cx='180.5' cy='53' r='0.54'/><circle cx='184.5' cy='55.9' r='0.54'/></g><path d='M104 88 Q102 70 104 60' stroke='%23965014' stroke-width='.6' fill='none' opacity='.5'/><path d='M0 100V84Q25 79 50 82T100 80T150 81T200 79V100Z' fill='%236a70a6'/><g stroke='%236a70a6' fill='none'><path d='M22 92L32 70L42 92' stroke-width='1.2'/><circle cx='32' cy='70' r='13' stroke-width='.8'/><path d='M32 70L45 70' stroke-width='.4'/><path d='M32 70L43.3 76.5' stroke-width='.4'/><path d='M32 70L38.5 81.3' stroke-width='.4'/><path d='M32 70L32 83' stroke-width='.4'/><path d='M32 70L25.5 81.3' stroke-width='.4'/><path d='M32 70L20.7 76.5' stroke-width='.4'/><path d='M32 70L19 70' stroke-width='.4'/><path d='M32 70L20.7 63.5' stroke-width='.4'/><path d='M32 70L25.5 58.7' stroke-width='.4'/><path d='M32 70L32 57' stroke-width='.4'/><path d='M32 70L38.5 58.7' stroke-width='.4'/><path d='M32 70L43.3 63.5' stroke-width='.4'/></g><g fill='%23fff0c8'><circle cx='45' cy='70' r='.6'/><circle cx='43.3' cy='76.5' r='.6'/><circle cx='38.5' cy='81.3' r='.6'/><circle cx='32' cy='83' r='.6'/><circle cx='25.5' cy='81.3' r='.6'/><circle cx='20.7' cy='76.5' r='.6'/><circle cx='19' cy='70' r='.6'/><circle cx='20.7' cy='63.5' r='.6'/><circle cx='25.5' cy='58.7' r='.6'/><circle cx='32' cy='57' r='.6'/><circle cx='38.5' cy='58.7' r='.6'/><circle cx='43.3' cy='63.5' r='.6'/></g><g fill='%23555b92'><rect x='60' y='76' width='5' height='14'/><rect x='66' y='72' width='4' height='18'/><rect x='71' y='78' width='7' height='12'/><rect x='79' y='69' width='4' height='21'/><rect x='84' y='75' width='6' height='15'/><rect x='91' y='73' width='5' height='17'/><rect x='97' y='77' width='8' height='13'/><rect x='106' y='71' width='4' height='19'/><rect x='111' y='76' width='6' height='14'/><rect x='118' y='74' width='5' height='16'/><rect x='124' y='78' width='7' height='12'/><rect x='132' y='73' width='4' height='17'/><rect x='137' y='77' width='6' height='13'/><rect x='144' y='75' width='5' height='15'/><rect x='150' y='79' width='7' height='11'/><rect x='158' y='74' width='4' height='16'/><rect x='163' y='77' width='6' height='13'/><rect x='170' y='76' width='5' height='14'/><rect x='176' y='78' width='7' height='12'/><rect x='184' y='75' width='5' height='15'/><rect x='190' y='77' width='6' height='13'/></g><g fill='%23ffecaa' opacity='.7'><rect x='72.2' y='82.6' width='1' height='1.1'/><rect x='80.2' y='71' width='1' height='1.1'/><rect x='80.2' y='73.6' width='1' height='1.1'/><rect x='80.2' y='76.2' width='1' height='1.1'/><rect x='80.2' y='78.8' width='1' height='1.1'/><rect x='80.2' y='81.4' width='1' height='1.1'/><rect x='80.2' y='84' width='1' height='1.1'/><rect x='92.2' y='77.6' width='1' height='1.1'/><rect x='92.2' y='82.8' width='1' height='1.1'/><rect x='98.2' y='79' width='1' height='1.1'/><rect x='98.2' y='81.6' width='1' height='1.1'/><rect x='107.2' y='73' width='1' height='1.1'/><rect x='107.2' y='75.6' width='1' height='1.1'/><rect x='107.2' y='78.2' width='1' height='1.1'/><rect x='107.2' y='80.8' width='1' height='1.1'/><rect x='107.2' y='83.4' width='1' height='1.1'/><rect x='112.2' y='78' width='1' height='1.1'/><rect x='112.2' y='80.6' width='1' height='1.1'/><rect x='112.2' y='83.2' width='1' height='1.1'/><rect x='138.2' y='79' width='1' height='1.1'/><rect x='138.2' y='81.6' width='1' height='1.1'/><rect x='177.2' y='82.6' width='1' height='1.1'/><rect x='191.2' y='81.6' width='1' height='1.1'/></g><path d='M0 100V93Q50 88 100 92T200 91V100Z' fill='%233d4277'/></svg>"); }
 /* fin du fond Fireworks Night */
 
+/* Fonds unis (idée d'IXOLAF2 et de Ratlord65, 2026-11-14) : une couleur calme, sans aucune animation (rien à redessiner,
+   rien pour la batterie). Thème clair : teinte pâle (le texte sombre du site reste lisible) ; thème sombre : la même
+   couleur, très foncée (le texte clair reste lisible). Un léger voile clair en haut pour ne pas faire « aplat d'usine ». */
+.wp-plainred { --wpl-a: #fee2e2; --wpl-b: #fecaca; --wpl-da: #6b1a1a; --wpl-db: #3a0909; }
+.wp-plainorange { --wpl-a: #ffedd5; --wpl-b: #fed7aa; --wpl-da: #6e2a10; --wpl-db: #3b1306; }
+.wp-plainyellow { --wpl-a: #fef3a0; --wpl-b: #fde68a; --wpl-da: #5f430d; --wpl-db: #332205; }
+.wp-plaingreen { --wpl-a: #dcfce7; --wpl-b: #bbf7d0; --wpl-da: #14532d; --wpl-db: #052e16; }
+.wp-plainblue { --wpl-a: #dbeafe; --wpl-b: #bfdbfe; --wpl-da: #1e3a8a; --wpl-db: #0f1b45; }
+.wp-plainpurple { --wpl-a: #f3e8ff; --wpl-b: #e9d5ff; --wpl-da: #4c1d7a; --wpl-db: #26073f; }
+.wp-plainpink { --wpl-a: #fce7f3; --wpl-b: #fbcfe8; --wpl-da: #701a45; --wpl-db: #3f0723; }
+.wp-plaingrey { --wpl-a: #e2e8f0; --wpl-b: #cbd5e1; --wpl-da: #283445; --wpl-db: #0f1623; }
+:is(.wp-plainred, .wp-plainorange, .wp-plainyellow, .wp-plaingreen, .wp-plainblue, .wp-plainpurple, .wp-plainpink, .wp-plaingrey) { background: radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255, 255, 255, .4), transparent 70%), linear-gradient(180deg, var(--wpl-a) 0%, var(--wpl-b) 100%); }
+html.dark :is(.wp-plainred, .wp-plainorange, .wp-plainyellow, .wp-plaingreen, .wp-plainblue, .wp-plainpurple, .wp-plainpink, .wp-plaingrey) { background: radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255, 255, 255, .07), transparent 70%), linear-gradient(180deg, var(--wpl-da) 0%, var(--wpl-db) 100%); }
+/* fin des fonds unis */
+
 /* Fonds exclusifs de la route d'XP (Sacha, 2026-11-11) : Night Highway (niveau 20) et Second Dawn (première
    Renaissance). Le dessin est dans js/wallfx.js (SCENES.nighthighway, SCENES.seconddawn) ; ici le ciel sous les canevas
    et la miniature de la boutique. */
@@ -6352,6 +6400,16 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
 .sc-row { justify-content: flex-start; }
 .sc-row .num-card { cursor: pointer; }
 .pf-inv.skp-list { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); margin: .6rem 0 .2rem; max-height: min(60vh, 26rem); overflow-y: auto; padding: .1rem; }
+/* Fenêtre « Change skin » : onglets Skins / Fonds / Sons et recherche (idées de R77 et de Jacksonw, 2026-11-14). */
+.skp-tabs { display: flex; width: 100%; margin: .2rem 0 .5rem; }
+.skp-tabs button { flex: 1 1 0; min-width: 0; padding: .5rem .3rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skp-tabs small { opacity: .7; font-weight: 600; }
+.skp-q { width: 100%; }
+.pf-inv.skp-list > [hidden] { display: none; }
+.skp-list .skp-play { padding: .3rem .6rem; }
+.skp-empty { margin: .6rem 0; }
+@media (max-width: 440px) { .skp-tabs small { display: none; } .skp-tabs button { letter-spacing: .02em; padding: .5rem .2rem; } }
+@media (max-width: 360px) { .skp-tabs button { font-size: .64rem; letter-spacing: 0; } }
 .pf-stats { grid-area: stats; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; align-self: end; }
 .pf-stat { padding: .6rem .7rem; border-radius: .7rem; border: 1px solid var(--outline); background: var(--site-bg); min-width: 0; }
 .pf-stat span { display: block; font: 700 .66rem var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--prose-3); }
@@ -8010,6 +8068,19 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
 .dm-img { display: block; max-width: 180px; max-height: 180px; margin-bottom: .25rem; border-radius: .5rem; border: 1px solid var(--outline); cursor: zoom-in; background: var(--surface-raised); min-width: 60px; min-height: 40px; object-fit: cover; }
 .dm-img.big { max-width: 100%; max-height: 70vh; cursor: zoom-out; }
 .dm-gone { display: block; font-size: .75rem; color: var(--prose-3); }
+/* Images reçues en privé, cachées jusqu'au tap (rouvertes le 2026-11-13, demandé par Sacha) ; 📷 grisé quand le
+   joueur ne peut pas encore en envoyer (le clic dit pourquoi) ; choix « recevoir les images ». */
+.dm-img-hide { display: grid; place-items: center; gap: .15rem; width: 150px; max-width: 100%; height: 96px; margin-bottom: .25rem; border-radius: .5rem; border: 1px dashed var(--outline); background: var(--surface-raised); color: var(--prose); font: inherit; font-size: .8rem; cursor: pointer; }
+.dm-img-hide span { font-size: .72rem; color: var(--prose-3); }
+.dm-img-hide:hover, .dm-img-hide:focus-visible { border-style: solid; }
+.dm-pic.off { opacity: .45; }
+.dm-note.dm-imgpref { margin-top: -.35rem; font-size: .75rem; }
+/* Page Owner : conversation d'un message privé signalé (2026-11-13). */
+.o-ctx { display: grid; gap: .35rem; margin: .4rem 0; padding: .5rem; border: 1px solid var(--outline); border-radius: .5rem; max-height: 420px; overflow: auto; }
+.o-ctx-msg { margin: 0; font-size: .85rem; overflow-wrap: anywhere; }
+.o-ctx-msg.author b { color: var(--danger, #d33); }
+.o-ctx-msg.reported { background: color-mix(in srgb, var(--danger, #d33) 12%, transparent); border-radius: .35rem; padding: .25rem .4rem; }
+.o-ctx-img { display: block; max-width: min(240px, 100%); max-height: 240px; margin: .2rem 0; border-radius: .35rem; border: 1px solid var(--outline); }
 
 /* Idea Managers (2026-10-23) */
 .im-list { display: grid; gap: .7rem; margin-top: .6rem; }
@@ -8039,6 +8110,11 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
 /* Duel : joueur sorti de la partie (2026-10-23) */
 .board-row.out { opacity: .5; }
 .out-chip { order: 9; margin-left: .3rem; padding: 0 .4rem; border-radius: 999px; background: var(--surface-raised); color: var(--prose-3); font-size: .68rem; font-weight: 700; white-space: nowrap; }
+/* Carte d'un joueur sorti du duel (Coolbeans, 2026-11-13) : grisée et figée (plus de rouleau ni de décor animé), avec
+   l'étiquette 🚪 left sous la carte, lisible sur tous les cadres. */
+.room-side.rs-out { opacity: .55; filter: grayscale(.85); }
+.room-side.rs-out .slot, .room-side.rs-out::before, .room-side.rs-out::after, .room-side.rs-out .side-embers { animation: none !important; }
+.room-meta .out-chip { margin-left: 0; font-size: .74rem; padding: .1rem .5rem; color: var(--prose-2); border: 1px solid var(--outline); }
 .board-row .seat-kick { order: 10; }
 .room-quit { margin-top: .4rem; }
 /* .btn impose display: inline-flex : sans ça, « Leave the game » restait sous le résultat d'un duel fini (2026-10-30). */
@@ -10669,7 +10745,23 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
 .mod-stats b { color: var(--prose); }
 @media (max-width: 900px) {
   .gc-panel { left: 0; right: 0; bottom: 0; width: auto; height: min(78vh, 600px); height: min(78dvh, 600px); border-radius: 16px 16px 0 0; border-bottom: 0; }
+  /* Petit chat ouvert sur téléphone (signalé par MarkusL4VR, 2026-11-13, GChat.phoneLock) : la page derrière ne défile
+     plus, et le panneau reste au-dessus du clavier (--gc-kb) et dans la partie visible de l'écran (--gc-vvh). */
+  html.gc-lock, html.gc-lock body { overflow: hidden; overscroll-behavior: none; }
+  html.gc-lock .gc-panel:not(.gc-big) { bottom: var(--gc-kb, 0px); max-height: calc(var(--gc-vvh, 100dvh) - 8px); }
 }
+/* « ↓ New messages » (idée de Jacksonw, 2026-11-13) : au-dessus de la zone d'écriture (bottom posé par GChat.newPill),
+   quand on est remonté lire et que de nouveaux messages arrivent. */
+.gc-newmsg { position: absolute; left: 50%; bottom: 72px; z-index: 2; transform: translateX(-50%); display: inline-flex; align-items: center; gap: .3rem; padding: .35rem .8rem; border: 1px solid var(--outline-strong); border-radius: 999px; background: var(--surface); color: var(--prose); font: 700 .8rem/1.2 var(--font-sans); white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, .22); cursor: pointer; animation: gc-newmsg-in .2s ease-out; }
+.gc-newmsg[hidden] { display: none; }
+.gc-newmsg:hover, .gc-newmsg:focus-visible { border-color: var(--chart-accent); }
+@keyframes gc-newmsg-in { from { opacity: 0; transform: translate(-50%, 6px); } }
+/* Note du modérateur sur la page #/mod (idée de jsand, 2026-11-11) et joueurs masqués dans les réglages (jonahfr). */
+.mod-note { margin: .3rem 0 0; font-size: .8rem; color: var(--prose); overflow-wrap: anywhere; }
+.mod-note > span:first-child { font-weight: 700; color: var(--prose-2); }
+.set-gchide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.set-gchide-list li { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.set-gchide-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 /* Grand chat (Social → Global chat, demandé par Sacha, 2026-11-08) : le même panneau posé dans la page (#/chat), plus
    large et plus haut, texte un peu plus grand pour lire les longs messages. Pas de ✕ : on quitte la page. */
 .gcp-page { max-width: 980px; }
@@ -10840,14 +10932,14 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
    coupé à une lettre. Il passe sur la 2e ligne : à côté de l'XP dans le classement des meilleurs tirages
    (.lb-row-best), sous le pseudo dans ceux des pièces et de l'événement. Le pseudo garde au moins 6 caractères. */
 @media (max-width: 420px) {
-  .lb-row-best { grid-template-columns: 2.1rem minmax(0, 1fr) auto; }
+  .lb-row-best { grid-template-columns: minmax(2.1rem, max-content) minmax(0, 1fr) auto; }
   .lb-row-best > .lb-rank { grid-area: 1 / 1; }
   .lb-row-best > .lb-who { grid-area: 1 / 2; }
   .lb-row-best > .num-card { grid-area: 1 / 3; }
   .lb-row-best > .lb-ep { grid-area: 2 / 2; }
   /* sur les colonnes 2 et 3, calé à droite : sa largeur (« 12 873 tirages ») n'élargit plus la colonne du nombre */
   .lb-row-best > .lb-rolls { grid-area: 2 / 2 / 3 / 4; justify-self: end; margin-top: -.45rem; }
-  .lb-row:not(.lb-row-best):not(.lb-row-rolls) { grid-template-columns: 2.1rem minmax(0, 1fr) auto; }
+  .lb-row:not(.lb-row-best):not(.lb-row-rolls) { grid-template-columns: minmax(2.1rem, max-content) minmax(0, 1fr) auto; }
   .lb-row:not(.lb-row-best):not(.lb-row-rolls) > .lb-rolls { grid-column: 2 / 4; text-align: left; margin-top: -.45rem; }
   .lb-row:not(.lb-row-best):not(.lb-row-rolls) > .lb-rolls:empty { display: none; }
   .lb-who { min-width: 6ch; }
@@ -12986,7 +13078,10 @@ a.player-btn { text-decoration: none; color: inherit; }
 .gc-side .gc-more { padding: .05rem .3rem; }
 .gc-who { font-size: .8rem; }
 .gc-line .av { --av-s: 20px; margin-right: .3rem; }
-.gc-line .gc-name { display: inline-block; max-width: 12em; vertical-align: bottom; }
+/* text-bottom et non bottom (signalé par We luv u bee, 2026-11-13) : une émote de 56 px rend la ligne haute, et « bottom »
+   posait le pseudo tout en bas de cette ligne, sous le texte. text-bottom suit le texte de la ligne, quelle que soit sa
+   hauteur (un bloc inline-block qui coupe son texte n'a pas d'autre ligne de base que son bord bas). */
+.gc-line .gc-name { display: inline-block; max-width: 12em; vertical-align: text-bottom; }
 .gc-line .cl-tag { margin-left: .25rem; }
 .gc-line .title-pill { margin-left: .3rem; }
 .gc-line .title-owner { font-size: .62rem; margin-left: .3rem; }
@@ -15774,6 +15869,16 @@ html[data-last-tier="infinite"], .num-card[data-tier="infinite"], [data-tier="in
 .ch-lobby .seg { flex-wrap: wrap; max-width: 100%; }
 .ch-lobby .pkr-row .btn { max-width: 100%; }
 @media (max-width: 420px) { .ch-lobby .seg button { padding: .45rem .5rem; } }
+/* signalé par Kag (2026-11-14) : « sur mon PC les pièces sont minuscules ». Le plateau restait à 460 px sur un grand écran
+   et les pièces plafonnaient à 2,75rem. Le plateau grandit avec l'écran (jusqu'à 680 px, sans dépasser la hauteur
+   visible : joueurs, statut et boutons restent à l'écran) et tout ce qui est dans la case suit sa taille (unités de
+   conteneur : 1cqi = 1 % de la largeur du plateau). Les anciennes valeurs restent en secours, au-dessus. */
+.ch-game > * { max-width: max(460px, min(680px, 100vh - 16rem)); }
+.ch-wrap { container-type: inline-size; }
+.ch-wrap .ch-sq { font-size: 10.5cqi; } /* ~84 % de la case, comme 8,6vw sur téléphone avant */
+.ch-wrap .ch-sq i { font-size: clamp(.5rem, 1.6cqi, .85rem); }
+.ch-promo button { width: max(2.6rem, 11cqi); height: max(2.6rem, 11cqi); font-size: max(1.9rem, 8cqi); }
+.ch-promo .ch-promo-x { width: max(2.4rem, 8cqi); height: max(2.4rem, 8cqi); font-size: 1rem; }
 
 /* ---------------------------------------------------------------- finitions de skins (Sacha, 2026-11-09)
    Une matière posée par-dessus n'importe quel skin possédé, pour ceux qui ont tout : Foil (film holographique),
@@ -16020,8 +16125,20 @@ html.perf .shp-nav { background: color-mix(in srgb, var(--surface) 90%, transpar
 
 /* Idées du 2026-11-11 : classement du temps de jeu actif (Paul, Luckyblock), Normal / Hard sur un profil (123, Gieb,
    Paulindustry), propriétaires sur chaque tuile de la boutique (Gray). */
-.lb-row.lb-row-time { grid-template-columns: 2.6rem minmax(0, 1fr) auto 7rem; }
-@media (max-width: 560px) { .lb-row.lb-row-time { grid-template-columns: 2.1rem minmax(0, 1fr) auto auto; } }
+.lb-row.lb-row-time { grid-template-columns: minmax(2.6rem, max-content) minmax(0, 1fr) auto 7rem; }
+@media (max-width: 560px) { .lb-row.lb-row-time { grid-template-columns: minmax(2.1rem, max-content) minmax(0, 1fr) auto auto; } }
+/* signalé par Paul (2026-11-13) : « leaderboard only fits 8 numbers ». Sur ordinateur, les lignes à 4 cases (pièces,
+   événement, tirages, médiane) gardaient la grille à 5 colonnes des meilleurs tirages : le solde tombait dans la colonne
+   de 5,5rem et, dès 9 chiffres (« 🪙 123,456,789 »), passait sous « 123,456 rolls ». Ici, la valeur a sa colonne (jusqu'à
+   « 🪙 9,876,543,210 »), calée à droite pour que les chiffres s'alignent d'une ligne à l'autre. La place (1re colonne,
+   minmax ci-dessus) s'élargit seulement pour une longue place (« #12345 » de sa propre ligne sous la liste). */
+@media (min-width: 561px) {
+  .lb-row:not(.lb-row-best):not(.lb-row-time) { grid-template-columns: minmax(2.6rem, max-content) minmax(0, 1fr) 9.5rem 7rem; }
+  .lb-row:not(.lb-row-best):not(.lb-row-time) > .lb-coins { text-align: right; }
+}
+/* XP d'un meilleur tirage en Hard (jusqu'à 13 chiffres) : plus petit plutôt que coupé (Paul, 2026-11-13). */
+.lb-ep.lb-ep-l1 { font-size: .7rem; }
+.lb-ep.lb-ep-l2 { font-size: .62rem; letter-spacing: -.02em; }
 .pf-mode { display: flex; justify-content: flex-end; margin: 0 0 .6rem; }
 .shp-foot { flex-wrap: wrap; row-gap: .1rem; }
 .shp-own { font-size: .7rem; font-weight: 700; color: var(--prose-3); white-space: nowrap; margin-right: .1rem; }
@@ -16473,6 +16590,48 @@ html.perf .shp-nav { background: color-mix(in srgb, var(--surface) 90%, transpar
   .xr-sp-big { width: 5.2rem; height: 5.2rem; }
   .xr-sp-big .rb-star { width: 4rem; height: 4rem; }
 }
+
+/* Amis sur la route XP (Sacha, 2026-11-14 : « on voit où sont ses amis dedans, où ils en sont »). Un pion par niveau
+   occupé, du côté du chemin sans étiquette : la photo (ou l'initiale) côté chemin, puis le pseudo ; plusieurs amis au
+   même niveau : photos empilées (3 au plus) et « +N », un toucher ouvre la bulle .xr-fpop. Bleu ciel : on ne le confond
+   pas avec le drapeau doré « toi ». Rien d'animé. */
+.xr-fp { position: absolute; z-index: 5; transform: translateY(-50%); display: inline-flex; align-items: center; gap: .28rem; min-width: 0; height: 28px; margin: 0; padding: 2px .55rem 2px 2px; border: 2px solid #38bdf8; border-radius: 999px;
+  background: var(--surface); color: var(--prose); font: 800 .66rem/1 var(--font-sans); text-decoration: none; white-space: nowrap; box-shadow: 0 4px 10px rgba(0, 0, 0, .28); cursor: pointer; -webkit-appearance: none; appearance: none; }
+.xr-fp.l { flex-direction: row-reverse; padding: 2px 2px 2px .55rem; }
+.xr-fp:not(:has(.xr-fp-name, .xr-fp-n)) { padding: 2px; }
+.xr-fp:hover, .xr-fp:focus-visible { border-color: #0284c7; color: var(--prose); }
+.xr-fp:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+.xr-fp-avs { display: inline-flex; flex: none; }
+.xr-fp-avs .av { box-shadow: 0 0 0 2px var(--surface); }
+.xr-fp-avs .av + .av { margin-left: -7px; }
+.xr-fp-name { min-width: 0; max-width: 7.5rem; overflow: hidden; text-overflow: ellipsis; }
+.xr-fp-n { flex: none; font-size: .66rem; }
+/* dans une station (à droite du rond « LV »), au départ (au-dessus du panneau : à droite, le bouton 📍 le couvrait sur
+   un téléphone de 320 px) et sous le sommet (au-delà de la route) */
+.xr-fp.in-st { top: 23px; left: calc(50% + 30px); }
+.xr-fp.in-start { left: 50%; bottom: calc(100% + .4rem); transform: translateX(-50%); }
+.xr-fp.in-summit { top: 100%; left: 50%; margin-top: .5rem; transform: translateX(-50%); }
+.xr-fpop { position: absolute; z-index: 8; width: min(15rem, calc(100% - 12px)); max-height: 16rem; overflow-y: auto; padding: .3rem; border: 1px solid var(--outline); border-radius: .7rem; background: var(--surface); color: var(--prose); box-shadow: 0 12px 28px rgba(0, 0, 0, .35); }
+/* onglet Friends : la liste par niveau, « toi » compris (en doré) */
+.xr-frpane { flex: 1; min-height: 0; overflow-y: auto; padding: .9rem 1rem 1.3rem; background: var(--surface); }
+.xr-frpane[hidden] { display: none; }
+.xr-fr-intro { margin: 0 0 .75rem; }
+.xr-fr-intro .panel-note { margin: .2rem 0 0; }
+.xr-fr-list { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
+.xr-fr-row { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .4rem .55rem; border: 1px solid var(--outline); border-radius: .6rem; background: var(--surface-dim); }
+.xr-fr-row.me { border-color: #f59e0b; background: color-mix(in srgb, #f59e0b 12%, var(--surface-dim)); }
+.xr-fpop .xr-fr-row { padding: .3rem .35rem; border: 0; background: none; }
+.xr-fr-rank { flex: none; width: 1.5rem; text-align: right; font-size: .72rem; color: var(--prose-3); }
+.xr-fr-who { flex: 1; display: flex; align-items: center; gap: .3rem; min-width: 0; }
+.xr-fr-name, .xr-fr-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; font-weight: 700; }
+.xr-fr-lv { flex: none; white-space: nowrap; font-size: .72rem; color: var(--prose-2); }
+.xr-fr-lv small { font-size: .58rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--prose-3); }
+.xr-fr-lv b { font-size: .86rem; color: var(--prose); }
+.btn.small.xr-fr-go { flex: none; padding: .2rem .45rem; }
+.xr-fr-empty { display: grid; justify-items: start; gap: .5rem; margin: 0; }
+.xr-frn { margin-left: .1rem; padding: .08rem .38rem; border-radius: 999px; font-size: .62rem; background: #38bdf8; color: #082f49; }
+.xr-frn[hidden] { display: none; }
+@media (max-width: 360px) { .xr-fr-rank { display: none; } .xr-fr-row { gap: .4rem; padding-left: .45rem; padding-right: .45rem; } }
 
 /* Bulle XP (Sacha, 2026-11-11) : ouvre la route XP depuis n'importe quelle page, en bas à gauche (place de l'ancien
    lien GitHub). Les lettres XP en or, comme les nœuds de la route ; point rouge (.unread) si une récompense de niveau attend
