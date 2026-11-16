@@ -13833,9 +13833,14 @@
     const { ci, co, w, h, card, q, dark } = env;
     const H = card.h, cx = card.x + card.w / 2, em = emOf(env);
     const steam = particles(), beans = particles(), pours = timed(), pending = [], puff = emitter();
-    let t = 0, build = 0, px = card.x, pxTo = card.x, art = 0, heart = 0, spill = 0;
+    let t = 0, build = 0, px = card.x, pxTo = card.x, art = 0, heart = 0, spill = 0, tilt = -.12;
     const later = (dt, fn) => pending.push({ at: t + dt, fn });
     const py = card.y - em * .42;
+    // signalé par MSLight (2026-11-14) : le pichet penchait en arrière (bec relevé) en versant. Le bec est à droite, vers
+    // le chiffre : il penche donc dans le sens des aiguilles (angle positif sur le canvas), en douceur, et le filet part
+    // du bec après rotation (spoutAt).
+    const PS = .68, POUR_TILT = .72, REST_TILT = -.12;
+    const spoutAt = a => { const s = em * PS, sx = s * .55, sy = -s * .55; return { x: px + Math.cos(a) * sx - Math.sin(a) * sy, y: py + Math.sin(a) * sx + Math.cos(a) * sy }; };
     const pitcher = (x, y, s, tilt) => { co.save(); co.translate(x, y); co.rotate(tilt); const g = co.createLinearGradient(-s * .4, 0, s * .4, 0); g.addColorStop(0, '#cbd5e1'); g.addColorStop(.4, '#ffffff'); g.addColorStop(1, '#94a3b8'); co.fillStyle = g; co.beginPath(); co.moveTo(-s * .35, -s * .45); co.lineTo(s * .3, -s * .45); co.lineTo(s * .55, -s * .55); co.lineTo(s * .35, -s * .3); co.lineTo(s * .38, s * .4); co.lineTo(-s * .38, s * .4); co.closePath(); co.fill(); co.strokeStyle = '#334155'; co.lineWidth = 1.2; co.stroke(); co.strokeStyle = '#cbd5e1'; co.lineWidth = Math.max(2, s * .08); co.beginPath(); co.arc(-s * .45, 0, s * .2, Math.PI * .5, Math.PI * 1.5); co.stroke(); co.restore(); };
     return {
       frame(tt, dt) {
@@ -13854,8 +13859,13 @@
         steam.step(dt);
         steam.each((s, k) => { const x = s.x + Math.sin(s.life * 3 + s.ph) * em * .15, r = em * (.18 + k * .35), g = co.createRadialGradient(x, s.y, 0, x, s.y, r); g.addColorStop(0, dark ? 'rgba(245, 245, 244, .22)' : 'rgba(120, 113, 108, .2)'); g.addColorStop(1, 'rgba(245, 245, 244, 0)'); co.globalAlpha = Math.sin(Math.PI * k); co.fillStyle = g; co.fillRect(x - r, s.y - r, 2 * r, 2 * r); co.globalAlpha = 1; });
         // le pichet et son filet de lait
-        behind(env, () => pitcher(px, py, em * .68, pours.n ? -.55 : -.15), true);
-        pours.run(dt, (p, k) => { co.strokeStyle = '#8b5a2b'; co.lineCap = 'round'; co.lineWidth = Math.max(2, em * .07) * Math.sin(Math.PI * k); co.globalAlpha = .95; co.beginPath(); co.moveTo(px + em * .3, py - em * .2); co.quadraticCurveTo(p.x, py - em * .1, p.x, card.y + (p.y - card.y) * Math.min(1, k * 2)); co.stroke(); co.globalAlpha = 1; });
+        // Il penche vite pour verser (anticipation courte), se redresse plus lentement après.
+        const want = pours.n ? POUR_TILT : REST_TILT;
+        tilt += (want - tilt) * Math.min(1, dt * (want > tilt ? 18 : 7));
+        behind(env, () => pitcher(px, py, em * PS, tilt), true);
+        const sp = spoutAt(tilt), flow = Math.max(0, Math.min(1, (tilt - .2) / (POUR_TILT - .25)));
+        if (flow > 0) pours.run(dt, (p, k) => { co.strokeStyle = '#8b5a2b'; co.lineCap = 'round'; co.lineWidth = Math.max(2, em * .07) * Math.sin(Math.PI * k) * flow; co.globalAlpha = .95; co.beginPath(); co.moveTo(sp.x, sp.y); co.quadraticCurveTo(sp.x + em * .12, sp.y + em * .05, p.x, card.y + (p.y - card.y) * Math.min(1, k * 2)); co.stroke(); co.globalAlpha = 1; });
+        else pours.run(dt, () => {});
         beans.step(dt);
         if (beans.n) behind(env, () => beans.each((b, k) => { co.save(); co.globalAlpha = Math.min(1, (1 - k) * 3); co.translate(b.x, b.y); co.rotate(b.rot + b.life * b.spin); co.fillStyle = '#3d1f0e'; co.beginPath(); co.ellipse(0, 0, em * .09, em * .065, 0, 0, TAU); co.fill(); co.strokeStyle = '#7c4a2a'; co.lineWidth = 1; co.beginPath(); co.moveTo(-em * .07, 0); co.quadraticCurveTo(0, em * .03, em * .07, 0); co.stroke(); co.restore(); }), true);
         if (spill) { spill = Math.min(1, spill + dt * .6); co.fillStyle = '#6b3a1c'; co.globalAlpha = .9; const x = card.x + card.w * .85, len = em * .7 * spill; co.beginPath(); co.moveTo(x - em * .08, card.y + 2); co.lineTo(x - em * .05, card.y + len); co.arc(x, card.y + len, em * .06, Math.PI, 0, true); co.lineTo(x + em * .08, card.y + 2); co.fill(); co.globalAlpha = 1; }

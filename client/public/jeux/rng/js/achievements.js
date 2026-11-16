@@ -47,11 +47,13 @@
 
   // Titres de collection par rareté de badge (idée de kaz, 2026-10-27). Le serveur pose "col:<rareté>" une fois que
   // badges:<id> contient tous les badges de cette rareté (api/_lib.js syncCollections) ; jamais retiré ensuite.
-  // Au-delà d'Anomaly, impossible en pratique : ~1,2 million de tirages en moyenne pour tous les Mythic, ~4,8 millions
-  // pour tous les Celestial (un nombre exact chacun).
+  // Mythic et Celestial (idée de rnfinitg, 2026-11-15 : « what about Mythic and Celestial badges ») : très longs, ~1,2
+  // million de tirages en moyenne pour tous les Mythic, ~4,8 millions pour tous les Celestial (un nombre exact chacun),
+  // mais possibles, comme True Spectrum ou 100%. « all » (même idée) : tous les badges du mode normal, toutes raretés.
   const COLLECT = [
     ['common', 'colcommon', '🧺', 'Common Collector'], ['uncommon', 'coluncommon', '🌿', 'Uncommon Admirer'],
     ['rare', 'colrare', '🔷', 'Rare Enthusiast'], ['epic', 'colepic', '🟣', 'Epic Obtainer'], ['anomaly', 'colanomaly', '🌋', 'Anomaly Hunter'],
+    ['mythic', 'colmythic', '🏺', 'Mythic Curator'], ['celestial', 'colcelestial', '🔭', 'Stargazer'], ['all', 'colall', '📖', 'Living Encyclopedia'],
   ];
   const cap = s => s[0].toUpperCase() + s.slice(1);
   // Rareté qui compte pour la collection : la plus rare entre la couleur du badge et sa fréquence réelle (counts[id] =
@@ -62,7 +64,8 @@
     for (const b of meta) {
       const n = num(counts[b.id]);
       const tier = badgeTier(n ? Math.max(b.score, (100 * 1000001) / n) : Infinity);
-      if (sets[tier]) sets[tier].push(b.id);
+      if (sets[tier] && tier !== 'all') sets[tier].push(b.id);
+      sets.all.push(b.id);
     }
     return sets;
   }
@@ -110,11 +113,13 @@
     { id: 'time1000', emoji: '👑', title: 'Thousand Hours', desc: 'Play 1,000 hours while active', ...step(st => num(st.tAct) / 60, 1000) },
     // Chat global (Sacha, 2026-11-11 : « people can flex being active in chat ») : messages envoyés (stats.gcMsgs,
     // api/_global.js), jamais les messages privés. Un message toutes les 5 s au plus ; le spam est masqué et rend muet.
-    { id: 'chat10', emoji: '💬', title: 'Chatty', desc: 'Send 10 messages in the global chat', ...step(st => num(st.gcMsgs), 10) },
-    { id: 'chat100', emoji: '🗨️', title: 'Chatterbox', desc: 'Send 100 messages in the global chat', ...step(st => num(st.gcMsgs), 100) },
-    { id: 'chat500', emoji: '🦋', title: 'Social Butterfly', desc: 'Send 500 messages in the global chat', ...step(st => num(st.gcMsgs), 500) },
-    { id: 'chat1000', emoji: '📣', title: 'Town Crier', desc: 'Send 1,000 messages in the global chat', ...step(st => num(st.gcMsgs), 1000) },
-    { id: 'chat5000', emoji: '🎙️', title: 'Voice of the Server', desc: 'Send 5,000 messages in the global chat', ...step(st => num(st.gcMsgs), 5000) },
+    // Le texte dit la règle anti-farm (Sacha, 2026-11-11 ; demandé par G8_floppa, 2026-11-14) : seuls comptent les messages
+    // d'au moins 10 lettres ou chiffres, à 20 s d'écart (api/_global.js counts).
+    { id: 'chat10', emoji: '💬', title: 'Chatty', desc: 'Send 10 counted messages in the global chat (10+ letters or digits, 20 s apart)', ...step(st => num(st.gcMsgs), 10) },
+    { id: 'chat100', emoji: '🗨️', title: 'Chatterbox', desc: 'Send 100 counted messages in the global chat (10+ letters or digits, 20 s apart)', ...step(st => num(st.gcMsgs), 100) },
+    { id: 'chat500', emoji: '🦋', title: 'Social Butterfly', desc: 'Send 500 counted messages in the global chat (10+ letters or digits, 20 s apart)', ...step(st => num(st.gcMsgs), 500) },
+    { id: 'chat1000', emoji: '📣', title: 'Town Crier', desc: 'Send 1,000 counted messages in the global chat (10+ letters or digits, 20 s apart)', ...step(st => num(st.gcMsgs), 1000) },
+    { id: 'chat5000', emoji: '🎙️', title: 'Voice of the Server', desc: 'Send 5,000 counted messages in the global chat (10+ letters or digits, 20 s apart)', ...step(st => num(st.gcMsgs), 5000) },
     { id: 'afk10', emoji: '💤', title: 'Daydreamer', desc: 'Spend 10 hours AFK with the game open', ...step(st => num(st.tAfk) / 60, 10) },
     { id: 'afk100', emoji: '🛌', title: 'Sleepwalker', desc: 'Spend 100 hours AFK with the game open', ...step(st => num(st.tAfk) / 60, 100) },
     { id: 'afk250', emoji: '🌙', title: 'Night Shift', desc: 'Spend 250 hours AFK with the game open', ...step(st => num(st.tAfk) / 60, 250) },
@@ -140,7 +145,7 @@
     // Palier suivant (idée de jsand, 2026-11-12) : 100 milliards. xpLife ne baisse jamais (la renaissance garde l'XP à vie).
     { id: 'centibillionaire', emoji: '🛸', title: 'Centibillionaire', desc: 'Reach 100,000,000,000 lifetime XP', ...step(st => num(st.xpLife), 1e11) },
     ...LEVEL_TITLES.map(([L, emoji]) => ({ id: `lvl${L}`, emoji, title: `Level ${L}`, desc: `Reach level ${L}`, ...step(st => quests().levelOf(st.xpLife), L) })),
-    ...COLLECT.map(([tier, id, emoji, title]) => ({ id, emoji, title, desc: `Find every ${cap(tier)} badge`, ...step(st => num(st[`col:${tier}`]), 1) })),
+    ...COLLECT.map(([tier, id, emoji, title]) => ({ id, emoji, title, desc: tier === 'all' ? 'Find every badge of Normal mode' : `Find every ${cap(tier)} badge`, ...step(st => num(st[`col:${tier}`]), 1) })),
     // Pièces gagnées en jouant (idée de logannn, 2026-10-27) ; Coin Millionaire, lui, compte le solde détenu d'un coup.
     { id: 'piggybank', emoji: '🐷', title: 'Piggy Bank', desc: 'Earn 10,000 coins from rolls and duels', ...step(st => coinsEarned(st), 1e4) },
     { id: 'moneymaker', emoji: '💸', title: 'Money Maker', desc: 'Earn 100,000 coins from rolls and duels', ...step(st => coinsEarned(st), 1e5) },
@@ -167,6 +172,10 @@
     { id: 'champion5', emoji: '🎖️', title: 'Bracket Master', desc: 'Win 5 daily tournaments', ...step(st => num(st.tourneyWins), 5) },
     { id: 'champion10', emoji: '🏟️', title: 'Undisputed', desc: 'Win 10 daily tournaments', ...step(st => num(st.tourneyWins), 10) },
     { id: 'speedrunner', emoji: '⚡', title: 'Speedrunner', desc: 'Win an XP race duel', ...step(st => num(st.xpWin), 1) },
+    // idée de VOIDECIDE (2026-11-15) : une égalité en duel. stats.duelTies = manches de duel où le joueur a partagé le
+    // meilleur tirage (même XP) avec un autre, comptées par le serveur à la fin du duel (api/room.js tieWrites). Rare :
+    // ~1 manche sur 13 000 en tête-à-tête. Ce n'est ni une victoire ni un face-à-face : les duels avec bots comptent aussi.
+    { id: 'perfecttie', emoji: '⚖️', title: 'Perfect Tie', desc: 'Tie for the best roll of a duel round (same XP as another player)', ...step(st => num(st.duelTies), 1) },
     // Remerciement : contribution à la cagnotte du serveur (aucun avantage en jeu).
     { id: 'supporter', emoji: '💗', title: 'Supporter', desc: 'Contribute to the server fund', ...step(st => num(st.supporter), 1) },
     // Réservé au créateur du site (marqué à sa connexion Google) ; caché aux autres, même verrouillé.
@@ -189,6 +198,9 @@
     // Idée d'Angelicide9 (2026-10-18) : des titres pour les pires raretés, et le pire tirage du mois.
     { id: 'garbageman', emoji: '🗑️', title: 'Garbage Collector', desc: 'Roll a Garbage (bottom 0.05%)', ...step(st => tierOf(st, 'garbage'), 1) },
     { id: 'landwaster', emoji: '☣️', title: 'Land Waster', desc: 'Roll a Land waste, the worst score there is', ...step(st => tierOf(st, 'landwaste'), 1) },
+    // idée de PenguinX08 (2026-11-15) : « if you get 5 land waste you should get … land waste worker ». Un titre (pas un
+    // badge : les badges sont des motifs de nombres), sur le même compteur de rareté que Land Waster, les deux modes.
+    { id: 'landworker', emoji: '🦺', title: 'Land Waste Worker', desc: 'Roll 5 Land wastes', ...step(st => tierOf(st, 'landwaste'), 5) },
     // Clans (idée de BIGBOIJONER69 et KMC, 2026-10-25) : membre du clan n°1 d'une semaine (XP gagnée cette semaine-là).
     { id: 'clanchamp', emoji: '🏯', title: 'Clan Champion', desc: 'Earn XP for the #1 clan of a week', ...step(st => num(st.clanWeekWins), 1) },
     // Donateur de clan (idée de PRISMA123, 2026-10-26) : 10 000 pièces versées au coffre d'un clan, au total (stats.clanDonated).
@@ -207,6 +219,12 @@
     // cadeau depuis leur arrivée le 2026-10-13 ; 1 000 par jour au plus, donc 50 jours au minimum).
     { id: 'generous', emoji: '🎁', title: 'Generous', desc: 'Give 50,000 coins to friends in total', ...step(st => num(st.giftOut), 50000) },
     { id: 'clanmvp', emoji: '🎖️', title: 'Clan MVP', desc: 'Earn the most XP in the #1 clan of a week', ...step(st => num(st.clanMvp), 1) },
+    // Quête du jour et saison du mois des clans (idée de Kilou, 2026-11-15) : posés par api/_clan.js (dqFinish : clanDq,
+    // une fois par quête finie où le joueur a contribué ; settleSeason : clanSeasonTop pour un clan du podium du mois,
+    // clanSeasonWins pour le n°1, à ceux qui ont roulé pour lui ce mois-là).
+    { id: 'clanteam', emoji: '🤜', title: 'Team Player', desc: 'Help your clan finish 10 daily clan quests', ...step(st => num(st.clanDq), 10) },
+    { id: 'seasonpodium', emoji: '🏅', title: 'Season Medalist', desc: 'Earn XP for a top 3 clan of a monthly clan season', ...step(st => num(st.clanSeasonTop), 1) },
+    { id: 'seasonchamp', emoji: '🥇', title: 'Season Champion', desc: 'Earn XP for the #1 clan of a monthly clan season', ...step(st => num(st.clanSeasonWins), 1) },
     { id: 'trashking', emoji: '👑', title: 'Trash King', desc: 'Finish a month with the worst roll on the Trash leaderboard', ...step(st => num(st.trashKing), 1) },
     { id: 'dejavu', emoji: '🔁', title: 'Déjà Vu', desc: 'Roll 5 numbers you had already rolled', ...step(st => num(st.dups), 5) },
     { id: 'brokenrecord', emoji: '📀', title: 'Broken Record', desc: 'Roll 25 numbers you had already rolled', ...step(st => num(st.dups), 25) },
@@ -221,6 +239,12 @@
     { id: 'uniq10k', emoji: '🌍', title: 'Globetrotter', desc: 'Roll 10,000 different numbers (1% of them all)', ...step(st => num(st.uniq), 10000) },
     { id: 'uniq50k', emoji: '🛰️', title: 'Number Atlas', desc: 'Roll 50,000 different numbers (5% of them all)', ...step(st => num(st.uniq), 50000) },
     { id: 'uniq100k', emoji: '🌌', title: 'One Tenth of Everything', desc: 'Roll 100,000 different numbers (10% of them all)', ...step(st => num(st.uniq), 100000) },
+    // Numberdex (idée de We luv u bee, 2026-11-15 : « an index of all the numbers in the game ») : titres des grands paliers
+    // (DEX_STEPS plus bas). Mêmes stats (uniq) que les titres de jsand : 100% (uniqall) les implique tous, donc Master
+    // Collector, qui exige toute la catégorie, n'est retiré à personne.
+    { id: 'uniq250k', emoji: '📗', title: 'Dex Hunter', desc: 'Roll 250,000 different numbers (25% of the Numberdex)', ...step(st => num(st.uniq), 250000) },
+    { id: 'uniq500k', emoji: '📘', title: 'Dex Master', desc: 'Roll 500,000 different numbers (half of the Numberdex)', ...step(st => num(st.uniq), 500000) },
+    { id: 'uniq632k', emoji: '📙', title: 'Dex Legend', desc: 'Roll 632,000 different numbers (63.2% of the Numberdex)', ...step(st => num(st.uniq), 632000) },
     // Idée de casmictechthing (2026-11-01) : tous les nombres, de 0 à 1 000 000 (~14,4 millions de tirages en moyenne).
     { id: 'uniqall', emoji: '💯', title: '100%', desc: 'Roll all 1,000,001 different numbers', ...step(st => num(st.uniq), 1000001) },
     // Infinites différents (idée de jsand, 2026-11-05 : « 3, 5, or all 10 », un Infinite déjà tiré ne compte pas deux
@@ -242,7 +266,10 @@
     { id: 'festive', emoji: '🎄', title: 'Festive Spirit', desc: 'Claim it on the Winter Road with the community (Winter Festival 2026)', ...step(st => num(st['wt:festive']), 1) },
     { id: 'winterlegend', emoji: '⛄', title: 'Winter Legend', desc: 'Reach the end of the Winter Road with the community (Winter Festival 2026)', ...step(st => num(st['wt:winterlegend']), 1) },
     { id: 'eventhunter', emoji: '🎯', title: 'Event Hunter', desc: 'Complete 3 weekly events', ...step(st => num(st.events), 3) },
-    { id: 'codehunter', emoji: '🔑', title: 'Code Hunter', desc: 'Find the 3 secret codes hidden on the site', ...step(st => num(st.codehunter), 1) },
+    // Progression « 1 / 3 » (idée de JJJelly, 2026-11-15 : « add a progress bar for the code hunter badge ») : stats.hunt
+    // = codes cachés trouvés (api/shop.js le pose à chaque code de la chasse ; api/profile.js le relit de codes:<id> pour
+    // ceux d'avant). codehunter (posé au 3e code) vaut toujours les trois.
+    { id: 'codehunter', emoji: '🔑', title: 'Code Hunter', desc: 'Find the 3 secret codes hidden on the site', ...step(st => (num(st.codehunter) ? 3 : Math.min(3, num(st.hunt))), 3) },
     { id: 'owner', emoji: '🛠️', title: 'Owner', desc: 'Made RNG∞', hidden: true, ...step(st => num(st.owner), 1) },
     // Réservé aux comptes que le créateur a invités à suivre le jeu avec lui (marqués à leur connexion Google : le
     // marqueur d'invité suffit, pour ceux qui se sont connectés avant que ce titre existe).
@@ -262,13 +289,13 @@
   // manque et qu'aucun n'est en double. L'ordre de LIST ne compte plus pour l'affichage.
   const CATEGORIES = [
     { id: 'rolls', emoji: '🎲', name: 'Rolling', desc: 'How many rolls you make', ids: ['rookie', 'regular', 'addict', 'nolife', 'legend', 'unemployking', 'unemploygod', 'year2026', 'dejavu', 'brokenrecord'] },
-    { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'truespectrum', 'millionaire', 'drastix', 'cursed', 'garbageman', 'landwaster'] },
+    { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'truespectrum', 'millionaire', 'drastix', 'cursed', 'garbageman', 'landwaster', 'landworker'] },
     { id: 'hard', emoji: '🔥', name: 'Hard mode', desc: 'Rolls and rarities in Hard mode', ids: ['hard5k', 'hard10k', 'hard50k', 'hard100k', 'hardmythic', 'hardinfinite'] },
-    { id: 'collection', emoji: '📚', name: 'Collection', desc: 'Badges and different numbers you find', ids: ['collector', 'hoarder', 'completionist', 'colcommon', 'coluncommon', 'colrare', 'colepic', 'colanomaly', 'uniq100', 'uniq500', 'uniq1k', 'uniq5k', 'uniq10k', 'uniq50k', 'uniq100k', 'uniqall'] },
+    { id: 'collection', emoji: '📚', name: 'Collection', desc: 'Badges and different numbers you find', ids: ['collector', 'hoarder', 'completionist', 'colcommon', 'coluncommon', 'colrare', 'colepic', 'colanomaly', 'colmythic', 'colcelestial', 'colall', 'uniq100', 'uniq500', 'uniq1k', 'uniq5k', 'uniq10k', 'uniq50k', 'uniq100k', 'uniq250k', 'uniq500k', 'uniq632k', 'uniqall'] },
     { id: 'level', emoji: '⭐', name: 'Level & XP', desc: 'Your level, lifetime XP and rebirths', ids: ['lvl10', 'lvl25', 'lvl50', 'lvl100', 'lvl250', 'centimillionaire', 'billionaire', 'decabillionaire', 'centibillionaire', 'reborn1', 'reborn3', 'reborn5'] },
-    { id: 'compete', emoji: '⚔️', name: 'Duels & competition', desc: 'Duels, tournaments and leaderboards', ids: ['duelist', 'gladiator', 'speedrunner', 'flawless', 'warlord', 'champion', 'champion5', 'champion10', 'daily', 'trashking'] },
+    { id: 'compete', emoji: '⚔️', name: 'Duels & competition', desc: 'Duels, tournaments and leaderboards', ids: ['duelist', 'gladiator', 'speedrunner', 'flawless', 'warlord', 'champion', 'champion5', 'champion10', 'daily', 'trashking', 'perfecttie'] },
     { id: 'coins', emoji: '🪙', name: 'Coins & shop', desc: 'Coins you earn and what you collect in the shop', ids: ['piggybank', 'moneymaker', 'coinmachine', 'coinmillionaire', 'cardshark', 'connoisseur', 'allbuttons', 'allemotes', 'allwalls', 'allsounds', 'shopaholic'] },
-    { id: 'clan', emoji: '🏯', name: 'Clans', desc: 'Helping your clan', ids: ['clan5k', 'clanpatron', 'clan15k', 'clan25k', 'clanbenefactor', 'clanpillar', 'clanchamp', 'clanmvp'] },
+    { id: 'clan', emoji: '🏯', name: 'Clans', desc: 'Helping your clan', ids: ['clan5k', 'clanpatron', 'clan15k', 'clan25k', 'clanbenefactor', 'clanpillar', 'clanchamp', 'clanmvp', 'clanteam', 'seasonpodium', 'seasonchamp'] },
     { id: 'time', emoji: '⏱️', name: 'Dedication', desc: 'Time played and daily bonus streaks', ids: ['time1', 'time10', 'time50', 'time100', 'time250', 'time500', 'time1000', 'afk10', 'afk100', 'afk250', 'afk500', 'afk1000', 'streak30', 'streak100', 'streak365'] },
     { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'bughunter', 'bugs5', 'bugs10', 'supporter', 'eventhunter', 'codehunter'] },
     // Titres d'un événement limité dans le temps (Winter Festival 2026) : pas de titre de maîtrise pour cette catégorie.
@@ -279,7 +306,10 @@
   // (codes, rôles, Prestige) ne comptent pas ; ni « 2026 » (seulement pour qui a joué en 2026), ni Supporter (une
   // contribution en argent à la cagnotte : jamais exigée pour un titre). Pas de titre pour Special (tout y est caché).
   // Le serveur en décide comme pour les autres titres (unlocked, lu sur stats:<id>).
-  const MASTERY_SKIP = new Set(['year2026', 'supporter']);
+  // Perfect Tie (2026-11-15) : ajouté après les titres de maîtrise ; l'exiger retirerait « Grand Champion » à ceux qui
+  // l'ont déjà (rien de gagné n'est repris), et il ne dépend que de la chance.
+  // Titres de clan du 2026-11-15 (Team Player, saisons) : ajoutés après Clan Hero, même raison.
+  const MASTERY_SKIP = new Set(['year2026', 'supporter', 'perfecttie', 'clanteam', 'seasonpodium', 'seasonchamp']);
   const MASTERY = [['rolls', '🎲', 'Master Roller'], ['luck', '🍀', 'Fortune Master'], ['hard', '🔥', 'Hard Mode Master'], ['collection', '📚', 'Master Collector'], ['level', '⭐', 'XP Master'], ['compete', '⚔️', 'Grand Champion'], ['coins', '🪙', 'Coin Baron'], ['clan', '🏯', 'Clan Hero'], ['time', '⏱️', 'Ever Present'], ['community', '💬', 'Community Hero']];
   {
     const base = new Map(LIST.map(a => [a.id, a]));
@@ -302,7 +332,22 @@
   // Identifiants des succès débloqués, dans l'ordre de la liste.
   const unlocked = stats => LIST.filter(a => a.test(stats || {})).map(a => a.id);
 
-  const api = { LIST, byId, unlocked, progress, CATEGORIES, categoryOf, COLLECT, collectionSets, completeCollections, coinsEarned, LEVEL_TITLES, SPECTRUM, TRUE_SPECTRUM, INFINITES, MASTERY };
+  // Paliers du Numberdex (idée de We luv u bee, 2026-11-15) : nombres différents du mode normal (stats.uniq = SCARD
+  // nums:<id>, tenu par le serveur à chaque tirage), pièces réclamées une fois chacun (api/_dex.js), titre à certains.
+  // Avec R tirages on attend 1 000 001 × (1 − e^(−R / 1 000 001)) nombres différents : 10 000 ≈ 10 050 tirages, 100 000
+  // ≈ 105 000, 250 000 ≈ 288 000, 500 000 ≈ 693 000, 632 000 ≈ 1 000 000 (63,2 % = 1 − 1/e). Les plus gros joueurs
+  // (350 000 à 500 000 tirages mi-novembre) sont entre 300 000 et 400 000 : les derniers paliers restent un vrai but.
+  // Pièces : ~4,7 par tirage au plein tarif, 1 à 2 au-delà de 500 par jour ; un palier vaut quelques jours de tirage.
+  const DEX_TOTAL = 1000001;
+  const DEX_STEPS = [
+    { at: 10000, coins: 500 }, { at: 25000, coins: 1000 }, { at: 50000, coins: 2000 }, { at: 100000, coins: 4000 },
+    { at: 250000, coins: 8000, title: 'uniq250k' }, { at: 400000, coins: 12000 }, { at: 500000, coins: 16000, title: 'uniq500k' },
+    { at: 632000, coins: 25000, title: 'uniq632k' },
+  ];
+  // Tirages attendus pour u nombres différents (inverse de la formule ci-dessus) ; Infinity pour tous.
+  const dexRolls = u => (u >= DEX_TOTAL ? Infinity : -DEX_TOTAL * Math.log(1 - u / DEX_TOTAL));
+
+  const api = { DEX_TOTAL, DEX_STEPS, dexRolls, LIST, byId, unlocked, progress, CATEGORIES, categoryOf, COLLECT, collectionSets, completeCollections, coinsEarned, LEVEL_TITLES, SPECTRUM, TRUE_SPECTRUM, INFINITES, MASTERY };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGAchievements = api;
 })(typeof window !== 'undefined' ? window : globalThis);

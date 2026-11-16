@@ -980,9 +980,70 @@
     for (const [kind, id, step] of WINTER_ITEMS) { const it = lists[kind].find(x => x.id === id); if (it) Object.assign(it, { winter: step, price: 0, hidden: false }); }
   }
   const exclusive = item => !!(item && (item.road || item.rebirth || item.winter));
+
+  // Style du profil (2026-11-15) : couleurs de pseudo (idée de LoN : « change the colour of your name in the chat ») et
+  // bannières en tête du profil public (idée de conner32345 : « customize what players see on your profile », et
+  // Paulindustry : « choose the entire profile »). Purement visuel, acheté une fois avec des pièces, gardé pour toujours.
+  // Prix (2026-11-15) : ~4,7 pièces par tirage en moyenne (Shop.COINS × raretés), donc ~2 300 pièces pour 500 tirages
+  // par jour, ~5 800 pour 2 000 : une couleur unie = 2 à 3 jours de jeu normal, un dégradé ~1 semaine ; la meilleure
+  // bannière ~3 semaines (45 000), comme demandé par Sacha (« a few days », « weeks »).
+  // light / dark : les couleurs du pseudo dans chaque thème (1 = unie, 2 ou 3 = dégradé de gauche à droite), lues telles
+  // quelles par le site (aucune copie dans le CSS) : le test des teintes du personnel porte sur ce qui s'affiche vraiment.
+  // Lisibilité : chaque couleur fait au moins 4,5:1 sur les fonds réels des chats (vérifié dans le navigateur, 2026-11-15).
+  // Jamais les couleurs du personnel (STAFF_HUES) : rubis du créateur et des Modérateurs (titre .title-owner, aussi le rose
+  // Supporter), ambre et or des Idea Managers (.tt-ideas), bleu des Managers (.title-manager). LoN voulait du bleu : non,
+  // c'est la couleur des Managers ; Glacier (cyan) est le plus proche permis.
+  const NAME_COLORS = [
+    { id: 'mint', name: 'Mint', emoji: '🌿', price: 5000, idea: 'LoN', light: ['#047857'], dark: ['#34d399'], desc: 'A fresh mint green name' },
+    { id: 'lime', name: 'Lime', emoji: '🥝', price: 5000, idea: 'LoN', light: ['#3f6212'], dark: ['#a3e635'], desc: 'A zesty lime green name' },
+    { id: 'lagoon', name: 'Lagoon', emoji: '🏝️', price: 5000, idea: 'LoN', light: ['#0f766e'], dark: ['#2dd4bf'], desc: 'A tropical teal name' },
+    { id: 'glacier', name: 'Glacier', emoji: '🧊', price: 5000, idea: 'LoN', light: ['#0e7490'], dark: ['#22d3ee'], desc: 'An icy cyan name' },
+    { id: 'amethyst', name: 'Amethyst', emoji: '🔮', price: 5000, idea: 'LoN', light: ['#6d28d9'], dark: ['#a78bfa'], desc: 'A deep violet name' },
+    { id: 'orchid', name: 'Orchid', emoji: '🌺', price: 5000, idea: 'LoN', light: ['#a21caf'], dark: ['#e879f9'], desc: 'A bright orchid purple name' },
+    { id: 'silver', name: 'Silver', emoji: '🥈', price: 6500, idea: 'LoN', light: ['#3f3f46', '#71717a', '#3f3f46'], dark: ['#a1a1aa', '#f4f4f5', '#a1a1aa'], desc: 'A brushed silver name with a metal shine' },
+    { id: 'toxic', name: 'Toxic', emoji: '🧪', price: 10000, idea: 'LoN', light: ['#4d7c0f', '#15803d'], dark: ['#bef264', '#4ade80'], desc: 'A glowing lime-to-green gradient' },
+    { id: 'nebula', name: 'Nebula', emoji: '🌌', price: 12000, idea: 'LoN', light: ['#6d28d9', '#a21caf'], dark: ['#a78bfa', '#e879f9'], desc: 'A violet-to-orchid space gradient' },
+    { id: 'aurora', name: 'Aurora', emoji: '🌠', price: 15000, idea: 'LoN', light: ['#047857', '#0e7490', '#6d28d9'], dark: ['#34d399', '#22d3ee', '#a78bfa'], desc: 'Green, cyan and violet, like northern lights' },
+  ];
+  // Teintes réservées au personnel (degrés HSL, bornes comprises), avec une marge de ~12° autour des couleurs relevées dans
+  // css/style.css : rubis #9f1239/#e11d48/#fb7185 (≈ 347–353°), ambre/or #b45309/#f59e0b/#fde047 (≈ 26–51°), bleu
+  // #1d4ed8/#2563eb/#60a5fa (≈ 213–224°, jusqu’à 245° pour l’indigo). Un gris (saturation < 12 %) n'a pas de teinte : permis (Silver).
+  const STAFF_HUES = [[328, 360], [0, 63], [200, 245]];
+  const hexHsl = hex => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    if (!m) return null;
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    const h = d === 0 ? 0 : max === r ? 60 * (((g - b) / d) % 6) : max === g ? 60 * ((b - r) / d + 2) : 60 * ((r - g) / d + 4);
+    return { h: (h + 360) % 360, s, l };
+  };
+  // Vrai si cette couleur pourrait passer pour celle du personnel (ou n'est pas une couleur valide) : jamais vendue.
+  const staffLike = hex => { const c = hexHsl(hex); return !c || (c.s >= 0.12 && STAFF_HUES.some(([a, b]) => c.h >= a && c.h <= b)); };
+  // Filet de sécurité : une couleur ajoutée plus tard dans une teinte du personnel n'entre jamais dans le catalogue
+  // (ni en vente, ni portable, ni affichée), même si quelqu'un l'écrit dans la liste ci-dessus.
+  const NAME_COLOR_LIST = NAME_COLORS.filter(c => !c.light.concat(c.dark).some(staffLike));
+  const nameColorById = new Map(NAME_COLOR_LIST.map(c => [c.id, c]));
+  // Bannières : tout en CSS (css/style.css, .pfb-<id>), aucune image. anim : animée (un seul calque en transform ou en
+  // opacité, donc peu coûteux) ; figée avec prefers-reduced-motion et le mode performance.
+  const BANNERS = [
+    { id: 'hills', name: 'Rolling Hills', emoji: '⛰️', price: 6000, idea: 'conner32345', desc: 'Green hills under a soft morning sky' },
+    { id: 'candy', name: 'Candy Stripes', emoji: '🍬', price: 8000, idea: 'conner32345', anim: true, desc: 'Sweet pastel stripes that slide by' },
+    { id: 'circuit', name: 'Circuit Board', emoji: '🔌', price: 10000, idea: 'conner32345', anim: true, desc: 'Glowing traces on a green circuit board' },
+    { id: 'dice', name: 'Lucky Dice', emoji: '🎲', price: 12000, idea: 'conner32345', anim: true, desc: 'Dice pips drifting across purple felt' },
+    { id: 'ocean', name: 'Deep Sea', emoji: '🌊', price: 15000, idea: 'conner32345', anim: true, desc: 'Slow waves rolling over the deep blue' },
+    { id: 'stars', name: 'Starfield', emoji: '✨', price: 18000, idea: 'conner32345', anim: true, desc: 'A night sky full of twinkling stars' },
+    { id: 'horizon', name: 'Neon Horizon', emoji: '🌇', price: 25000, idea: 'conner32345', anim: true, desc: 'A neon sun and a grid rolling to the horizon' },
+    { id: 'lava', name: 'Lava Lamp', emoji: '🫧', price: 30000, idea: 'conner32345', anim: true, desc: 'Warm blobs rising and falling in slow motion' },
+    { id: 'northern', name: 'Northern Lights', emoji: '🌌', price: 40000, idea: 'conner32345', anim: true, desc: 'Ribbons of green and violet light dancing over snowy peaks' },
+    { id: 'rift', name: 'Cosmic Rift', emoji: '🌀', price: 45000, idea: 'conner32345', anim: true, desc: 'A galaxy swirling slowly through a field of stars' },
+  ];
+  const bannerById = new Map(BANNERS.map(b => [b.id, b]));
+  // Genres pour l'API (action « buystyle » / « style ») : la carte du catalogue et le préfixe du membre dans pf:<id>.
+  const STYLE_KINDS = { color: { map: nameColorById, tag: 'c', owners: 'ncol' }, banner: { map: bannerById, tag: 'b', owners: 'banner' } };
+  const styleItem = (kind, id) => (STYLE_KINDS[kind] && STYLE_KINDS[kind].map.get(String(id || ''))) || null;
   const KIND_MAPS = { skins: byId, walls: wallById, buttons: buttonById, sounds: soundById, emotes: emoteById };
   const kindItem = (kind, id) => (KIND_MAPS[kind] && KIND_MAPS[kind].get(id)) || null;
-  const api = { WINTER_ITEMS, exclusive, kindItem, FINISHES, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
+  const api = { NAME_COLORS: NAME_COLOR_LIST, nameColorById, BANNERS, bannerById, STYLE_KINDS, styleItem, STAFF_HUES, staffLike, hexHsl, WINTER_ITEMS, exclusive, kindItem, FINISHES, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);
