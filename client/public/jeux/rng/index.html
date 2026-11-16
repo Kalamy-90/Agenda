@@ -49,56 +49,8 @@
       document.documentElement.classList.toggle('dark', dark);
     })();
   </script>
-<script>
-    // Adresse officielle : le miroir GitHub Pages et les autres adresses renvoient vers rng-infinite.com (même page, même #).
-    if (/github\.io$|vercel\.app$/.test(location.hostname)) location.replace('https://rng-infinite.com/' + location.hash);
-  </script>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RNG∞</title>
-  <meta name="description" content="Roll a number from 0 to 1,000,000 and see how rare it is: hundreds of badges, live duels, skins, daily quests. Free, in your browser, no download.">
-  <!-- Partage et moteurs (revue du 2026-11-10) : aperçu du lien sur Discord, WhatsApp, X… L'image est rendue depuis la
-       carte de l'accueil (123321) ; pas de nombre de badges en dur, il change. Le crédit à rngdle.com reste en bas de page. -->
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="RNG∞">
-  <meta property="og:title" content="RNG∞ — Roll a number, collect badges">
-  <meta property="og:description" content="Roll a number from 0 to 1,000,000 and see how rare it is: hundreds of badges, live duels, skins, daily quests. Free, in your browser, no download.">
-  <meta property="og:url" content="https://rng-infinite.com/">
-  <meta property="og:image" content="https://rng-infinite.com/img/og.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The number 123321 on a card with its badges: Palindrome, Turtle, Three Pair">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="RNG∞ — Roll a number, collect badges">
-  <meta name="twitter:description" content="Roll a number from 0 to 1,000,000 and see how rare it is: hundreds of badges, live duels, skins, daily quests. Free, in your browser, no download.">
-  <meta name="twitter:image" content="https://rng-infinite.com/img/og.png">
-  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111017" media="(prefers-color-scheme: dark)">
-  <!-- Icône du site (Sacha, 2026-11-08 : « notre dé » à côté du lien dans Google, qui ne lit pas une icône en data: ni
-       un emoji). Le dé fait avec ChatGPT par Sacha (chatgpt-refs/dice.webp), décliné en .ico 16/32/48 et en PNG ; Google
-       veut un multiple de 48 px. -->
-  <link rel="icon" href="/favicon.ico" sizes="48x48">
-  <link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
-  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"RNG∞","alternateName":["RNG Infinite","rng-infinite"],"url":"https://rng-infinite.com/"}</script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&family=Press+Start+2P&family=Graduate&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=agenda-20261114">
-  <link rel="stylesheet" href="css/premium.css?v=agenda-premium-20261114">
-  <link rel="stylesheet" href="css/buttons.css?v=agenda-buttons-20261114">
   <script>
-    // Thème appliqué avant le rendu pour éviter le flash.
-    (function () {
-      var pref = 'system';
-      try { pref = (JSON.parse(localStorage.getItem('rnginf.v1')) || {}).settings.theme || 'system'; } catch (e) {}
-      var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-      document.documentElement.classList.toggle('dark', dark);
-    })();
-  </script>
-<script>
-    // Adresse officielle : le miroir GitHub Pages et les autres adresses renvoient vers rng-infinite.com (même page, même #).
-    if (/github\.io$|vercel\.app$/.test(location.hostname)) location.replace('https://rng-infinite.com/' + location.hash);
+    // Dans Agenda, actualiser un mini-jeu revient toujours au calendrier.
     const agendaGame = location.pathname.startsWith('/rng') || location.pathname.startsWith('/jeux/rng');
     const navigationEntry = performance.getEntriesByType('navigation')[0];
     if ((navigationEntry?.type === 'reload' && agendaGame) || (performance.navigation?.type === 1 && agendaGame)) location.replace('/');

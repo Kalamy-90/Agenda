@@ -301,6 +301,9 @@
     // 1729, le nombre de Ramanujan), Niall (338 = BEE à l'envers sur une calculatrice), Miguel1 (707 = LOL à l'envers),
     // Miguel2 (1969, les premiers pas sur la Lune). « 13 » et « 07 » écartés par Sacha : trop de nombres changeaient de rareté.
     EULER_GAMMA_4: '5772', EULER_GAMMA_5: '57721', TAXICAB: '1729', BEE: '338', LOL: '707', MOON_LANDING: '1969',
+    // Pack de badges du mois (2026-11-15, un seul recalcul des raretés pour tout le pack) : Theo123 (1066, l'année de la
+    // bataille d'Hastings, comme 1969 pour la Lune), JJJelly (3507 = LOSE à l'envers sur une calculatrice, comme BEE et LOL).
+    HASTINGS: '1066', LOSE: '3507',
     DEEP_VOID: '00', DEEP_VOID_THREE: '000', DEEP_VOID_FOUR: '0000', DEEP_VOID_FIVE: '00000',
     // Pack du mode difficile (2026-11-05, badges de tools/source/hard.json : jamais en mode normal). Aussie Haüs : 67676767
     // n'importe où ; kaz (par CococoC) : les tranches de Fibonacci de 7 à 9 chiffres (1123581, 11235813, 112358132).
@@ -370,6 +373,13 @@
   // dans CONTAINS, EXACT et ENDS le 2026-11-05 (Area 51, Exact 92, Quarter-Century…), sans 00. Liste figée : un nouveau
   // badge à 2 chiffres ne change pas la rareté de Trilogy sans qu'on le décide.
   const TRILOGY_PIECES = new Set(['21', '24', '25', '41', '42', '47', '49', '50', '51', '55', '61', '64', '67', '69', '75', '82', '86', '92', '97', '99']);
+  // Idée de cri cri 3 (2026-11-15) : « deux badges rares dans un seul tirage, comme 707767 ou 420504 ». Les 28 badges
+  // « contient » de 3 chiffres de CONTAINS qui sont de rareté Rare (25 000 à 35 000 XP), sans 000 (comme 00 pour Trilogy)
+  // ni 711 (Natural, 7 110 XP : Uncommon). Six chiffres coupés en deux moitiés : chaque moitié est l'une de ces pièces,
+  // deux pièces différentes (420420, 747747… ont déjà leur badge exact) ; le tirage gagne donc vraiment les deux badges.
+  // 729 nombres. Liste figée, comme TRILOGY_PIECES : un nouveau badge de 3 chiffres n'y entre que si on le décide.
+  const COMBO_PIECES = new Set(['007', '101', '112', '117', '224', '235', '271', '314', '338', '365', '369', '404', '420', '456', '504',
+    '505', '666', '707', '727', '737', '747', '757', '767', '777', '787', '911', '925', '999']);
   // Nombres premiers de Mersenne (2^p − 1) jusqu'à 9 999 999 999 (idée de CrazyMiner22, 2026-11-03, mode difficile).
   const MERSENNE = new Set([3, 7, 31, 127, 8191, 131071, 524287, 2147483647]);
 
@@ -614,6 +624,8 @@
     CONSEC_QUAD_CONTAINS: c => findConsecutiveRunAdjacent(c.s, 4) !== null,
     // Idée de Starharvest (2026-10-28) : 519225 = 51 · 92 · 25, trois morceaux qui sont chacun le nombre d'un badge.
     TRILOGY: c => c.L === 6 && TRILOGY_PIECES.has(c.s.slice(0, 2)) && TRILOGY_PIECES.has(c.s.slice(2, 4)) && TRILOGY_PIECES.has(c.s.slice(4)),
+    // Idée de cri cri 3 (2026-11-15) : 707767 = 707 · 767 (LOL et Jet 767), deux badges rares dans le même tirage.
+    COMBO: c => c.L === 6 && c.s.slice(0, 3) !== c.s.slice(3) && COMBO_PIECES.has(c.s.slice(0, 3)) && COMBO_PIECES.has(c.s.slice(3)),
 
     // Pack du mode difficile (2026-11-05) : ces badges ne sont que dans tools/source/hard.json, lus par tools/build-hard.mjs.
     // CrazyMiner22 : 7 à 10 chiffres identiques collés, et Sequence 7 à 10 (aussi demandés par 0casmictechthing).
@@ -749,6 +761,7 @@
     STRAIGHT: c => [range(findDigitRun(c.d, 5), findDigitRun(c.d, 5) + 5)],
     SEQUENCE_6: c => [range(findDigitRun(c.d, 6), findDigitRun(c.d, 6) + 6)],
     TRILOGY: () => [[0, 1], [2, 3], [4, 5]],
+    COMBO: () => [[0, 1, 2], [3, 4, 5]], // idée de cri cri 3 (2026-11-15)
     STRAIGHT_FLUSH: c => {
       for (const x of ['02468', '13579', '86420', '97531']) { const i = c.s.indexOf(x); if (i >= 0) return [range(i, i + 5)]; }
       return null;
@@ -931,6 +944,13 @@
       };
     }
 
+    // Un seul badge (CococoCUsingHardMode, 2026-11-15) : la fenêtre d'un badge cherche ses tirages dans tout l'historique.
+    // analyze() teste les ~360 badges (~300 µs par nombre en mode Hard) ; ici, un seul test, quelques µs.
+    function has(n, id) {
+      const b = byId.get(id);
+      return !!b && b.check(contextOf(n));
+    }
+
     function highlight(id, n) {
       const c = contextOf(n);
       const fn = HIGHLIGHTS[id];
@@ -967,7 +987,7 @@
       return null;
     }
 
-    return { badges, byId, analyze, scoreOf, highlight, percentileOf, cardTier, nextTier, prevTier, badgeTier, roll, topLabel, MAX_ROLL: MAX, hard, digits: String(MAX).length, TIER_ORDER };
+    return { badges, byId, analyze, has, scoreOf, highlight, percentileOf, cardTier, nextTier, prevTier, badgeTier, roll, topLabel, MAX_ROLL: MAX, hard, digits: String(MAX).length, TIER_ORDER };
   }
 
   function formatPct(v) {
