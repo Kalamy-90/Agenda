@@ -155,6 +155,8 @@ describe("agenda escape-game gate", () => {
     expect(rngProxy).toContain("responseLoads");
     expect(rngProxy).toContain("CACHE_MAX_ENTRIES");
     expect(rngProxy).toContain("PROFILE_TTL_MS");
+    expect(rngProxy).toContain("invalidateProfileCache");
+    expect(rngProxy).toContain('if (req.method !== "GET") invalidateProfileCache();');
     expect(rngApp).toContain("let loading = false;");
     expect(rngApp).toContain("if (loading || document.hidden || !m.isConnected) return;");
     expect(rngApp).toContain("poll = setInterval(loop, 5000);");

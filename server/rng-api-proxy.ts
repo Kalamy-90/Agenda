@@ -49,6 +49,17 @@ function setCached(pathname: string, item: CachedResponse) {
   responseCache.set(pathname, item);
 }
 
+function invalidateProfileCache() {
+  for (const key of Array.from(responseCache.keys())) {
+    const pathname = new URL(key, "http://agenda.invalid").pathname;
+    if (pathname === "/api/profile") responseCache.delete(key);
+  }
+  for (const key of Array.from(responseLoads.keys())) {
+    const pathname = new URL(key, "http://agenda.invalid").pathname;
+    if (pathname === "/api/profile") responseLoads.delete(key);
+  }
+}
+
 function clientKey(req: Request) {
   // Do not trust a user-supplied X-Forwarded-For value. The public Agenda
   // relay is rate-limited per socket address; the upstream RNG has its own
@@ -98,6 +109,10 @@ export function registerRngApiProxy(app: Express) {
       res.status(429).json({ error: "Too many RNG requests, slow down" });
       return;
     }
+
+    // A profile/showcase write (for example choosing slot #3) must be visible
+    // immediately on the next profile read; never serve a pre-write snapshot.
+    if (req.method !== "GET") invalidateProfileCache();
 
     // Les lectures publiques d’avatars sont identiques pour tous les visiteurs.
     // Un cache court évite de solliciter l’amont à chaque ouverture de page ; les
