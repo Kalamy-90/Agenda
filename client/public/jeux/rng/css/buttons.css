@@ -835,7 +835,7 @@
 
 /* ------------------------------------------------------------------ boutique : aperçus des boutons */
 .gen-tile { justify-content: space-between; }
-.gen-tile .btn-roll { margin: .55rem 0 .75rem; }
+.gen-tile .btn-roll { margin: 1.8rem 0 .75rem; } /* sous l'☆ de la liste de souhaits, qui en couvrait le coin (audit, Sacha, 2026-11-18) */
 .skin-state.locked { color: var(--prose-3); font-weight: 600; }
 @media (max-width: 560px) { .gen-tile .btn-roll { zoom: .8; } }
 @media (max-width: 340px) { .gen-tile .btn-roll { zoom: .72; } }

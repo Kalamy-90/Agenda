@@ -444,8 +444,9 @@
   // Tuile de la boutique montrée seulement quand le jeu de Firetail envoie ses connexions (son côté du kit publié).
   const COLLAB_LIVE = true; // son côté est en ligne depuis le 2026-10-15
   const FISHER = { id: 'fisher', name: 'Fisherman', emoji: '🎣', price: 0, desc: 'Collab with Canne & Dauphins: a fisherman reels in your digits', hidden: true, collab: true };
-  // Cagnotte : objectif par défaut du mois, en centimes (réglable depuis la page Owner).
-  const FUND_GOAL = 2000;
+  // Cagnotte : objectif par défaut du mois, en centimes (réglable depuis la page Owner). 30 € depuis le 2026-11-17
+  // (Sacha : nouveau serveur VPS-4, plus cher que l'ancien ; 20 € avant).
+  const FUND_GOAL = 3000;
   const byId = new Map(SKINS.concat(OWNER, SUPPORTER, FISHER).map(s => [s.id, s]));
   // Skins remplacés : qui avait l'ancien a le nouveau (Donut → Slots, 2026-09-23).
   const ALIASES = { donut: 'slots' };
@@ -883,6 +884,12 @@
     // Winter Festival (Sacha, 2026-11-12) : étape 2 de la Winter Road partagée (winter, voir WINTER_ITEMS), jamais vendue. Un
     // bonhomme de neige à tête de dé, bonnet et écharpe, qui fait coucou sous la neige (js/emotes.js).
     { id: 'snowman', name: 'Snowman', emoji: '⛄', price: 0, winter: 2, added: '2026-11-12' },
+    // Émotes de succès (idée de G8_floppa, 2026-11-18 : « like the XP Road exclusives », une poubelle pour Garbage
+    // Collector) : ach = l'id du succès (js/achievements.js). À soi tant que le succès est débloqué, comme l'émote Supporter
+    // (api/shop.js state) ; jamais vendues, jamais dans une caisse, un code ou un cadeau (exclusive).
+    { id: 'trashcan', name: 'Trash Can', emoji: '🗑️', price: 0, ach: 'garbageman', added: '2026-11-18' },
+    { id: 'hazard', name: 'Hazard', emoji: '☣️', price: 0, ach: 'landwaster', added: '2026-11-18' },
+    { id: 'arenacrown', name: 'Arena Crown', emoji: '🏛️', price: 0, ach: 'gladiator', added: '2026-11-18' },
   ];
   const emoteById = new Map(EMOTES.map(e => [e.id, e]));
 
@@ -939,12 +946,19 @@
 
   // Vitesse du tirage : 7 niveaux achetés l'un après l'autre. Chaque niveau raccourcit toute la révélation en solo
   // (chiffres, badges, fin de séquence) et, côté serveur, le délai entre deux tirages (8 s au départ, 3,2 s au niveau 7).
+  // Niveaux 6 et 7 (Sacha, 2026-11-17 : « 2 upgrades de speed, mais très cher ») : 3,6 s et 3,2 s, pas plus bas. Les
+  // joueurs au maximum sont presque tous en auto-roll toute la journée (+25 % de tirages pour eux, donc de charge), et la
+  // révélation doit rester lisible et un peu plus longue que le délai. Les pièces par tirage restent freinées par les
+  // rendements décroissants du jour (ROLL_TIERS) : la vitesse donne surtout de l'XP et des tirages.
   // La révélation reste toujours un peu plus longue que ce délai. Les duels gardent leur rythme commun, sauf contre des
   // bots avec un seul humain : ils suivent sa vitesse (idée de Lewis6767, 2026-10-28, voir paceOf dans api/room.js).
   // Finitions de skins (Sacha, 2026-11-09) : une matière posée sur un skin possédé, pour les joueurs qui ont déjà tout.
   // Foil, puis Gold, puis Prismatic, une à la fois et dans l'ordre ; purement visuel (aucune chance, aucune vitesse).
   const FINISHES = [{ lv: 1, id: 'foil', name: 'Foil', price: 10000 }, { lv: 2, id: 'gold', name: 'Gold', price: 50000 }, { lv: 3, id: 'prismatic', name: 'Prismatic', price: 200000 }];
   const SPEED = { factors: [1, .9, .8, .7, .6, .5, .45, .4], prices: [1000, 2500, 6000, 15000, 40000, 150000, 400000] };
+  // Shopaholic (« toutes les améliorations ») demande le niveau 5, celui qui existait quand le succès est sorti : les
+  // niveaux 6 et 7 l'auraient rendu 550 000 pièces plus dur pour ceux qui ne l'ont pas encore.
+  const SHOPAHOLIC_SPEED = 5;
   const speedLevel = v => Math.max(0, Math.min(SPEED.prices.length, Math.floor(Number(v) || 0)));
   const speedFactor = v => SPEED.factors[speedLevel(v)];
 
@@ -979,7 +993,8 @@
     // et un joueur qui l'a gagné doit pouvoir le voir et le porter (api/shop.js écarte les skins hidden).
     for (const [kind, id, step] of WINTER_ITEMS) { const it = lists[kind].find(x => x.id === id); if (it) Object.assign(it, { winter: step, price: 0, hidden: false }); }
   }
-  const exclusive = item => !!(item && (item.road || item.rebirth || item.winter));
+  // ach : émote donnée par un succès (liste E, idée de G8_floppa, 2026-11-18), exclusive comme celles de la route.
+  const exclusive = item => !!(item && (item.road || item.rebirth || item.winter || item.ach));
 
   // Style du profil (2026-11-15) : couleurs de pseudo (idée de LoN : « change the colour of your name in the chat ») et
   // bannières en tête du profil public (idée de conner32345 : « customize what players see on your profile », et
@@ -1004,6 +1019,16 @@
     { id: 'toxic', name: 'Toxic', emoji: '🧪', price: 10000, idea: 'LoN', light: ['#4d7c0f', '#15803d'], dark: ['#bef264', '#4ade80'], desc: 'A glowing lime-to-green gradient' },
     { id: 'nebula', name: 'Nebula', emoji: '🌌', price: 12000, idea: 'LoN', light: ['#6d28d9', '#a21caf'], dark: ['#a78bfa', '#e879f9'], desc: 'A violet-to-orchid space gradient' },
     { id: 'aurora', name: 'Aurora', emoji: '🌠', price: 15000, idea: 'LoN', light: ['#047857', '#0e7490', '#6d28d9'], dark: ['#34d399', '#22d3ee', '#a78bfa'], desc: 'Green, cyan and violet, like northern lights' },
+    // Idée de RNGods (2026-11-18) : lavande, lavande rosée, mat (gris foncé), polaire (blanc et argent), et des fondus vers
+    // le noir ou le blanc. Jamais ses teintes du personnel (rouge, orange, jaune, coucher de soleil, sable, bleu foncé,
+    // arc-en-ciel : STAFF_HUES ci-dessous). Un fondu va vers le noir ou le blanc seulement dans le thème où ça reste lisible
+    // (4,5:1 sur le fond des chats) : vers le gris le plus proche dans l'autre. Il touche 5 % de chaque achat.
+    { id: 'lavender', name: 'Lavender', emoji: '💜', price: 5000, idea: 'RNGods', light: ['#6d4fc4'], dark: ['#c4b5fd'], desc: 'A soft lavender name' },
+    { id: 'pinklavender', name: 'Pink Lavender', emoji: '🌸', price: 5000, idea: 'RNGods', light: ['#9d3d8f'], dark: ['#e9a8e0'], desc: 'A dusty pink lavender name' },
+    { id: 'matte', name: 'Matte', emoji: '🖤', price: 5000, idea: 'RNGods', light: ['#3f3f46'], dark: ['#9ca3af'], desc: 'A matte dark grey name, no shine' },
+    { id: 'polar', name: 'Polar', emoji: '🐻‍❄️', price: 7000, idea: 'RNGods', light: ['#155e75', '#52525b'], dark: ['#e4e4e7', '#ffffff', '#cffafe'], desc: 'Snow white and silver, with a touch of polar ice' },
+    { id: 'eclipse', name: 'Eclipse', emoji: '🌑', price: 11000, idea: 'RNGods', light: ['#7c3aed', '#18181b'], dark: ['#c4b5fd', '#a1a1aa'], desc: 'A violet name that fades into the dark' },
+    { id: 'frost', name: 'Frostfade', emoji: '🌫️', price: 11000, idea: 'RNGods', light: ['#047857', '#52525b'], dark: ['#6ee7b7', '#ffffff'], desc: 'A mint name that fades into snow white' },
   ];
   // Teintes réservées au personnel (degrés HSL, bornes comprises), avec une marge de ~12° autour des couleurs relevées dans
   // css/style.css : rubis #9f1239/#e11d48/#fb7185 (≈ 347–353°), ambre/or #b45309/#f59e0b/#fde047 (≈ 26–51°), bleu
@@ -1038,12 +1063,37 @@
     { id: 'rift', name: 'Cosmic Rift', emoji: '🌀', price: 45000, idea: 'conner32345', anim: true, desc: 'A galaxy swirling slowly through a field of stars' },
   ];
   const bannerById = new Map(BANNERS.map(b => [b.id, b]));
+  // Curseurs (idée de MarkusL4VR, 2026-11-18 : « custom cursors for computers ») : seulement sur un ordinateur (souris),
+  // pour soi seul. Dessinés en SVG par le site (js/app.js CURSOR_ART), aucun fichier. Une image fixe : un curseur animé
+  // gênerait pour viser. Prix d'une couleur de pseudo unie, ou un peu moins (personne d'autre ne le voit).
+  const CURSORS = [
+    { id: 'neon', name: 'Neon Arrow', emoji: '💡', price: 2500, idea: 'MarkusL4VR', desc: 'A glowing mint neon arrow' },
+    { id: 'pixel', name: 'Pixel Arrow', emoji: '👾', price: 2500, idea: 'MarkusL4VR', desc: 'A chunky 8-bit arrow' },
+    { id: 'dice', name: 'Lucky Die', emoji: '🎲', price: 3500, idea: 'MarkusL4VR', desc: 'Point with a tiny die' },
+    { id: 'comet', name: 'Comet', emoji: '☄️', price: 4000, idea: 'MarkusL4VR', desc: 'A violet arrow with a starry tail' },
+    { id: 'wand', name: 'Magic Wand', emoji: '🪄', price: 5000, idea: 'MarkusL4VR', desc: 'A wand with a sparkling star tip' },
+  ];
+  const cursorById = new Map(CURSORS.map(c => [c.id, c]));
+  // Cadres de photo de profil (idée de Stah, 2026-11-18) : un anneau autour de la photo (ou de la lettre) du joueur,
+  // partout où elle s'affiche (profil, chats, classements). Tout en CSS (css/style.css, .avf-<id>), animé par un seul
+  // calque qui tourne ou pulse, figé avec prefers-reduced-motion. Jamais les teintes du personnel (rubis, or, bleu) :
+  // un cadre ne doit pas faire passer quelqu'un pour un modérateur.
+  const FRAMES = [
+    { id: 'mint', name: 'Mint Ring', emoji: '🌿', price: 4000, idea: 'Stah', desc: 'A clean mint green ring' },
+    { id: 'toxic', name: 'Toxic Pulse', emoji: '🧪', price: 7000, idea: 'Stah', anim: true, desc: 'A lime ring that glows and pulses' },
+    { id: 'orbit', name: 'Orbit', emoji: '🪐', price: 9000, idea: 'Stah', anim: true, desc: 'A little moon circles your picture' },
+    { id: 'galaxy', name: 'Galaxy Swirl', emoji: '🌌', price: 12000, idea: 'Stah', anim: true, desc: 'Violet and teal light swirling around' },
+    { id: 'frost', name: 'Frost Sparkle', emoji: '❄️', price: 15000, idea: 'Stah', anim: true, desc: 'An icy ring with twinkling sparkles' },
+  ];
+  const frameById = new Map(FRAMES.map(f => [f.id, f]));
   // Genres pour l'API (action « buystyle » / « style ») : la carte du catalogue et le préfixe du membre dans pf:<id>.
-  const STYLE_KINDS = { color: { map: nameColorById, tag: 'c', owners: 'ncol' }, banner: { map: bannerById, tag: 'b', owners: 'banner' } };
+  // list : le nom du champ dans l'état de la boutique (api/_style.js stateView).
+  const STYLE_KINDS = { color: { map: nameColorById, tag: 'c', owners: 'ncol', list: 'colors' }, banner: { map: bannerById, tag: 'b', owners: 'banner', list: 'banners' },
+    cursor: { map: cursorById, tag: 'u', owners: 'cursor', list: 'cursors' }, frame: { map: frameById, tag: 'f', owners: 'frame', list: 'frames' } };
   const styleItem = (kind, id) => (STYLE_KINDS[kind] && STYLE_KINDS[kind].map.get(String(id || ''))) || null;
   const KIND_MAPS = { skins: byId, walls: wallById, buttons: buttonById, sounds: soundById, emotes: emoteById };
   const kindItem = (kind, id) => (KIND_MAPS[kind] && KIND_MAPS[kind].get(id)) || null;
-  const api = { NAME_COLORS: NAME_COLOR_LIST, nameColorById, BANNERS, bannerById, STYLE_KINDS, styleItem, STAFF_HUES, staffLike, hexHsl, WINTER_ITEMS, exclusive, kindItem, FINISHES, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
+  const api = { CURSORS, cursorById, FRAMES, frameById, NAME_COLORS: NAME_COLOR_LIST, nameColorById, BANNERS, bannerById, STYLE_KINDS, styleItem, STAFF_HUES, staffLike, hexHsl, WINTER_ITEMS, exclusive, kindItem, FINISHES, SHOPAHOLIC_SPEED, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);

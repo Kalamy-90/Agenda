@@ -685,15 +685,46 @@
     fishBite: () => [[chip(190, 45, .38, .5, 1.5), 0, FISH.bite, 0, .1], [crunch(.22, 6, 40, 1.5), 0, FISH.bite * .8, 0, .08]],
     // Le fil casse : un « twang » aigu qui retombe.
     fishSnap: () => [[chip(1800, 220, .2, .125, 2.5), 0, FISH.snap, -.2, .06], [chip(3600, 3600, .012, .5, 1), 0, FISH.snap * .7, -.2, 0]],
+    // ---- Plinko « vitrine aux billes » (Sacha, 2026-11-14). pkPin : une bille de verre touche un clou de laiton, un
+    // « tink » très court et bas ; k (0 à 7) : la hauteur, sur la gamme pentatonique (le haut du plateau plus aigu, la
+    // chute descend la gamme : jamais deux fois la même note de suite), p (−2 à 2) : à gauche ou à droite.
+    pkPin: ({ k = 4, p = 0 }) => [[S.sum(icePing(S.note(10 + k), .07), S.gain(S.shape(S.filter(S.noise(.015, 300 + k), 'bp', 4200, 2), S.expo(.003, .0003)), .25)), 0, .04, p * .3, .12]],
+    // pkCup : la bille tombe dans son godet. tier 0 (moins que la mise) : un « toc » feutré, court et calme ; 1 (×1,1) :
+    // une note de verre douce ; 2 (×2 à ×5) : deux notes ; 3 (×11 à ×33) : trois notes ; 4 (×130, ×1000) : un coup sourd
+    // et cinq notes qui montent. Jamais plus fort pour un petit gain que pour un gros.
+    pkCup: ({ tier = 0 }) => {
+      const felt = S.sum(S.osc(.12, t => 150 + 110 * Math.exp(-t / .012), S.expo(.03, .002)), S.gain(S.shape(S.filter(S.noise(.05, 77), 'lp', 900), S.expo(.012, .001)), .5));
+      // des « pings » de verre courts plutôt que des cloches longues : chaque son se calcule en quelques ms, sans à-coup
+      const pings = (notes, level, d, gap = .075) => notes.map((n, i) => [icePing(S.note(n), d), .02 + i * gap, level, notes.length > 1 ? (i / (notes.length - 1) - .5) * .5 : 0, .4]);
+      if (!tier) return [[felt, 0, .11, 0, .08]];
+      if (tier === 1) return [[felt, 0, .07, 0, .08], ...pings([10], .09, .2)];
+      if (tier === 2) return [[felt, 0, .09, 0, .08], ...pings([10, 12], .12, .22)];
+      if (tier === 3) return [[felt, 0, .1, 0, .08], ...pings([10, 12, 14], .17, .26)];
+      return [[S.sum(thud(), felt), 0, .4, 0, .3], ...pings([10, 12, 14, 15, 17], .2, .26, .08)];
+    },
     // Une bulle du fond Bulles ASMR éclate (idée de kingston) : un « pop » court qui monte, k : la variante (0 à 5).
     // Duck Race : un canard choisi, le départ et le vainqueur (k : la hauteur).
     quack: ({ k = 0 } = {}) => [[quack(k), 0, .3, 0, .12]],
     // Skin Mimic (idée de costoroll, 2026-10-30 : les coffres tremblent « avec un bruit de pièces ») : trois petites pièces
     // qui s'entrechoquent, k : la variante (la hauteur change d'un coffre à l'autre).
     coins: ({ k = 0 } = {}) => [0, 1, 2].map(i => [S.bell(2300 + ((k + i * 3) % 5) * 240, .16, .4), i * .05 + (i ? .012 * ((k + i) % 3) : 0), .06, (i - 1) * .3, .05]),
+    // Mines, la grotte de cristal (2026-11-14) : tout reste doux, aucun son d'explosion.
+    // La pioche touche la dalle : un « toc » de pierre sec (bruit filtré très court et un petit coup grave). k : variante.
+    mineTap: ({ k = 0 } = {}) => [[S.sum(S.shape(S.filter(S.noise(.06, 610 + k), 'bp', 1500 + k * 180, 1.6), S.expo(.012, .0005)), S.gain(S.osc(.08, t => 210 - 500 * t, S.expo(.018, .001)), .5)), 0, .14, ((k % 3) - 1) * .2, .06]],
+    // Un cristal sort : un tintement de verre qui monte d'une note par case trouvée (plafonné : jamais strident).
+    mineGem: ({ i = 0 } = {}) => [[crystal(S.note(10 + Math.min(i, 9)), .5), 0, .1, 0, .4]], // i : 0 à 9 (js/app.js plafonne)
+    // L'éboulement : un coup sourd et un peu de gravier, bas. Pas de détonation.
+    mineFall: () => [[S.gain(S.boom(.55, 95, 40), .7), 0, .2, 0, .2], [crackle(77, 26, .35), .04, .12, .15, .15]],
+    // L'encaissement : un arpège de cristal, une note de plus par palier de gain (lvl 0 à 2 ; au-delà, js/app.js joue le son de rareté).
+    mineCash: ({ lvl = 0 } = {}) => [10, 12, 14, 15].slice(0, 2 + lvl).map((n, k) => [crystal(S.note(n), .7), k * .075, .09 + lvl * .02, (k - 1) * .2, .45]),
     // Un ami t'écrit (idée de Sean, 2026-11-01) : « ding-ding » feutré, deux carillons doux qui montent (si5 puis mi6),
     // bas et courts, pour prévenir sans faire sursauter.
     ping: () => [[softChime(S.note(12), .45), 0, .15, -.1, .3], [softChime(S.note(14), .6), .1, .12, .1, .35]],
+    // Keno, carte du ciel (2026-11-14, Sacha : un casino « plus joli, avec de l'animation ») : une étoile filante se pose
+    // sur une étoile qu'on n'avait pas cochée (k : la variante ; très bas, il en tombe jusqu'à 10 par manche), et une
+    // étoile cochée s'allume (i : combien sont trouvées, la note monte d'un cran à chaque fois, comme les chiffres).
+    knStar: ({ k = 0 } = {}) => [[softChime(S.note(15 + (k % 3) * 2), .22), 0, .045, ((k * 37) % 9) / 18 - .25, .3]],
+    knHit: ({ i = 0 } = {}) => [[crystal(S.note(Math.min(19, i + 7)), .5), 0, .14, ((i * 37) % 9) / 18 - .25, .4]],
     // Fond Keyboard ASMR : une touche enfoncée au clic (k : la variante, big : barre d'espace). Fond Thunderstorm : le
     // tonnerre lointain après un éclair (k : la variante, de 0 à 2), bas et un peu à gauche ou à droite.
     wallKey: ({ k = 0, big = 0 }) => [[keyThock(k, big), 0, big ? .32 : .3, ((k % 5) / 5 - .4) * .5, .06]],
@@ -815,14 +846,14 @@
   }
 
   // ---------------------------------------------------------------- lecture
-  let ctx = null, out = null, send = null, turn = 0, comp = null, loud = false;
+  let ctx = null, out = null, send = null, turn = 0, comp = null, loud = false, vol = 1;
   // Volume « Loud » (demandé par Kag, 2026-11-06 : « mon volume est à 100 % mais ça sonne comme 30 % d'une autre app »).
   // Le mixage culmine à −1 dB sans limiteur : pour monter, on remonte le gain de LOUD fois et un compresseur rabat les
   // crêtes sous 0 dB. En Normal, son seuil est à 0 dB : rien ne l'atteint, le son est celui d'avant.
   const LOUD = 2.4;
   const applyLoud = () => {
     if (!out || !comp) return;
-    out.gain.value = LEVEL * (loud ? LOUD : 1);
+    out.gain.value = LEVEL * (loud ? LOUD : 1) * vol; // vol : curseur « Sounds volume » (idée de CococoCUsingHardMode, 2026-11-18)
     comp.threshold.value = loud ? -14 : 0; comp.knee.value = loud ? 8 : 0; comp.ratio.value = loud ? 12 : 1;
   };
   const live = new Set(); // ce qui sonne, ou va sonner
@@ -929,6 +960,7 @@
   root.Sound = {
     play, stop, unlock, enable, warm,
     setLoud(on) { loud = !!on; applyLoud(); },
+    setVolume(v) { vol = Math.max(0, Math.min(1, Number(v))); if (!(vol >= 0)) vol = 1; applyLoud(); }, // 0 à 1, appliqué au gain de sortie
     LOUD, // gain de « Loud », que la musique de fond (js/app.js Music) suit aussi (idée de Kag, 2026-11-12)
     // Douze cliquetis différents tournent, pour ne pas sonner comme une mitraillette.
     // pack : gardé seulement s'il a son propre cliquetis (Gravel) ; sinon le même son serait refabriqué pour chaque pack.

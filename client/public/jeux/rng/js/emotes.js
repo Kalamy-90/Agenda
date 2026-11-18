@@ -1,5 +1,5 @@
 /* RNG∞ — émotes spéciales (celles qu'on achète dans la boutique : catalogue et prix dans js/shop.js, EMOTES).
- * Contrairement aux six émotes de base (images dans img/emotes/), elles sont dessinées en SVG et animées : la même
+ * Comme les six émotes de base depuis le 2026-11-18 (avant : des images dans img/emotes/), elles sont dessinées en SVG et animées : la même
  * mascotte, un dé crème aux gros contours dans un écusson à huit pans. Les parties qui bougent portent la classe
  * « em » et une classe d'animation (css/premium.css : elles ne tournent que dans une bulle de réaction, au survol du
  * bouton, ou dans la boutique).
@@ -217,6 +217,91 @@
         <path d="M36 55.5 Q50 61 64 55.5 L64.5 60.5 Q50 66 35.5 60.5 Z" fill="#ef4444" ${S} stroke-width="2.6"/>
         <g class="em em-sm-scarf"><path d="M56 60 L60 73 L65.5 71 L61.5 59 Z" fill="#dc2626" ${S} stroke-width="2.4"/><path d="M58.5 69 l5 -1.8" stroke="#fecaca" stroke-width="1.6" stroke-linecap="round"/></g>
       </g>`),
+
+    // ---- Les six émotes de base redessinées (idée de Spaceman910, 2026-11-18 : « same style as the shop emotes »). Avant,
+    // des images 3D (img/emotes/*.png, gardées pour les anciennes pages en cache) ; maintenant la même mascotte que les
+    // émotes de la boutique, chacune avec son écusson et son geste, pour qu'on les reconnaisse d'un coup d'œil en duel.
+    // Laugh : yeux plissés en > <, grand rire, larmes de joie qui sautent des deux côtés (délai de .05 s : au repos, animation
+    // en pause, les deux larmes restent visibles au lieu de l'image 0 % où elles sont transparentes ; même chose pour Cry).
+    laugh: () => wrap(`${badge('#d97706', '#fde68a')}
+      <g class="em em-bounce">${cube()}
+        <path d="M35 38 L44 43 L35 48" fill="none" ${S} stroke-width="3.6"/><path d="M65 38 L56 43 L65 48" fill="none" ${S} stroke-width="3.6"/>
+        <path d="M36 53 Q50 55 64 53 Q63 71 50 71 Q37 71 36 53 Z" fill="#7a1f2b" ${S} stroke-width="3"/>
+        <path d="M38.5 54.2 Q50 55.8 61.5 54.2 L61 58 Q50 59.5 39 58 Z" fill="#fff"/>
+        <path d="M43 66 Q50 61 57 66 Q50 70.5 43 66 Z" fill="#ff7b8a"/></g>
+      <path class="em em-drop" style="animation-delay:.05s" d="M18 34 C24 44 26 48 18 52 C10 48 12 44 18 34Z" fill="#7dd3fc" ${S} stroke-width="2.6"/>
+      <path class="em em-drop" style="animation-delay:.5s" d="M82 34 C88 44 90 48 82 52 C74 48 76 44 82 34Z" fill="#7dd3fc" ${S} stroke-width="2.6"/>`),
+    // Cry : sourcils tristes, yeux fermés, deux ruisseaux de larmes et des gouttes qui tombent ; il sanglote.
+    cry: () => wrap(`${badge('#0369a1', '#7dd3fc')}
+      <g class="em em-tremble">${cube()}
+        <path d="M33 38 L45 34" fill="none" ${S} stroke-width="3.4"/><path d="M67 38 L55 34" fill="none" ${S} stroke-width="3.4"/>
+        ${arcEyes(45, false)}
+        <path d="M38.5 50 V70" stroke="#60a5fa" stroke-width="5.5" stroke-linecap="round"/><path d="M61.5 50 V70" stroke="#60a5fa" stroke-width="5.5" stroke-linecap="round"/>
+        <path d="M42 65 Q50 57 58 65" fill="none" ${S} stroke-width="3.4"/></g>
+      <path class="em em-drop" style="animation-delay:.05s" d="M38.5 70 C42 76 43 79 38.5 81 C34 79 35 76 38.5 70Z" fill="#7dd3fc" ${S} stroke-width="2.2"/>
+      <path class="em em-drop" style="animation-delay:.55s" d="M61.5 70 C65 76 66 79 61.5 81 C57 79 58 76 61.5 70Z" fill="#7dd3fc" ${S} stroke-width="2.2"/>`),
+    // Angry : sourcils en V, regard noir, bouche tordue ; la veine de colère rouge bat au-dessus de lui.
+    angry: () => wrap(`${badge('#c2410c', '#fdba74')}
+      <g class="em em-tremble">${cube()}${roundEyes(5, 2.4, 0, 1.2)}
+        <path d="M31 35 L46 41" fill="none" ${S} stroke-width="4.4"/><path d="M69 35 L54 41" fill="none" ${S} stroke-width="4.4"/>
+        <path d="M39 64 Q45 58 50 61 Q55 58 61 64" fill="none" ${S} stroke-width="3.6"/></g>
+      <path class="em em-pulse" d="M72 21 Q77 21 77 16 M84 16 Q84 21 89 21 M89 28 Q84 28 84 33 M77 33 Q77 28 72 28" fill="none" stroke="#ef4444" stroke-width="3.6" stroke-linecap="round"/>`),
+    // Cool : lunettes noires avec un reflet, sourire en coin ; une étoile brille à côté.
+    cool: () => wrap(`${badge('#1e3a8a', '#93c5fd')}
+      <g class="em em-bounce">${cube()}
+        <path d="M27 41 H73" fill="none" ${S} stroke-width="3.4"/>
+        <path d="M29.5 40 H47 Q47 53 38.2 53 Q29.5 53 29.5 40 Z" fill="#111827" ${S} stroke-width="3"/>
+        <path d="M53 40 H70.5 Q70.5 53 61.8 53 Q53 53 53 40 Z" fill="#111827" ${S} stroke-width="3"/>
+        <path d="M33.5 47 l4.5 -4 M57 47 l4.5 -4" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".9"/>
+        <path d="M41 61 Q51 65 60 57" fill="none" ${S} stroke-width="3.4"/></g>
+      <path class="em em-pop" d="M84 16 L86.4 21.6 L92 24 L86.4 26.4 L84 32 L81.6 26.4 L76 24 L81.6 21.6 Z" fill="#fde047" ${S} stroke-width="2"/>`),
+    // Shocked : grands yeux ronds, sourcils tout en haut, bouche en O ; deux « ! » sautent autour.
+    shock: () => wrap(`${badge('#be185d', '#fbcfe8')}
+      <g class="em em-tremble">${cube()}${roundEyes(7.6, 2, 0, 0)}
+        <path d="M32 33 Q38 28 45 31" fill="none" ${S} stroke-width="3.2"/><path d="M55 31 Q62 28 68 33" fill="none" ${S} stroke-width="3.2"/>
+        <ellipse cx="50" cy="63.5" rx="5.2" ry="6.8" fill="#7a1f2b" ${S} stroke-width="3"/></g>
+      ${[[15, 34, 0], [85, 30, .3]].map(([x, y, d]) => `<text class="em em-pop" style="animation-delay:${d}s" x="${x}" y="${y}" text-anchor="middle" font-size="20" font-weight="900" font-family="Inter, system-ui, sans-serif" fill="#fde047" ${S} stroke-width="1.6" paint-order="stroke">!</text>`).join('')}`),
+    // King : une couronne d'or à trois pierres sur la tête, l'air content ; des étincelles dorées.
+    king: () => wrap(`${badge('#9f1239', '#fecdd3')}
+      <g class="em em-bounce">${cube()}${arcEyes(47, true)}${smile(12)}
+        <path d="M30 31 L33 12 L41.5 22 L50 7 L58.5 22 L67 12 L70 31 Z" fill="#fbbf24" ${S} stroke-width="3"/>
+        <rect x="29" y="26.5" width="42" height="6.5" rx="2.4" fill="#f59e0b" ${S} stroke-width="2.6"/>
+        <circle cx="50" cy="19" r="3" fill="#ef4444" ${S} stroke-width="1.8"/><circle cx="38" cy="29.7" r="2.2" fill="#3b82f6" ${S} stroke-width="1.6"/><circle cx="62" cy="29.7" r="2.2" fill="#22c55e" ${S} stroke-width="1.6"/></g>
+      ${[[15, 26, 0], [86, 40, .45], [18, 62, .9]].map(([x, y, d]) => `<path class="em em-pop" style="animation-delay:${d}s" d="M${x} ${y - 6} L${x + 1.8} ${y - 1.8} L${x + 6} ${y} L${x + 1.8} ${y + 1.8} L${x} ${y + 6} L${x - 1.8} ${y + 1.8} L${x - 6} ${y} L${x - 1.8} ${y - 1.8} Z" fill="#fde047" ${S} stroke-width="1.6"/>`).join('')}`),
+    // Émotes de succès (liste E, idée de G8_floppa, 2026-11-18) : jamais vendues, données par un succès. Elles reprennent
+    // les animations déjà écrites (css/premium.css) : aucune nouvelle règle.
+    // Trash Can (Garbage Collector) : une poubelle en métal, le couvercle soulevé par le dé qui en sort, l'air ravi ;
+    // une arête de poisson et deux mouches tournent autour.
+    trashcan: () => wrap(`${badge('#4b5563', '#d1d5db')}
+      ${[[22, 30, 0], [80, 34, .8]].map(([x, y, d]) => `<g class="em em-float" style="animation-delay:${d}s"><circle cx="${x}" cy="${y}" r="2.4" fill="${INK}"/><ellipse cx="${x - 2.4}" cy="${y - 2.6}" rx="2.2" ry="1.3" fill="#fff" stroke="${INK}" stroke-width="1"/><ellipse cx="${x + 2.4}" cy="${y - 2.6}" rx="2.2" ry="1.3" fill="#fff" stroke="${INK}" stroke-width="1"/></g>`).join('')}
+      <g class="em em-bounce"><g transform="translate(22 6) scale(.56)">${cube()}${arcEyes(45, true)}${smile(14)}</g></g>
+      <path d="M27 54 H73 L69 90 Q50 95 31 90 Z" fill="#9ca3af" ${S} stroke-width="3.2"/>
+      <path d="M37 60 L39 86 M50 60 V88 M63 60 L61 86" stroke="#6b7280" stroke-width="3" stroke-linecap="round"/>
+      <path d="M58 54 H73 L69 90 Q63 92 57 92 Q64 72 58 54 Z" fill="#000" opacity=".12"/>
+      <g class="em em-tilt" style="transform-origin:28% 50% !important"><rect x="22" y="44" width="56" height="8" rx="3.5" fill="#d1d5db" ${S} stroke-width="3"/><rect x="44" y="39" width="12" height="6" rx="2.5" fill="#9ca3af" ${S} stroke-width="2.4"/></g>
+      <g class="em em-wobble" style="transform-origin:80% 70% !important"><path d="M70 72 h14 M73 68 v8 M77 68 v8 M81 68 v8" stroke="#f8fafc" stroke-width="2.2" stroke-linecap="round"/><circle cx="68" cy="72" r="3" fill="#f8fafc" stroke="${INK}" stroke-width="1.4"/><path d="M84 72 l4 -3 v6 Z" fill="#f8fafc" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/></g>`),
+    // Hazard (Land Waster) : un baril de déchets verts qui bouillonne, le dé posé dessus avec un masque à gaz ; des bulles
+    // vertes montent, une goutte coule le long du baril.
+    hazard: () => wrap(`${badge('#3f6212', '#d9f99d')}
+      ${[[24, 40, 0], [76, 36, .6], [30, 24, 1.1]].map(([x, y, d]) => `<circle class="em em-float" style="animation-delay:${d}s" cx="${x}" cy="${y}" r="3.4" fill="#a3e635" stroke="${INK}" stroke-width="1.8"/>`).join('')}
+      <path d="M29 56 H71 V88 Q50 94 29 88 Z" fill="#facc15" ${S} stroke-width="3.2"/>
+      <path d="M29 63 H71 M29 81 H71" stroke="${INK}" stroke-width="2.6"/>
+      <circle cx="50" cy="72" r="6.4" fill="${INK}"/><circle cx="50" cy="72" r="2.2" fill="#facc15"/>
+      ${[0, 120, 240].map(r => `<path d="M50 72 L46 63.5 A9 9 0 0 1 54 63.5 Z" fill="${INK}" transform="rotate(${r} 50 72)"/>`).join('')}
+      <path d="M29 56 Q34 50 40 55 Q45 49 51 55 Q57 49 62 55 Q67 50 71 56 Z" fill="#84cc16" ${S} stroke-width="2.6"/>
+      <path class="em em-drip" d="M67 58 q2.4 5 0 7 q-2.4 -2 0 -7 Z" fill="#84cc16" stroke="${INK}" stroke-width="1.6"/>
+      <g class="em em-bounce"><g transform="translate(25 8) scale(.5)">${cube()}${roundEyes(5.5, 2.6)}
+        <rect x="34" y="54" width="32" height="16" rx="7" fill="#374151" ${S} stroke-width="3"/><circle cx="50" cy="62" r="5" fill="#9ca3af" ${S} stroke-width="2.6"/>
+        <path d="M30 46 Q50 36 70 46" fill="none" ${S} stroke-width="3"/></g></g>`),
+    // Arena Crown (Gladiator) : deux épées croisées derrière le dé couronné de lauriers d'or, qui sautille ; des étincelles.
+    arenacrown: () => wrap(`${badge('#7c2d12', '#fed7aa')}
+      <g opacity=".95"><path d="M18 84 L70 28" stroke="#e5e7eb" stroke-width="5" stroke-linecap="round"/><path d="M18 84 L70 28" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>
+        <path d="M82 84 L30 28" stroke="#e5e7eb" stroke-width="5" stroke-linecap="round"/><path d="M82 84 L30 28" stroke="${INK}" stroke-width="1.4" stroke-linecap="round" opacity=".6"/>
+        <path d="M14 76 l12 12 M86 76 l-12 12" stroke="#b45309" stroke-width="4.4" stroke-linecap="round"/></g>
+      ${[[20, 22, 0], [82, 20, .5], [86, 52, 1]].map(([x, y, d]) => `<path class="em em-pop" style="animation-delay:${d}s" d="M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z" fill="#fde68a" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`).join('')}
+      <g class="em em-bounce"><g transform="translate(16 18) scale(.68)">${cube()}${arcEyes(46, true)}${smile(14)}
+        <path d="M24 30 Q30 18 40 22 Q44 12 50 20 Q56 12 60 22 Q70 18 76 30 Z" fill="#fbbf24" ${S} stroke-width="3"/>
+        <path d="M30 28 Q32 23 36 25 M64 25 Q68 23 70 28" fill="none" stroke="#fff7d6" stroke-width="2" stroke-linecap="round"/></g></g>`),
   };
 
   const cache = new Map();

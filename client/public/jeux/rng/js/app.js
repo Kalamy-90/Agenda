@@ -144,7 +144,9 @@
         const raw = await res.text();
         let body = {};
         try { body = raw ? JSON.parse(raw) : {}; } catch (e) { if (res.ok) throw new Error('Bad response from the server'); }
-        if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { status: res.status, ...(body.locked ? { locked: true } : {}), ...(Number.isFinite(body.wait) ? { wait: body.wait } : {}) });
+        // fromApi : la réponse vient bien de notre serveur (JSON avec un message), pas d'une page de Cloudflare ou d'un
+        // filtre réseau. Voir notMine plus bas (comptes perdus le 2026-11-16).
+        if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { status: res.status, fromApi: typeof body.error === 'string', ...(typeof body.code === 'string' ? { code: body.code } : {}), ...(body.locked ? { locked: true } : {}), ...(Number.isFinite(body.wait) ? { wait: body.wait } : {}) });
         return body;
       } catch (err) {
         // Échec réseau (TypeError) : rien n'est arrivé au serveur. Un délai dépassé, lui, a pu être traité.
@@ -197,8 +199,14 @@
       const p = Store.player;
       return this.request('/api/title', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action: 'show', n, ...(mode === 'hard' ? { mode: 'hard' } : {}), ...(Number.isInteger(t) ? { t } : {}), ...(slot > 1 ? { slot } : {}) }) });
     },
+    // Ses propres données (duel, classements, boutique, quêtes, casino) : POST { action: 'view' } avec le secret dans le
+    // corps (audit de sécurité du 2026-11-16, B6 : GET ?me=<id> les donnait sans secret). Sans secret : la vue publique.
+    view(pathname, extra = {}) {
+      const p = Store.player;
+      return this.request(pathname, { method: 'POST', body: JSON.stringify({ action: 'view', ...(p.id && p.secret ? { playerId: p.id, secret: p.secret } : {}), ...extra }) });
+    },
     room(code, fresh = false) {
-      return this.request(`/api/room?code=${encodeURIComponent(code)}&me=${Store.player.id}${fresh ? '&fresh=1' : ''}`);
+      return this.view('/api/room', { code, ...(fresh ? { fresh: 1 } : {}) });
     },
     roomAction(action, code, extra = {}) {
       const p = Store.player;
@@ -206,7 +214,7 @@
     },
     // mode : 'hard' pour les classements et le profil du mode difficile (par défaut : le mode en cours).
     leaderboard(period, span, mode = Mode.name) {
-      return this.request(`/api/leaderboard?period=${period}${span ? `&span=${span}` : ''}&me=${Store.player.id}${mode === 'hard' ? '&mode=hard' : ''}`);
+      return this.view('/api/leaderboard', { period, ...(span ? { span } : {}), ...(mode === 'hard' ? { mode: 'hard' } : {}) });
     },
     // Hall of Fame (idée d'Avaneesh_17) et propriétaires de chaque badge (idée de Tumored), 2026-11-05.
     hof() {
@@ -215,17 +223,23 @@
     badgeOwners(mode = Mode.name) {
       return this.request(`/api/leaderboard?badges=1${mode === 'hard' ? '&mode=hard' : ''}`);
     },
+    // Son propre profil (lite, ou son pseudo) : POST avec le secret dans le corps, seule façon de recevoir ce que le
+    // joueur est seul à voir (progression des succès, pièces dépensées ; signalé par dvdv, 2026-11-16). Les autres : GET.
     profile(name, lite, mode = Mode.name) {
-      return this.request(`/api/profile?name=${encodeURIComponent(name)}&me=${Store.player.id}${lite ? '&lite=1' : ''}${mode === 'hard' ? '&mode=hard' : ''}`);
+      const p = Store.player;
+      if (p.id && p.secret && (lite || String(name).toLowerCase() === String(p.name || '').toLowerCase())) {
+        return this.request('/api/profile', { method: 'POST', body: JSON.stringify({ action: 'view', playerId: p.id, secret: p.secret, name, ...(lite ? { lite: 1 } : {}), ...(mode === 'hard' ? { mode: 'hard' } : {}) }) });
+      }
+      return this.request(`/api/profile?name=${encodeURIComponent(name)}&me=${p.id}${lite ? '&lite=1' : ''}${mode === 'hard' ? '&mode=hard' : ''}`);
     },
     shop() {
-      return this.request(`/api/shop?me=${Store.player.id}`);
+      return this.view('/api/shop');
     },
     house() {
       return this.request('/api/shop?casino=1');
     },
     casinoTop() {
-      return this.request(`/api/shop?casino=top&me=${Store.player.id}`);
+      return this.view('/api/shop', { view: 'top' });
     },
     shopAction(action, skin, extra = {}) {
       const p = Store.player;
@@ -250,7 +264,7 @@
       return this.request('/api/shop', { method: 'POST', body: JSON.stringify({ playerId: p.id, secret: p.secret, action: 'case', case: id, free: typeof free === 'string' ? free : !!free }) });
     },
     quests() {
-      return this.request(`/api/quests?me=${Store.player.id}`);
+      return this.view('/api/quests');
     },
     questAction(action, quest) {
       const p = Store.player;
@@ -427,13 +441,14 @@
   const ChatReply = {
     // Texte court d'un message pour le bandeau : le texte, ou ce que le message montre (émote, invitation, image).
     text: x => (x.emo ? `🎭 ${emoteName(x.emo)}` : x.duel ? '⚔️ Duel invite' : x.text || (x.img ? '🖼️ Image' : '')),
+    // re.nc / r.nc : couleur de pseudo achetée de l'auteur cité (signalé par 101..101, 2026-11-18 : la citation la perdait).
     quote(re, who) {
-      return `<button type="button" class="gc-quote cr-quote" data-cr-jump="${esc(re.t)}" title="Show the message">${re.gone ? '<span class="gc-quote-name" aria-hidden="true">↩</span><span class="gc-quote-text gc-quote-gone">deleted message</span>' : `<span class="gc-quote-name" data-no-i18n>↩ ${esc(who)}</span><span class="gc-quote-text" data-no-i18n>${esc(re.text)}</span>`}</button>`;
+      return `<button type="button" class="gc-quote cr-quote" data-cr-jump="${esc(re.t)}" title="Show the message">${re.gone ? '<span class="gc-quote-name" aria-hidden="true">↩</span><span class="gc-quote-text gc-quote-gone">deleted message</span>' : `<span class="gc-quote-name" data-no-i18n>↩ ${ncName(who, re.nc)}</span><span class="gc-quote-text" data-no-i18n>${esc(re.text)}</span>`}</button>`;
     },
     bar(box, r) {
       if (!box) return;
       box.hidden = !r;
-      box.innerHTML = r ? `<span class="gc-replying-text"><span>Replying to</span> <b data-no-i18n>${esc(r.name)}</b> <span class="gc-quote-text" data-no-i18n>${esc(r.text)}</span></span><button type="button" class="gc-pin-x" data-cr-unreply aria-label="Cancel the reply" title="Cancel the reply">×</button>` : '';
+      box.innerHTML = r ? `<span class="gc-replying-text"><span>Replying to</span> <b data-no-i18n>${ncName(r.name, r.nc)}</b> <span class="gc-quote-text" data-no-i18n>${esc(r.text)}</span></span><button type="button" class="gc-pin-x" data-cr-unreply aria-label="Cancel the reply" title="Cancel the reply">×</button>` : '';
     },
     jump(list, t) {
       const row = list && list.querySelector(`[data-rx-key="${CSS.escape(String(t))}"]`);
@@ -453,8 +468,11 @@
     hue(name) { let h = 0; for (const c of String(name)) h = (h * 31 + c.codePointAt(0)) % 360; return h; },
     html(name, cls = '') {
       const n = String(name || '?'), t = this.tok(n), ini = esc((Array.from(n.trim())[0] || '?').toUpperCase());
-      return `<span class="av ${cls}" data-av="${esc(n)}" style="--av-h:${this.hue(n)}" aria-hidden="true"><i>${ini}</i>${t ? `<img alt="" loading="lazy" decoding="async" src="${this.url(t)}">` : ''}</span>`;
+      return `<span class="av ${cls}" data-av="${esc(n)}" style="--av-h:${this.hue(n)}" aria-hidden="true"><i>${ini}</i>${t ? `<img alt=""${this.lazy(cls) ? ' loading="lazy"' : ''} decoding="async" src="${this.url(t)}">` : ''}</span>`;
     },
+    // Petits ronds (chat, listes) chargés tout de suite : en « lazy », la lettre clignotait avant la photo à chaque
+    // défilement (ruan, JJJelly, 2026-11-18). Seuls les grands (profil) restent en « lazy ».
+    lazy(cls) { return /\bav-(lg|xl)\b/.test(String(cls)); },
     load(force) {
       if (this.busy) return this.busy;
       if (!force && Date.now() - this.at < 300000) return Promise.resolve();
@@ -462,11 +480,28 @@
       // signalé par hazelfox (2026-11-12) : après la panne du site, plus aucune photo. Un échec bloquait tout nouvel
       // essai 5 min, et seulement au changement de page. Maintenant : nouvel essai tout seul après 15 s, 30 s, 1 min,
       // puis toutes les 2 min tant que le serveur ne répond pas, et les ronds déjà affichés sont repeints à l'arrivée.
-      this.busy = Online.request('/api/profile?avatars=1').then(d => { this.map = (d && d.map) || {}; this.fails = 0; this.paint(); }).catch(() => {
+      this.busy = Online.request('/api/profile?avatars=1').then(d => { this.map = (d && d.map) || {}; this.fails = 0; this.keepMoved(); this.paint(); }).catch(() => {
         this.at = 0; this.fails++;
         clearTimeout(this.retry); this.retry = setTimeout(() => this.load(), Math.min(120000, 15000 * 2 ** (this.fails - 1)));
       }).finally(() => { this.busy = null; });
       return this.busy;
+    },
+    // Signalé par ruan et JJJelly (2026-11-18 : la photo redevient une lettre) : la carte est par pseudo. Après un
+    // changement de nom, l'entrée passe tout de suite de l'ancien au nouveau ; pendant 2 min, une carte encore ancienne
+    // (gardée 30 s par chaque processus du serveur, api/_avatar.js) ne la reprend pas.
+    moved: null,
+    rename(from, to) {
+      if (!from || !to || from === to) return;
+      const t = this.tok(from);
+      this.moved = { from, to, at: Date.now() };
+      if (!t) return;
+      this.map = { ...this.map, [to]: t }; delete this.map[from];
+      this.paint();
+    },
+    keepMoved() {
+      const m = this.moved; if (!m) return;
+      if (Date.now() - m.at > 120000) { this.moved = null; return; }
+      if (!this.tok(m.to) && this.tok(m.from)) { this.map[m.to] = this.map[m.from]; delete this.map[m.from]; }
     },
     // Une image qui n'a pas chargé (serveur en panne) est retirée ; on la remet jusqu'à 3 fois, de plus en plus tard.
     // Une image vraiment retirée par le créateur disparaît de la carte au prochain chargement, donc on s'arrête là.
@@ -482,7 +517,7 @@
         if (!t) { if (img) img.remove(); return; }
         if (img && img.getAttribute('src') === this.url(t)) return;
         const i = img || document.createElement('img');
-        i.alt = ''; i.loading = 'lazy'; i.decoding = 'async'; i.src = this.url(t);
+        i.alt = ''; i.loading = this.lazy(el.className) ? 'lazy' : 'eager'; i.decoding = 'async'; i.src = this.url(t);
         if (!img) el.appendChild(i);
       });
       syncHeaderAvatar();
@@ -685,7 +720,7 @@
     Messages.watch();
   }
   // Skin Slots : une manette sur le côté de la machine, qu'on abaisse au lancement (voir .slot-lever dans le CSS).
-  const LEVER = '<span class="slot-lever" aria-hidden="true"></span>';
+  const LEVER = '<span class="slot-lever" aria-hidden="true"><i></i></span>'; // <i> : la boule, à part de la tige (voir le CSS)
   const withLever = (card, raw) => (Shop.resolve(raw) === 'slots' ? `<span class="lever-wrap">${card}${LEVER}</span>` : card);
   const slotsHTML = str => str.split('').map(c => `<span class="slot">${c}</span>`).join('');
   // Finitions de skins (Sacha, 2026-11-09) : niveau 1 Foil, 2 Gold, 3 Prismatic, posé par-dessus le skin (css « finitions
@@ -842,7 +877,8 @@
     // Touché ou Entrée (idée de RNGods, 2026-11-14) : une bulle dit comment l'obtenir (voir TitleInfo) ; l'infobulle title=
     // ne s'ouvrait qu'au survol, illisible sur téléphone.
     const tap = `data-title-info="${esc(a.id)}" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false"`;
-    if (a.hidden && (a.id === 'owner' || a.id === 'manager')) return `<span class="title-owner${a.id === 'manager' ? ' title-manager' : ''}" title="${esc(a.desc)}" ${tap}>${esc(a.title)}</span>`;
+    // Pentester (Sacha, 2026-11-16) : la même invite « >_ » que Manager, en vert pour ne pas passer pour le rôle.
+    if (a.hidden && (a.id === 'owner' || a.id === 'manager' || a.id === 'pentester')) return `<span class="title-owner${a.id === 'manager' ? ' title-manager' : a.id === 'pentester' ? ' title-manager title-pentester' : ''}" title="${esc(a.desc)}" ${tap}>${esc(a.title)}</span>`;
     // Tous les titres ont le style du titre Owner : le mot seul en petites capitales, un dégradé à leur couleur (css/style.css,
     // .tt-<id>) avec un reflet qui passe, et leur icône devant.
     return `<span class="title-owner title-fx tt-${esc(a.id)}" title="${esc(a.desc)}" ${tap}><i aria-hidden="true">${a.emoji}</i>${esc(a.title)}</span>`;
@@ -1177,6 +1213,16 @@
     return Math.max(x, lifetimeEP());
   };
   const countedRolls = () => Store.rolls.reduce((acc, r) => acc + (r[3] ? 0 : 1), 0);
+  // Tirages à vie, comme lifeXP : le total du serveur (gardé jusqu'à 60 s) plus les tirages faits depuis sa lecture.
+  // Signalé par CoderGenius72 (2026-11-18) : en Hard, la tuile Rolls restait au total d'il y a une minute alors que
+  // « Different numbers rolled » (compté sur l'appareil) avançait, d'où plus de nombres différents que de tirages.
+  const lifeRolls = () => {
+    const L = ServerLife;
+    if (L.rolls == null || L.mode !== Mode.name) return countedRolls();
+    let x = L.rolls;
+    for (let i = Store.rolls.length - 1; i >= 0 && Store.rolls[i][2] > L.at; i--) if (!Store.rolls[i][3]) x++;
+    return Math.max(x, countedRolls());
+  };
   // Passer les badges déjà obtenus : une récompense pour ceux qui ont assez tiré, éteinte par défaut.
   const SKIP_BADGES_AT = 500;
   // Tirages des deux modes : en mode difficile, Store.rolls ne contient que ceux du mode difficile, et le réglage se
@@ -1926,10 +1972,16 @@
   // Alerte des amis (idée de Jguz01, 2026-10-26) : un ami tire Celestial ou mieux → un toast, à la relève des cadeaux
   // (chaque minute). Réglage « Friend alerts » (coupé = on ne demande rien au serveur). Dernière alerte vue : bigSeen ;
   // la toute première fois, on part de maintenant (pas d'alertes d'avant).
+  // Signalé par Tim the turt (2026-11-18 : la même alerte revenait) : une écriture refusée de bigSeen (stockage plein ou
+  // bloqué) faisait renvoyer les mêmes tirages à chaque relève pendant une heure. La dernière vue est aussi gardée en
+  // mémoire (bigMem) : on part de la plus récente des deux, et un tirage déjà annoncé dans cet onglet ne l'est plus.
+  let bigMem = 0;
   function bigAlertSince() {
     if (Store.settings.friendAlerts === 'off') return {};
     let seen = 0; try { seen = Number(localStorage.getItem('bigSeen')) || 0; } catch (e) { seen = 0; }
+    seen = Math.max(seen, bigMem);
     if (!seen) { seen = Date.now(); try { localStorage.setItem('bigSeen', String(seen)); } catch (e) { /* stockage bloqué */ } }
+    bigMem = seen;
     return { bigSince: seen };
   }
   // Invitation à une table de poker (api/_poker.js, demandé par Sacha, 2026-11-03), lue avec la relève des cadeaux :
@@ -1968,13 +2020,15 @@
     closeModal();
     if (stake) location.hash = roomHref(code); else joinRoom(code);
   }
-  function announceBigRolls(rows) {
+  function announceBigRolls(all) {
+    const rows = all.filter(r => Number(r.t) > bigMem); // déjà annoncé ici (deux relèves croisées) : rien
     if (!rows.length || Store.settings.friendAlerts === 'off') return;
+    bigMem = Math.max(bigMem, ...rows.map(r => Number(r.t)));
     rows.forEach((r, i) => {
       const tier = r.tier.charAt(0).toUpperCase() + r.tier.slice(1);
       setTimeout(() => toast(`🌟 ${r.name} rolled ${tier === 'Infinite' ? 'an' : 'a'} ${tier} ${r.n}${r.h ? ' in 🔥 Hard mode' : ''}!`, 6000, 'achv'), i * 1500);
     });
-    try { localStorage.setItem('bigSeen', String(Math.max(...rows.map(r => r.t)))); } catch (e) { /* stockage bloqué */ }
+    try { if (bigMem > (Number(localStorage.getItem('bigSeen')) || 0)) localStorage.setItem('bigSeen', String(bigMem)); } catch (e) { /* stockage bloqué */ }
   }
   // Réglages rangés par sections (Sacha, 2026-11-15 : « les réglages sont très mal rangés, je veux que ce soit beaucoup
   // plus pro »). En-tête avec recherche, navigation (colonne fixe sur grand écran, onglets qui défilent sur téléphone),
@@ -2052,6 +2106,7 @@
       danger: ['⚠️', 'Danger zone', [
         g ? row('gout', 'Sign out', '<button class="btn danger" id="google-out" type="button">Sign out</button>', 'This device goes back to a new empty player. Your history stays in your Google account.', { k: 'sign out logout déconnexion' }) : '',
         row('pwout', 'Sign out', '<button class="btn danger" id="pw-signout" type="button">Sign out</button>', 'This device goes back to a new empty player. Your rolls and coins stay on your account.', { id: 'pw-out', hidden: true, k: 'sign out logout password déconnexion' }),
+        Store.player.name ? row('others', 'Sign out other devices', '<input class="input" type="password" id="others-pw" autocomplete="current-password" maxlength="100" placeholder="Current password" aria-label="Current password" hidden><button class="btn danger" id="others-out" type="button">Sign out others</button>', 'Every other phone or computer signed in to your player is signed out. This one stays.', { k: 'sign out other devices sessions stolen déconnecter autres appareils' }) : '',
         row('clear', 'Clear history', '<button class="btn danger" id="set-clear" type="button">Clear</button>', 'Deletes the rolls saved on this device. Export first to keep them.', { k: 'clear delete history effacer historique' }),
         named ? row('delete', 'Delete my account', '<button class="btn danger" id="set-delete" type="button">Delete…</button>', 'Your player, coins and everything you own are deleted forever.', { k: 'delete account remove supprimer compte' }) : '',
       ]],
@@ -2317,6 +2372,10 @@
       </ul>
       ${p.google ? '<p class="panel-note acct-del-link">Your Google account is unlinked from this player. Signing in with it again starts a new player.</p>' : ''}
       <p class="panel-note acct-del-link" id="acct-del-pw" hidden>Your password stops working.</p>
+      <div class="field" id="acct-del-passbox" hidden>
+        <label for="acct-del-pass">Your password</label>
+        <input class="input" type="password" id="acct-del-pass" maxlength="100" autocomplete="current-password" placeholder="Current password">
+      </div>
       <div class="field">
         <label for="acct-del-name">Type your player name to confirm</label>
         <input class="input" id="acct-del-name" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(p.name)}">
@@ -2329,6 +2388,7 @@
       Online.request('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'passwordState', playerId: p.id, secret: p.secret }) }).then(r => {
         const note = m.querySelector('#acct-del-pw');
         if (r.has && note) note.hidden = false;
+        if (r.has) m.querySelector('#acct-del-passbox').hidden = false;
       }).catch(() => {});
       input.addEventListener('input', () => { go.disabled = input.value.trim() !== p.name; error.hidden = true; });
       m.querySelector('#acct-del-cancel').addEventListener('click', () => openSettings('danger'));
@@ -2337,7 +2397,7 @@
         go.disabled = true; input.disabled = true;
         go.textContent = window.RNGI18n.t('Deleting…');
         try {
-          await Online.request('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'deleteAccount', playerId: p.id, secret: p.secret, name: input.value.trim() }) });
+          await Online.request('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'deleteAccount', playerId: p.id, secret: p.secret, name: input.value.trim(), password: m.querySelector('#acct-del-pass').value }) });
         } catch (err) {
           go.textContent = window.RNGI18n.t('Delete forever');
           input.disabled = false; go.disabled = input.value.trim() !== p.name;
@@ -2495,16 +2555,34 @@
     });
   }
 
+  // Signalé par coopa (2026-11-18, iPad) : l'adresse du fichier était libérée après 1 s, alors que Safari pouvait encore
+  // montrer sa question « Télécharger ? ». On la garde 60 s. Navigateur intégré (Instagram, TikTok…) ou sans a.download :
+  // le menu Partager avec le fichier quand il existe, sinon le fichier ouvert dans un nouvel onglet.
   function exportHistory() {
+    const name = `rng-infinite-${new Date().toISOString().slice(0, 10)}.json`;
     const blob = new Blob([Store.exportJSON()], { type: 'application/json' });
+    const keep = url => setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const inApp = /FBAN|FBAV|Instagram|Snapchat|TikTok|musical_ly|Line\/|GSA\/|; wv\)/i.test(navigator.userAgent);
+    if (inApp || !('download' in HTMLAnchorElement.prototype)) {
+      let file = null;
+      try { file = new File([blob], name, { type: 'application/json' }); } catch (e) { /* File absent : onglet */ }
+      if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: name }).catch(err => { if (!err || err.name !== 'AbortError') toast('Could not share the file. Try again in Safari or Chrome.', 5000); });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      if (!window.open(url, '_blank')) toast('Could not open the file. Try again in Safari or Chrome.', 5000);
+      keep(url);
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `rng-infinite-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = name;
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    keep(url);
   }
 
   const shareIcon = () => '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>';
@@ -2515,12 +2593,14 @@
     const life = await ServerLife.load();
     if (!life) return;
     const home = document.getElementById('home-life');
-    if (home) home.textContent = Mode.hard ? `${plural(life.rolls, 'hard roll')} · ${fmt(life.xp)} XP in hard mode` : `${plural(life.rolls, 'roll')} · ${fmt(life.xp)} lifetime XP`;
+    const rolls = lifeRolls(), xp = lifeXP(); // total gardé + tirages faits depuis (CoderGenius72, 2026-11-18)
+    if (home) home.textContent = Mode.hard ? `${plural(rolls, 'hard roll')} · ${fmt(xp)} XP in hard mode` : `${plural(rolls, 'roll')} · ${fmt(xp)} lifetime XP`;
     const sr = document.getElementById('st-rolls'), sl = document.getElementById('st-life');
-    if (sr) { const v = sr.querySelector('.v'); if (v) v.textContent = fmt(life.rolls); }
-    if (sl) { const v = sl.querySelector('.v'), sub = sl.querySelector('.s'); if (v) v.textContent = compact(life.xp); if (sub && life.rolls) sub.textContent = `${fmt(life.xp / life.rolls)} XP per roll`; }
+    if (sr) { const v = sr.querySelector('.v'); if (v) v.textContent = fmt(rolls); }
+    if (sl) { const v = sl.querySelector('.v'), sub = sl.querySelector('.s'); if (v) v.textContent = compact(xp); if (sub && rolls) sub.textContent = `${fmt(xp / rolls)} XP per roll`; }
     // Nombres différents tirés (idée de jsand, 2026-10-27) : le compte du serveur remplace celui de l'appareil.
-    const su = document.getElementById('st-uniq'); if (su && life.uniq != null) su.textContent = uniqText(life.uniq);
+    // Au moins ceux de l'appareil : le compte du serveur peut dater d'une minute (CoderGenius72, 2026-11-18).
+    const su = document.getElementById('st-uniq'); if (su && life.uniq != null) su.textContent = uniqText(Math.max(life.uniq, new Set(Store.rolls.map(r => Number(r[0]))).size));
   }
 
   function renderHome() {
@@ -3671,8 +3751,9 @@
     // Même règle que le serveur : alphabet latin (accents compris), chiffres, espaces et _ . - ' (pas de sosie en cyrillique).
     if (!/^[\p{Script=Latin}0-9 _.\-']+$/u.test(name)) return { ok: false, error: "Use letters, digits, spaces and _ . - ' only." };
     try {
-      const data = await Online.claimName(name);
+      const data = await Online.claimName(name), before = Store.player.name;
       Store.setPlayerName(data.name || name);
+      Avatars.rename(before, data.name || name); // la photo suit le nouveau pseudo (ruan, JJJelly, 2026-11-18)
       if (typeof data.coins === 'number') Store.setSetting('coins', data.coins);
       return { ok: true };
     } catch (err) {
@@ -3970,7 +4051,7 @@
   function passwordHTML() {
     return `<div class="field pw-field"><label>Password</label>
       <div id="pw-state" class="panel-note">${Store.player.name ? 'Set a password to sign in with your player name on any device.' : 'Pick a player name first, then you can set a password.'}</div>
-      ${Store.player.name ? `<form class="pw-form" id="pw-set"><input class="input" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="100" placeholder="New password (8+ characters)" aria-label="New password" required><input class="input" type="password" name="again" autocomplete="new-password" placeholder="Same password again" aria-label="Same password again" required><button class="btn">Save password</button></form>` : ''}
+      ${Store.player.name ? `<form class="pw-form" id="pw-set"><input class="input" type="password" name="old" id="pw-old" autocomplete="current-password" maxlength="100" placeholder="Current password" aria-label="Current password" hidden><input class="input" type="password" name="password" autocomplete="new-password" minlength="8" maxlength="100" placeholder="New password (8+ characters)" aria-label="New password" required><input class="input" type="password" name="again" autocomplete="new-password" placeholder="Same password again" aria-label="Same password again" required><button class="btn">Save password</button></form>` : ''}
       <details class="pw-login"><summary>Sign in with a name and password</summary>
         <form class="pw-form" id="pw-login"><input class="input" name="name" autocomplete="username" maxlength="20" placeholder="Player name" aria-label="Player name" required><input class="input" type="password" name="password" autocomplete="current-password" placeholder="Password" aria-label="Password" required><button class="btn">Sign in</button></form>
         <span class="panel-note">This device switches to that player. The player you use here now stays saved on the server under its name.</span>
@@ -3987,14 +4068,27 @@
     if (p.name) Online.request('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'passwordState', playerId: p.id, secret: p.secret }) }).then(r => {
       if (r.has && state) state.textContent = window.RNGI18n.t('✓ You have a password: sign in on another device with your name and it. You can change it below.');
       if (r.has && out && !p.google) out.hidden = false; // compte Google : son propre bouton « Sign out » existe déjà
+      hasPw(r.has);
     }).catch(() => {});
+    // Le mot de passe actuel est demandé pour en changer et pour déconnecter les autres appareils (audit de sécurité,
+    // 2026-11-16) : les deux champs n'apparaissent que si le compte en a un.
+    const oldIn = m.querySelector('#pw-old'), othersPw = m.querySelector('#others-pw'), others = m.querySelector('#others-out');
+    const hasPw = on => { for (const el of [oldIn, othersPw]) if (el) { el.hidden = !on; el.required = !!on; } };
+    if (others) others.addEventListener('click', async () => {
+      if (othersPw && !othersPw.hidden && !othersPw.value) { othersPw.focus(); toast('Type your current password'); return; }
+      if (!confirm(window.RNGI18n.t('Sign out every other device? They go back to a new empty player until they sign in again.'))) return;
+      others.disabled = true;
+      try { await Online.request('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'signOutOthers', playerId: p.id, secret: p.secret, password: othersPw ? othersPw.value : '' }) }); if (othersPw) othersPw.value = ''; toast('Your other devices are signed out', 3000, 'achv'); }
+      catch (err) { toast([401, 403, 422, 429].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
+      others.disabled = false;
+    });
     if (out) out.querySelector('#pw-signout').addEventListener('click', () => signOutGoogle('password'));
     if (set) set.addEventListener('submit', async e => {
       e.preventDefault();
       const f = new FormData(set);
       if (f.get('password') !== f.get('again')) { toast('The two passwords are different'); return; }
-      try { await Online.request('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'setPassword', playerId: p.id, secret: p.secret, password: f.get('password') }) }); set.reset(); state.textContent = window.RNGI18n.t('✓ You have a password: sign in on another device with your name and it. You can change it below.'); if (out && !p.google) out.hidden = false; toast('Password saved', 2500, 'achv'); }
-      catch (err) { toast([403, 422].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
+      try { await Online.request('/api/auth', { method: 'POST', body: JSON.stringify({ action: 'setPassword', playerId: p.id, secret: p.secret, password: f.get('password'), oldPassword: f.get('old') || '' }) }); set.reset(); hasPw(true); state.textContent = window.RNGI18n.t('✓ You have a password: sign in on another device with your name and it. You can change it below.'); if (out && !p.google) out.hidden = false; toast('Password saved. Your other devices are signed out', 3500, 'achv'); }
+      catch (err) { toast([401, 403, 422, 429].includes(err.status) ? err.message : 'Unavailable right now, try again'); }
     });
     // Code de récupération (2026-11-03) : même suite qu'une connexion par mot de passe.
     const recover = m.querySelector('#pw-recover');
@@ -4056,9 +4150,12 @@
   // Journal des mises à jour : un rond en bas à gauche, au-dessus du lien GitHub, avec une pastille tant que la
   // dernière entrée n'a pas été lue sur cet appareil. Les textes sont écrits dans les deux langues (pas traduits au vol).
   const UPDATES = [
-    { id: '2026-11-18-bugs', date: 'Nov 18, 2026', en: ["🛟 Connection reliability: a failed connection no longer creates a blank guest player or signs a Google player out; schools and large Wi‑Fi networks can support more players before HTTP 429, and the HTTP ERROR 405 page is fixed", "💬 Chat and activity: replies keep the quoted player’s name colour, Divine/Godlike/Infinite rolls are no longer skipped when rolls arrive close together, Hard-mode rolls count toward the 100 rolls needed to chat, and friends who rolled in the last 5 minutes show as online instead of AFK", "🖼️ Profile pictures no longer briefly turn into a letter after a rename or while the profile refreshes", "🌌 Visual polish: Lucky Dice and Neon Horizon banners loop smoothly and the glow on Milky Way and other skins no longer ends in a hard line", "📊 Stats and exports: different numbers cannot exceed total rolls, Luck uses the real expected value, rolls today identifies whose rolls are counted, and exports work on more devices without putting the account key in the file"], fr: ["🛟 Fiabilité des connexions : une connexion échouée ne crée plus un nouveau joueur invité vide et ne déconnecte plus un compte Google ; les écoles et grands réseaux Wi‑Fi acceptent davantage de joueurs avant HTTP 429 et la page HTTP ERROR 405 est corrigée", "💬 Chat et activité : les réponses gardent la couleur du pseudo cité, les tirages Divine/Godlike/Infinite ne sont plus sautés lorsqu’ils arrivent presque en même temps, les tirages Hard comptent pour les 100 tirages nécessaires au chat et les amis ayant tiré dans les 5 dernières minutes apparaissent en ligne plutôt qu’AFK", "🖼️ Les photos de profil ne deviennent plus brièvement une lettre après un changement de pseudo ou pendant l’actualisation du profil", "🌌 Finitions visuelles : les bannières Lucky Dice et Neon Horizon bouclent correctement et la lueur de Milky Way et d’autres skins ne se termine plus par une ligne nette", "📊 Stats et exports : le nombre de nombres différents ne peut plus dépasser le total de tirages, la chance utilise la vraie valeur attendue, les tirages du jour précisent qui est compté et les exports fonctionnent sur davantage d’appareils sans inclure la clé du compte"] },
-    { id: '2026-11-17-speed', date: 'Nov 17, 2026', en: ['⚡ Two new roll speed levels in the Shop: level 6 (3.6 seconds between rolls, 150,000 coins) and level 7 (3.2 seconds, 400,000 coins)'], fr: ['⚡ Deux nouveaux niveaux de vitesse de tirage dans la Boutique : niveau 6 (3,6 secondes entre les tirages, 150 000 pièces) et niveau 7 (3,2 secondes, 400 000 pièces)'] },
-    { id: '2026-11-16-safety', date: 'Nov 16, 2026', en: ['🛡️ Safer chats: a private message can be edited for 5 minutes, like the global chat, and a message deleted by its sender can still be reported'], fr: ['🛡️ Chats plus sûrs : un message privé peut être modifié pendant 5 minutes, comme dans le chat global, et un message supprimé par son auteur peut toujours être signalé'] },
+    // Bugs de la boîte du 2026-11-18 (57 rapports ouverts), plus l'erreur 405 de Jonah FR (Sacha).
+    { id: '2026-11-18-bugs', date: 'Nov 18, 2026', en: ["🛟 Fixed: a connection error could give a guest player a brand-new empty player, or sign a Google player out (\"Session expired\"). Now only a real refusal from our server does that (reported by DemonChasser22, conner32345 and Electroproton)", "🏫 Schools and big Wi-Fi networks: many more players can play from the same network before \"HTTP 429\" (reported by NeospartanOnYT and roan2), and the \"HTTP ERROR 405\" page some players saw is fixed (reported by Jonah FR)", "💬 Chat: replies show the quoted player's name colour (reported by 101..101), Divine, Godlike and Infinite rolls are no longer skipped when two come close together (reported by JJJelly and Flowerrr), Hard mode rolls count toward the 100 rolls needed to chat (reported by I am monkey), and friends who rolled in the last 5 minutes show as online, not AFK (reported by DemonChasser22)", "🖼️ Profile pictures no longer turn into a letter after a rename or for a split second (reported by ruan and JJJelly). On iPad, the volume button no longer covers the ME tab (reported by Ratlord65). Friend roll alerts no longer repeat (reported by Tim the turt)", "🎰 Casino: Teddy Roulette can no longer get stuck on \"No game in progress\" (reported by Electroproton), the lever ball stays round (reported by JJJelly), Plinko's rules say how rare 1,000× is (about 1 ball in 16,384, reported by Vince), and the crypto chart says what each button shows (reported by Paulindustry)", "⚔️ Watching a friend's Hard mode duel no longer leaves you in Hard mode (reported by Light). When auto-roll stops, it now says why (reported by Hi i am myself)", "🎨 Preview profile banners in the Shop and in your banners (ideas by Jacksonw and PenguinX08). Lucky Dice and Neon Horizon banners loop smoothly (reported by Electroproton), and the glow of Milky Way and other skins no longer ends in a hard line (reported by deadshot44474)", "📊 Stats: \"different numbers\" can no longer be higher than your rolls, Luck is compared with the real expected value on your profile, \"rolls today\" says whose rolls it counts (reported by CoderGenius72), and exporting your rolls works on more devices and no longer puts your account key in the file (reported by coopa)"], fr: ["🛟 Corrigé : une erreur de connexion pouvait donner à un joueur invité un nouveau joueur vide, ou déconnecter un joueur Google (« Session expired »). Maintenant, seul un vrai refus de notre serveur fait ça (signalé par DemonChasser22, conner32345 et Electroproton)", "🏫 Écoles et grands réseaux Wi-Fi : beaucoup plus de joueurs peuvent jouer depuis le même réseau avant « HTTP 429 » (signalé par NeospartanOnYT et roan2), et la page « HTTP ERROR 405 » vue par certains joueurs est corrigée (signalé par Jonah FR)", "💬 Chat : les réponses montrent la couleur du pseudo cité (signalé par 101..101), les tirages Divine, Godlike et Infinite ne sont plus sautés quand deux arrivent presque en même temps (signalé par JJJelly et Flowerrr), les tirages du mode difficile comptent pour les 100 tirages qu'il faut pour écrire (signalé par I am monkey), et un ami qui a tiré dans les 5 dernières minutes est en ligne, pas AFK (signalé par DemonChasser22)", "🖼️ Les photos de profil ne se changent plus en lettre après un changement de pseudo ou pendant une fraction de seconde (signalé par ruan et JJJelly). Sur iPad, le bouton du son ne cache plus l'onglet MOI (signalé par Ratlord65). Les alertes de tirages des amis ne se répètent plus (signalé par Tim the turt)", "🎰 Casino : la Teddy Roulette ne peut plus rester bloquée sur « No game in progress » (signalé par Electroproton), la boule du levier reste ronde (signalé par JJJelly), les règles du Plinko disent à quel point le 1 000× est rare (environ 1 bille sur 16 384, signalé par Vince), et le graphique crypto dit ce que montre chaque bouton (signalé par Paulindustry)", "⚔️ Regarder le duel d'un ami en mode difficile ne te laisse plus en mode difficile (signalé par Light). Quand l'auto-roll s'arrête, il dit maintenant pourquoi (signalé par Hi i am myself)", "🎨 Aperçu des bannières de profil dans la boutique et dans tes bannières (idées de Jacksonw et PenguinX08). Les bannières Lucky Dice et Neon Horizon tournent sans coupure (signalé par Electroproton), et la lueur de Milky Way et d'autres skins ne finit plus en ligne nette (signalé par deadshot44474)", "📊 Stats : « nombres différents » ne peut plus dépasser tes tirages, la chance est comparée à la vraie valeur attendue sur ton profil, « tirages aujourd'hui » dit de qui sont les tirages comptés (signalé par CoderGenius72), et l'export de tes tirages marche sur plus d'appareils et ne met plus la clé de ton compte dans le fichier (signalé par coopa)"] },
+    // Niveaux de vitesse 6 et 7 (Sacha, 2026-11-17 : « 2 upgrades de speed, mais très cher »).
+    { id: '2026-11-17-speed', date: 'Nov 17, 2026', en: ['⚡ Two new roll speed levels in the Shop: level 6 (3.6 s between rolls, 150,000 coins) and level 7 (3.2 s, 400,000 coins). Shopaholic still only needs level 5'], fr: ['⚡ Deux nouveaux niveaux de vitesse dans la boutique : niveau 6 (3,6 s entre deux tirages, 150 000 pièces) et niveau 7 (3,2 s, 400 000 pièces). Shopaholic demande toujours le niveau 5'] },
+    // Audit de sécurité du 2026-11-16 (security-audit-2026-11-16.md) : les 3 premiers points.
+    { id: '2026-11-16-safety', date: 'Nov 16, 2026', en: ['🛡️ Safer chats: a private message can be edited for 5 minutes (like the global chat), and a message deleted by its sender can still be reported. The chat filter now catches links and phone numbers hidden with invisible or look-alike characters', '⚔️ Duels with a stake: a refunded stake is given back exactly once', '⚡ Profiles of players you never opened load without slowing down the rest of the game', '🔐 Accounts: changing your password asks for the current one and signs out your other devices. New in ⚙️ Settings, Danger zone: Sign out other devices', '⚔️ Duels: a player who is not ready and is rolling somewhere else sits the round out'], fr: ['🛡️ Chats plus sûrs : un message privé se modifie pendant 5 minutes (comme dans le chat global), et un message supprimé par son auteur peut encore être signalé. Le filtre du chat repère maintenant les liens et les numéros de téléphone cachés avec des caractères invisibles ou ressemblants', '⚔️ Duels avec mise : une mise remboursée est rendue une seule fois', '⚡ Les profils jamais ouverts se chargent sans ralentir le reste du jeu', '🔐 Comptes : changer de mot de passe demande l\'actuel et déconnecte tes autres appareils. Nouveau dans ⚙️ Réglages, zone sensible : Déconnecter les autres appareils', '⚔️ Duels : un joueur qui n\'est pas prêt et qui tire ailleurs passe son tour sur la manche'] },
     // Carte complète du Numberdex (Sacha, 2026-11-15 : 297 130 sur la carte, 423 203 au serveur).
     { id: '2026-11-15-dex-map', date: 'Nov 15, 2026', en: ['📖 Numberdex: the map now shows every number you have ever rolled, even very old rolls and rolls from your other devices, so it matches the server count'], fr: ['📖 Numberdex : la carte montre maintenant tous les nombres que tu as tirés, même les très vieux tirages et ceux de tes autres appareils, et elle correspond au compte du serveur'] },
     // Pack de badges n°1 (2026-11-15) : 1066, 3507 et Combo, idées de Theo123, JJJelly et cri cri 3.
@@ -4703,7 +4800,7 @@
         <div class="pill-row">${pills}${more > 0 ? `<span class="more">+${more} more</span>` : ''}</div>
         <div class="ep-big" style="display:inline-block;font-size:.85rem">${fmt(entry.s)} XP</div>
         ${runners.length ? `<div class="today-podium">${runners.map((r, i) => { const b = analysis(r.n); return `<div class="today-podium-row" data-number="${r.n}" data-owner="${esc(r.name)}" data-caption="${esc(`Today's #${i + 2} · ${r.name}`)}"><span>${['🥈', '🥉'][i]}</span><a class="player-link" href="${profileHref(r.name)}" data-no-i18n>${esc(r.name)}</a>${r.me ? ' <span class="muted">(you)</span>' : ''}<span class="num-card sm" data-tier="${b.tier}">${b.str}</span><span class="mono">${compact(r.s)} XP</span></div>`; }).join('')}</div>` : ''}
-        <div class="feature-meta" style="margin-bottom:0">${plural(rollsToday, 'roll')} today</div>
+        <div class="feature-meta" style="margin-bottom:0">${plural(rollsToday, 'roll')} today by everyone</div>${/* CoderGenius72 (2026-11-18) : le compte de tous les joueurs du jour UTC (api/leaderboard.js, rolls:day), pas le sien */ ''}
       </div>`;
   }
 
@@ -4805,6 +4902,20 @@
     if (autoBadgeHit(a)) return true;
     lastStop = [autoStop(), autoStop2()].find(st => stopHit(st, a, fresh, record, day)) || null;
     return !!lastStop;
+  };
+  // Raison de l'arrêt en quelques mots, pour le résumé « pendant ton absence » et le titre de l'onglet (signalé par
+  // « Hi i am myself », 2026-11-18 : « stop at = none, Rare stopped my run ». Un Rare peut arrêter par un badge choisi,
+  // un nouveau badge, un record, le top 100 du jour ou un seuil d'XP, mais seule la rareté était écrite). null : arrêt sur
+  // la rareté ou un mauvais tirage, déjà écrits à côté. Mêmes mots que les choix de « stop on ».
+  const stopWhy = a => {
+    const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit);
+    if (b) return `🎯 ${b.emoji} ${b.label}`;
+    const st = lastStop || autoStop();
+    if (st === 'newbadge') return 'New badge';
+    if (st === 'newbest') return 'New best roll';
+    if (st === 'top100') return `Top 100 today (#${fmt(lastRank)})`;
+    if (st && st.startsWith('xp:')) return `${fmt(Number(st.slice(3)))} XP+`;
+    return null;
   };
   const stopToast = a => { const hit = autoBadgeHit(a), b = hit && Engine.byId.get(hit); if (b) return `🎯 Auto-roll stopped on ${b.emoji} ${b.label}: enjoy it!`; const st = lastStop || autoStop(); if (st === 'newbadge') return '✨ Auto-roll stopped on a new badge: enjoy it!'; if (st === 'newbest') return `🏆 Auto-roll stopped on your new best roll: ${fmt(a.total)} XP!`; if (st === 'top100') return `🏆 Auto-roll stopped: you're #${fmt(lastRank)} on today's leaderboard!`; return st.startsWith('xp:') ? `✨ Auto-roll stopped on ${fmt(a.total)} XP: enjoy it!` : st.startsWith('low:') ? `🗑️ Auto-roll stopped on ${cap(a.tier)}: what a roll!` : `✨ Auto-roll stopped on ${cap(a.tier)}: enjoy it!`; };
   // Un choix par mode (idée d'ElectroX, 2026-11-07) : autoStop pour Normal, hAutoStop pour Hard. Le premier passage en
@@ -5069,9 +5180,10 @@
     if (!BgRolls.worst || a.total < BgRolls.worst.a.total) BgRolls.worst = { n, a, t };
     if (document.hidden) document.title = `(${BgRolls.count}) ${BgRolls.title}`;
     if (autoStops(a, fresh, record, day)) {
-      stopSoloAuto(); BgRolls.stopped = { n, a, t };
+      const why = stopWhy(a);
+      stopSoloAuto(); BgRolls.stopped = { n, a, t, why };
       awaySave();
-      if (document.hidden) document.title = `✨ ${cap(a.tier)}! ${BgRolls.title}`;
+      if (document.hidden) document.title = `✨ ${cap(a.tier)}${why ? ` · ${window.RNGI18n.t(why)}` : ''}! ${BgRolls.title}`;
       else flushAway(); // sur une autre page, onglet visible : le joueur l'apprend tout de suite
       return true;
     }
@@ -5124,7 +5236,7 @@
   const AWAY_KEY = 'rng-away';
   function awaySave() {
     const { count, best, stopped, worst } = BgRolls;
-    try { localStorage.setItem(AWAY_KEY, JSON.stringify({ count, best: best && best.t, stopped: stopped && stopped.t, worst: worst && worst.t })); } catch (e) { /* stockage plein : le résumé en mémoire suffit */ }
+    try { localStorage.setItem(AWAY_KEY, JSON.stringify({ count, best: best && best.t, stopped: stopped && stopped.t, why: stopped && stopped.why, worst: worst && worst.t })); } catch (e) { /* stockage plein : le résumé en mémoire suffit */ }
   }
   function awayShow({ count, stopped, best, worst }) {
     try { localStorage.removeItem(AWAY_KEY); } catch (e) { /* idem */ }
@@ -5134,7 +5246,7 @@
     const top = [stopped, best].filter(Boolean).sort((x, y) => y.a.total - x.a.total)[0];
     const big = top && TIER_RANK[top.a.tier] >= TIER_RANK.mythic;
     const index = top ? Store.rolls.findIndex(r => r[2] === top.t) : -1;
-    toast(stopped ? `✨ ${plural(count, 'roll')} while you were away. Auto-roll stopped on ${stopped.a.str} (${cap(stopped.a.tier)}, ${fmt(stopped.a.total)} XP)${bestTxt}${worstTxt}`
+    toast(stopped ? `✨ ${plural(count, 'roll')} while you were away. Auto-roll stopped on ${stopped.a.str} (${cap(stopped.a.tier)}, ${fmt(stopped.a.total)} XP)${stopped.why ? ` · reason: ${stopped.why}` : ''}${bestTxt}${worstTxt}`
       : `🎲 ${plural(count, 'roll')} while you were away, all saved${bestTxt}${worstTxt}`, big ? 20000 : 8000, stopped || big ? 'achv' : undefined, index >= 0 ? () => openRollModal(index) : null);
   }
   // Page rechargée avant le retour du joueur : on retrouve les tirages par leur heure dans l'historique de l'appareil.
@@ -5161,7 +5273,9 @@
     try { saved = JSON.parse(localStorage.getItem(AWAY_KEY) || 'null'); } catch (e) { saved = null; }
     if (!saved || !saved.count) return;
     const find = t => { const r = t && Store.rolls.find(x => x[2] === t); return r ? { n: r[0], a: analysis(r[0]), t } : null; };
-    awayShow({ count: saved.count, stopped: find(saved.stopped), best: find(saved.best), worst: find(saved.worst) });
+    const stopped = find(saved.stopped);
+    if (stopped && typeof saved.why === 'string') stopped.why = saved.why;
+    awayShow({ count: saved.count, stopped, best: find(saved.best), worst: find(saved.worst) });
   }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) SoloAuto.shownAt = Date.now(); // retour sur l'onglet : on laisse voir l'écran avant le tirage suivant
@@ -5270,10 +5384,16 @@
       }
       RollGate.retries = 0;
       const wasGoogle = !!Store.player.google;
-      if (err.status === 403) {
+      // Comptes perdus pendant l'attaque du 2026-11-16 (DemonChasser22, conner32345 ; « session expired » 5 fois en 2 h
+      // pour Electroproton) : la page de vérification de Cloudflare répond 403 sans JSON, et tout 403 donnait au joueur
+      // invité un nouvel identifiant (l'ancien secret était écrasé, le compte devenait inaccessible) ou déconnectait le
+      // joueur Google. Seul notre serveur, qui dit explicitement que l'identifiant est à quelqu'un d'autre, le fait encore ;
+      // tout autre 403 est traité comme un problème de connexion.
+      const notMine = err.status === 403 && err.fromApi && (err.code === 'not_yours' || err.message === 'This player id belongs to someone else');
+      if (notMine) {
         clientEvt('id_reset');
         if (wasGoogle) Store.signOut(); else Store.resetIdentity();
-      }
+      } else if (err.status === 403) clientEvt('blocked_403');
       // Signalé par NeospartanOnYT (2026-11-14) : « it keeps saying wait for the reveal to finish ». Après les deux
       // essais ci-dessus, chaque 429 disait ce même message, quelle que soit sa cause. Maintenant : pause du compte
       // toujours là (wait) = ce compte tire déjà ailleurs (autre onglet, autre appareil, auto-roll) ; sans wait (limite
@@ -5283,7 +5403,7 @@
         buttons.forEach(b => { b.disabled = false; });
         toast(err.status === 429 ? (/^Your duel/.test(err.message || '') ? '⚔️ Your duel round is about to start: go back to it'
           : err.wait > 0 ? 'Your account is already rolling in another tab or on another device' : err.wait === 0 || !err.message ? 'Too fast, try again in a second' : err.message)
-          : wasGoogle ? 'Session expired: sign in with Google again to get your player back' : 'Player id reset, roll again', err.status === 429 ? 5000 : undefined);
+          : !notMine ? 'Connection problem: reload the page and roll again' : wasGoogle ? 'Session expired: sign in with Google again to get your player back' : 'Player id reset, roll again', err.status === 429 ? 5000 : undefined);
         return;
       }
       n = Engine.roll();
@@ -6068,7 +6188,7 @@
       <div class="page page-wide">
         <h1 class="page-title">Stats</h1>
         <div class="tiles">
-          <span id="st-rolls">${tile('Rolls', fmt(N), `<span class="st-today" data-tip="${esc('Rolls since midnight your time, on this device. The coin rate counts your rolls since 00:00 UTC instead, in Normal and Hard, in duels and on all your devices.')}">${fmt(st.today)} today</span>`)}</span>${/* CoderGenius72 (2026-11-14) : pourquoi ce nombre n'est pas celui du taux de pièces */ ''}
+          <span id="st-rolls">${tile('Rolls', fmt(N), `<span class="st-today" data-tip="${esc('Rolls since midnight your time, on this device, in this mode. The coin rate counts your rolls since 00:00 UTC instead, in Normal and Hard, in duels and on all your devices.')}">${fmt(st.today)} today</span>`)}</span>${/* CoderGenius72 (2026-11-14) : pourquoi ce nombre n'est pas celui du taux de pièces */ ''}
           <span id="st-life">${tile('Lifetime XP', compact(st.lifetime), `${fmt(st.lifetime / N)} XP per roll`)}</span>
           ${tile('Median roll', fmt(st.median) + ' XP', `typical: ${fmt(window.SCORE_STATS.median)} XP`)}
           ${tile('Luck', st.luck.toFixed(1), `avg percentile · expected ${expectedLuck.toFixed(1)}`)}
@@ -7080,7 +7200,7 @@
       if (t === 'banners') {
         const none = !st.banner;
         return `<div class="pf-inv-item${none ? ' on' : ''}" data-q="None plain"><span class="pst-ban pst-ban-none" aria-hidden="true"></span><b>⬜ No banner</b>${none ? '<span class="skin-state">Equipped</span>' : '<button type="button" class="btn small" data-skp-ban="none">Use</button>'}</div>`
-          + banners().map(b => item(b, `<span class="pst-ban">${bannerArt(b.id)}</span>`, st.banner === b.id, st.banner === b.id ? '<span class="skin-state">Equipped</span>' : `<button type="button" class="btn small" data-skp-ban="${b.id}">Use</button>`)).join('') + shopMore;
+          + banners().map(b => item(b, `<span class="pst-ban">${bannerArt(b.id)}</span>`, st.banner === b.id, `<span class="pf-inv-acts">${bannerPvBtn(b, 'data-skp-banpv')}${st.banner === b.id ? '<span class="skin-state">Equipped</span>' : `<button type="button" class="btn small" data-skp-ban="${b.id}">Use</button>`}</span>`)).join('') + shopMore; // ▶ Preview (PenguinX08, 2026-11-18)
       }
       if (t === 'sounds') {
         const cur = st.sound || 'classic';
@@ -7124,6 +7244,8 @@
         if (play) { previewSound(play.dataset.skpPlay); return; }
         const pv = e.target.closest('[data-skp-pv]');
         if (pv) { previewSkin(pv.dataset.skpPv, finLv(pv.dataset.skpPv), () => openSkinPicker(onDone, 'skins')); return; }
+        const bpv = e.target.closest('[data-skp-banpv]');
+        if (bpv) { previewBanner(bpv.dataset.skpBanpv, st.color, () => openSkinPicker(onDone, 'banners')); return; }
         // « More in the Shop » : la boutique ouverte sur l'onglet Profile (2026-11-15).
         if (e.target.closest('[data-skp-shop]')) { e.preventDefault(); Store.setSetting('shopTab', 'profile'); closeModal(); if (location.hash === '#/shop') renderShop(); else location.hash = '#/shop'; return; }
         const sty = e.target.closest('[data-skp-col],[data-skp-ban]');
@@ -7353,11 +7475,12 @@
 
   // Son profil comparé à un joueur moyen (idée de Jacksonw, 2026-11-14 : « instead of another player's stats, the average
   // stats compared to yours ») : pour chaque rareté, ses tirages et ce qu'en aurait un joueur moyen après autant de
-  // tirages (tirages × TIER_ODDS, la table du mode regardé, voir inMode), et sa chance face à 50. Rien ne part au serveur.
+  // tirages (tirages × TIER_ODDS, la table du mode regardé, voir inMode), et sa chance face à la moyenne du mode (SCORE_STATS.meanPct). Rien ne part au serveur.
   // N = tirages couverts par les raretés (p.tierN, voir api/profile.js) ; profil Hard ou ancien serveur : ses tirages.
   function expectedHTML(p) {
     const N = Number(p.tierN) || Number(p.rolls) || 0, odds = window.TIER_ODDS || {};
     if (!N) return '';
+    const meanPct = Number((window.SCORE_STATS || {}).meanPct) || 50;
     const expStr = v => (v >= 100 ? `≈ ${fmt(Math.round(v))}` : v >= 10 ? `≈ ${v.toFixed(0)}` : v >= 1 ? `≈ ${v.toFixed(1)}` : v >= 0.01 ? `≈ ${v.toFixed(2)}` : '< 0.01');
     let above = 0, rows = 0;
     const row = (label, have, exp, haveStr, expShown) => {
@@ -7367,7 +7490,9 @@
     };
     const tiers = ['infinite', 'godlike', 'divine', 'celestial', 'mythic', 'anomaly', 'epic', 'rare'].filter(t => odds[t] > 0);
     const body = [
-      p.luck == null ? '' : row('Luck (avg percentile)', p.luck, 50, p.luck.toFixed(1), '50.0'),
+      // Chance moyenne réelle du mode (Hard : 49,937), comme la tuile Luck des Stats, et non 50 en dur (2026-11-18 :
+      // les deux pages ne disaient pas la même chose).
+      p.luck == null ? '' : row('Luck (avg percentile)', p.luck, meanPct, p.luck.toFixed(1), meanPct.toFixed(1)),
       ...tiers.map(t => { const have = (p.tiers && p.tiers[t]) || 0, exp = odds[t] * N; return row(`${cap(t)} rolls`, have, exp, fmt(have), expStr(exp)); }),
     ].join('');
     return `
@@ -8372,7 +8497,7 @@
     teddy: { goal: 'Pull the confetti popper without making it go BOOM.', how: ['Press Start: one of the 6 chambers is loaded.', 'Every pull that just clicks raises your payout.', 'Cash out whenever you like. BOOM and you lose your bet.'], pays: ['The ladder shows what each click pays, up to 5.82× after 5 clicks.'], bets: BETS_STD },
     duck: { goal: 'Pick the rubber duck that wins the race.', how: ['Pick one of the 6 ducks, then press Race.', 'The ducks paddle to the finish line: the first one across wins.', 'If your duck wins, you win. If not, you lose your bet.'], pays: ['Sunny is the favourite: wins 30% of races and pays 3.23×.', 'Blaze is the long shot: wins 5% of races and pays 19.40×.', 'Every duck shows its chance and its payout.'], bets: BETS_STD },
     wheel: { goal: 'Spin the wheel and win its multiplier.', how: ['Pick your bet, then press Spin.', 'The big wheel stops on a multiplier: you get your bet × that number.', 'If it stops on the ★, the bonus wheel in the middle spins too.'], pays: ['The worst you can get is 0.7×: you never lose more than 30% of your bet.', 'Most spins give 0.7×. The bonus wheel pays from 1.5× to 250×.', '250× comes out about once every 2,000 spins. The list under the wheel shows every chance.', G_FRAC_HELP], bets: 'Bets from 1 to 1,000 coins.' },
-    plinko: { goal: 'Drop balls and see where they land.', how: ['Press Drop: the ball bounces down the pegs.', 'The slot it lands in is your multiplier.', 'Drop as many balls as you like, even lots at once.'], pays: ['Normal: the edges pay up to 33×, the middle pays less than your bet.', 'High risk: up to 1,000× on the edges, but the middle pays almost nothing.', G_FRAC_HELP], bets: 'Bets from 1 to 1,000 coins per ball, 100 at most in High risk.' },
+    plinko: { goal: 'Drop balls and see where they land.', how: ['Press Drop: the ball bounces down the pegs.', 'The slot it lands in is your multiplier.', 'Drop as many balls as you like, even lots at once.'], pays: ['Normal: the edges pay up to 33×, the middle pays less than your bet.', 'High risk: up to 1,000× on the edges (about 1 ball in 16,384), but the middle pays almost nothing.', G_FRAC_HELP], bets: 'Bets from 1 to 1,000 coins per ball, 100 at most in High risk.' },
     slots: { goal: 'Line up three of the same symbol.', how: ['Press Spin or pull the lever.', 'The three reels stop one after the other.'], pays: ['Three of a kind pays the most: 7 7 7 pays 250×.', 'Two 7s, two cherries or two lemons pay a little.', 'The full table is under the machine.'], bets: BETS_STD },
     roulette: { goal: 'Guess where the ball stops.', how: ['Pick a chip, then click the bets you want: you can place several.', 'Press Spin: the ball lands on a number from 0 to 36.'], pays: ['Red, Black, Even, Odd, 1–18 or 19–36 pays 2×.', 'A group of 12 numbers pays 3×.', 'A single number pays 36×. The green 0 only pays a bet on 0.'], bets: 'Up to 1,000 coins per spin in total.' },
     bj: { goal: 'Get closer to 21 than the dealer, without going over.', how: ['Cards 2 to 10 count their number, J Q K count 10, an Ace counts 1 or 11.', 'Hit to take a card, Stand to stop, Double to double your bet for one last card.', 'The dealer draws until 17 or more.'], pays: ['Win: 2×. Tie: your bet comes back.', 'Blackjack (21 with your first two cards): 2.5×.', 'Lucky bonuses: 7-7-7, or 21 with 5 cards or more.'], bets: BETS_STD },
@@ -9331,6 +9456,12 @@
     // Graphique en bougies, façon TradingView : bougies vertes / rouges, volume en bas, moyennes mobiles 20 et 50,
     // ligne du dernier prix, réticule qui donne l'ouverture, le haut, le bas et la clôture. Molette ou pincement : zoom.
     const TFS = [['5m', '5m'], ['15m', '15m'], ['1h', '1H'], ['6h', '6H'], ['1d', '1D']];
+    // Les boutons sont la taille d'une bougie, pas la durée montrée (signalé par Paulindustry, 2026-11-18 : « 5min,
+    // 15min… are really 1h, 6h, 1d »). 90 bougies à l'écran par défaut : 5m ≈ 7 h, 1D ≈ 90 jours. Une petite ligne sous le
+    // graphique le dit, et suit le bouton et le zoom.
+    const TF_SEC = { '5m': 300, '15m': 900, '1h': 3600, '6h': 21600, '1d': 86400 };
+    const TF_LONG = { '5m': '5 minutes', '15m': '15 minutes', '1h': '1 hour', '6h': '6 hours', '1d': '1 day' };
+    const tfSpan = (tf, n) => { const h = (TF_SEC[tf] * n) / 3600; return `each candle = ${TF_LONG[tf]} · shows ~${h < 48 ? `${Math.max(1, Math.round(h))} hours` : `${fmt(Math.round(h / 24))} days`}`; };
     const sma = (rows, n) => rows.map((_, i) => (i + 1 < n ? null : rows.slice(i + 1 - n, i + 1).reduce((x, r) => x + r[4], 0) / n));
     const pfmt = v => (v >= 1000 ? fmt(Math.round(v)) : v.toFixed(2));
     function drawCandles(cv, rows, o) {
@@ -9381,16 +9512,18 @@
     }
     const btcChart = () => `
       <div class="tv-bar">
-        <div class="tv-group">${TFS.map(([k, l]) => `<button class="tv-btn${Gamble.tf === k ? ' on' : ''}" data-tf="${k}">${l}</button>`).join('')}</div>
+        <div class="tv-group">${TFS.map(([k, l]) => `<button class="tv-btn${Gamble.tf === k ? ' on' : ''}" data-tf="${k}" title="Each candle = ${TF_LONG[k]}">${l}</button>`).join('')}</div>
         <div class="tv-group"><button class="tv-btn${Gamble.ind.ma ? ' on' : ''}" data-ind="ma" title="Moving averages 20 and 50">MA</button><button class="tv-btn${Gamble.ind.vol ? ' on' : ''}" data-ind="vol" title="Volume">Vol</button></div>
       </div>
       <div class="tv-ohlc mono" id="tv-ohlc"></div>
-      <div class="tv-wrap"><canvas class="tv-chart" id="tv-chart"></canvas><div class="tv-legend">${Gamble.ind.ma ? '<span style="color:#f5a623">MA 20</span><span style="color:#7b61ff">MA 50</span>' : ''}</div></div>`;
+      <div class="tv-wrap"><canvas class="tv-chart" id="tv-chart"></canvas><div class="tv-legend">${Gamble.ind.ma ? '<span style="color:#f5a623">MA 20</span><span style="color:#7b61ff">MA 50</span>' : ''}</div></div>
+      <div class="tv-span" id="tv-span"></div>`;
     const paintChart = () => {
       const cv = $('#tv-chart'), data = Gamble.cndl;
       if (!cv || !data || data.asset !== Gamble.asset || data.tf !== Gamble.tf) { if (cv) { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); } return; }
       const lines = ((Gamble.lev && Gamble.lev.positions) || []).filter(p => p.a === Gamble.asset).flatMap(p => [[p.entry, '#9ca3af', 'Entry'], [p.liq, '#ef5350', 'Liq.'], ...(p.sl ? [[p.sl, '#f59e0b', 'SL']] : []), ...(p.tp ? [[p.tp, '#26a69a', 'TP']] : [])]);
       const r = drawCandles(cv, data.rows, { lines, count: Gamble.zoom, ma: Gamble.ind.ma, vol: Gamble.ind.vol, tf: Gamble.tf, price: Gamble.btc && Gamble.btc.price, hover: Gamble.hover, hy: Gamble.hy });
+      const sp = $('#tv-span'); if (sp) sp.textContent = tfSpan(Gamble.tf, Math.max(20, Math.min(data.rows.length, Gamble.zoom)));
       const o = $('#tv-ohlc'); if (o && r) { const ch = ((r[4] - r[1]) / r[1]) * 100; o.innerHTML = `O <b>${pfmt(r[1])}</b> H <b>${pfmt(r[2])}</b> L <b>${pfmt(r[3])}</b> C <b class="${ch >= 0 ? 'up' : 'down'}">${pfmt(r[4])} (${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%)</b>`; }
     };
     const loadCandles = async () => {
@@ -9475,7 +9608,7 @@
       clearTimeout(Gamble.btcTimer);
       const box = $('#btc-body');
       if (!box || currentView !== 'gamble' || Gamble.tab !== 'btc' && !fetchNow) return;
-      if (fetchNow || !Gamble.btc || Gamble.btc.asset !== Gamble.asset) { try { Gamble.btc = await Online.request(`/api/shop?btc=1&asset=${Gamble.asset}&me=${Store.player.id}`); loadCandles(); if (Store.player.name) gamble('lever', { move: 'state' }).then(setLever).catch(() => {}); } catch (err) { if (!Gamble.btc) { box.innerHTML = '<div class="empty">The Bitcoin price is unavailable right now.</div>'; } } }
+      if (fetchNow || !Gamble.btc || Gamble.btc.asset !== Gamble.asset) { try { Gamble.btc = await Online.view('/api/shop', { view: 'btc', asset: Gamble.asset }); loadCandles(); if (Store.player.name) gamble('lever', { move: 'state' }).then(setLever).catch(() => {}); } catch (err) { if (!Gamble.btc) { box.innerHTML = '<div class="empty">The Bitcoin price is unavailable right now.</div>'; } } }
       Gamble.btcTimer = setTimeout(() => { if (currentView === 'gamble' && Gamble.tab === 'btc' && !document.hidden) drawBtc(true); else if (currentView === 'gamble') Gamble.btcTimer = setTimeout(() => drawBtc(true), 20000); }, 20000);
       const d = Gamble.btc;
       if (!d || !$('#btc-body')) return;
@@ -10504,7 +10637,13 @@
         else if (g.result === 'cash') { tdPop(g.pulls === 5 ? 'Phew! 🧸' : '', 'cash'); Sound.play('reveal', { small: 1 }); FX.celebrate(g.mult >= 2.9 ? 'epic' : 'uncommon', $('#td-scene')); }
         else if (extra.move === 'pull') { tdPop('click!', 'click'); Sound.play('click'); Sound.play('lock', { i: g.pulls + 1, soft: 1 }); }
         else tdPop('', '');
-      } catch (err) { fail(err); } finally { Gamble.busy = false; scene.classList.remove('pulling'); }
+      } catch (err) {
+        fail(err);
+        // signalé par Electroproton (2026-11-18) : après des clics en rafale, « Pull » et « Cash out » répondaient tous
+        // deux « No game in progress » jusqu'au rechargement. Le serveur est cohérent (verrou du porte-monnaie), c'est
+        // l'écran qui avait dérivé : on relit la vraie partie et on redessine, tant que Gamble.busy bloque les autres coups.
+        try { const s = await gamble('teddy', { move: 'state' }); if (currentView === 'gamble') drawTeddy(s.idle ? null : s); } catch (e) { /* réseau absent : le prochain clic réessaiera */ }
+      } finally { Gamble.busy = false; scene.classList.remove('pulling'); }
     };
     $('#td-go').addEventListener('click', () => { const g = Gamble.td; if (g && !g.done && !g.idle) teddyMove({ move: 'pull' }); else { $('#td-result').textContent = ''; teddyMove({ move: 'start', bet: Gamble.chip }); } });
     $('#td-cash').addEventListener('click', () => { const g = Gamble.td; if (g && !g.done && !g.idle && g.pulls) teddyMove({ move: 'cash' }); });
@@ -10824,10 +10963,12 @@
     const resume = async (game, apply) => { for (let k = 0; k < 2; k++) { try { const s = await gamble(game, { move: 'state' }); if (currentView === 'gamble') apply(s); return; } catch (err) { await new Promise(r => setTimeout(r, 500)); } } };
     (async () => {
       await resume('bj', h => drawHand(h));
-      await resume('mines', g => { if (!g.idle) { drawMines(g, { quiet: true }); mnWarmUp(); } else showCoins(g.coins); });
-      await resume('tower', g => { if (!g.idle) drawTower(g); });
-      await resume('teddy', g => { if (!g.idle) drawTeddy(g); });
-      await resume('flip', g => { if (!g.idle) drawFlip(g); });
+      // Les reprises arrivent l'une après l'autre, parfois après qu'on a déjà joué : une partie lancée ou finie entre-temps
+      // à l'écran est plus récente que l'état lu, on ne l'écrase pas (Teddy figé, signalé par Electroproton, 2026-11-18).
+      await resume('mines', g => { if (!g.idle && !Gamble.mn) { drawMines(g, { quiet: true }); mnWarmUp(); } else if (!Gamble.mn) showCoins(g.coins); });
+      await resume('tower', g => { if (!g.idle && !Gamble.tw) drawTower(g); });
+      await resume('teddy', g => { if (!g.idle && !Gamble.td) drawTeddy(g); });
+      await resume('flip', g => { if (!g.idle && !Gamble.cf) drawFlip(g); });
       await resume('crash', st => { if (!st.done) runCrash(st, true); else if (st.result === 'crash') endCrash(st); });
     })();
   }
@@ -11134,6 +11275,25 @@
     };
   }
 
+  // Aperçu d'une bannière (idées de Jacksonw et PenguinX08, 2026-11-18 : pas d'aperçu dans la boutique, et seulement
+  // « Use » dans l'inventaire) : l'en-tête du profil en petit (mêmes classes que renderProfile), avec son pseudo, sa
+  // couleur de pseudo et sa photo. back : ouvert depuis la fenêtre Change banner, un bouton ← Back la rouvre.
+  function previewBanner(id, color = null, back = null) {
+    const b = Shop.bannerById.get(id);
+    if (!b) return;
+    const name = Store.player.name || 'Your name';
+    openModal(`
+      <h2>${b.emoji} <span data-no-i18n>${esc(b.name)}</span></h2>
+      <p class="panel-note" style="margin:-.3rem 0 0">Preview · the top of your profile with this banner</p>
+      <section class="pf-hero has-pfb bpv-hero"><div class="pfb">${bannerArt(b.id, `${b.name} banner`)}</div>
+        <div class="pf-id"><div class="pf-name">${Avatars.html(name, 'av-lg')}<span>${Store.player.name ? ncName(name, color) : esc(name)}</span></div></div></section>
+      <div class="actions" style="justify-content:center">${back ? '<button class="btn" id="bpv-back" type="button">← Back</button>' : ''}<button class="btn" id="bpv-close" type="button">Close</button></div>`, m => {
+      m.querySelector('#bpv-close').addEventListener('click', closeModal);
+      const bk = m.querySelector('#bpv-back'); if (bk) bk.addEventListener('click', back);
+    });
+  }
+  const bannerPvBtn = (x, attr) => `<button type="button" class="btn ghost small" ${attr}="${x.id}">▶ Preview<span class="sr-only" data-no-i18n> ${esc(x.name)}</span></button>`;
+
   // Style du profil (2026-11-15) : couleurs de pseudo (idée de LoN) et bannières (idée de conner32345). Acheter, porter et
   // retirer passent par les actions « buystyle » et « style » de /api/shop ; le serveur vérifie la possession.
   function drawStyle(state) {
@@ -11147,11 +11307,13 @@
       <div class="skin-tile pst-tile${have ? ' owned' : ''}${on ? ' equipped' : ''}" data-have="${have ? 1 : 0}">
         ${look}
         <div class="skin-name"><b data-no-i18n>${x.emoji} ${esc(x.name)}${x.anim ? ' <i class="pst-anim" title="Animated">✨</i>' : ''}</b><span>${esc(x.desc)}</span>${ideaCredit(x)}${ownTag(Shop.STYLE_KINDS[kind].owners, x.id)}</div>
-        ${btn(kind, x, have, on)}
+        ${kind === 'banner' ? `<span class="pst-acts">${bannerPvBtn(x, 'data-style-pv')}${btn(kind, x, have, on)}</span>` : btn(kind, x, have, on)}${/* aperçu des bannières (Jacksonw, 2026-11-18) */ ''}
       </div>`;
     cg.innerHTML = Shop.NAME_COLORS.map(c => tile('color', c, `<div class="pst-look"><span class="pst-chat"><b data-no-i18n${ncAttrs(c.id)}>${esc(me)}</b><span class="pst-msg" aria-hidden="true">: gg!</span></span></div>`, mineC.includes(c.id), state.color === c.id)).join('');
     bg.innerHTML = Shop.BANNERS.map(b => tile('banner', b, `<div class="pst-ban">${bannerArt(b.id)}</div>`, mineB.includes(b.id), state.banner === b.id)).join('');
     const onClick = async ev => {
+      const pv = ev.target.closest('[data-style-pv]');
+      if (pv) { previewBanner(pv.dataset.stylePv, state.color); return; }
       const b = ev.target.closest('[data-style-buy],[data-style-use]');
       if (!b || b.disabled) return;
       const kind = b.dataset.kind, buy = !!b.dataset.styleBuy, id = b.dataset.styleBuy || b.dataset.styleUse;
@@ -12879,7 +13041,7 @@
       const box = $('#o-inbox');
       if (currentView !== 'owner' || !box) return;
       $('#o-count').textContent = `${data.total} received`;
-      todo.ideas = data.suggestions.filter(x => x.status === 'new').length; todo.decide = data.suggestions.filter(x => x.status === 'seen').length; badge('inbox', todo.ideas); drawTodo();
+      todo.ideas = data.suggestions.filter(x => inTab(x, 'new')).length; todo.decide = data.suggestions.filter(x => inTab(x, 'seen')).length; badge('inbox', todo.ideas); drawTodo();
       setTimeout(() => guest(data.readOnly), 0);
       Inbox.seen(Math.max(0, ...data.suggestions.map(x => x.t)));
       // Une suggestion par statut, rangée dans son onglet : à lire (nouvelle, ou le joueur a répondu), à décider (lue,
@@ -12903,24 +13065,29 @@
     // Après un tri (Plan, Added, Decline…), la suivante de la liste s'ouvre seule : on enchaîne sans chercher.
     const inboxState = { tab: Store.settings.inboxTab || '', q: '', kind: '', sort: 'new', open: '', limit: 50 };
     const replied = x => x.thread.length > 0 && x.thread[x.thread.length - 1].from === 'player';
+    // « À lire » (audit de sécurité du 2026-11-16, B7) : une réponse du joueur ne remet plus le statut à « new », elle pose
+    // x.unread. Une idée Planned, Added ou Not planned à laquelle le joueur a répondu est donc à lire ET reste dans son
+    // onglet ; une idée « seen » à lire quitte « To decide » le temps d'être lue, comme avant.
+    const isUnread = x => x.status !== 'withdrawn' && (x.status === 'new' || !!x.unread);
+    const inTab = (x, k) => (k === 'all' ? x.status !== 'withdrawn' : k === 'new' ? isUnread(x) : k === 'seen' ? x.status === 'seen' && !x.unread : x.status === k);
     const inboxList = tab => {
       const data = inboxData, q = inboxState.q.trim().toLowerCase();
       const list = data.suggestions
-        .filter(x => (tab === 'all' ? x.status !== 'withdrawn' : x.status === tab))
+        .filter(x => inTab(x, tab))
         .filter(x => !inboxState.kind || x.kind === inboxState.kind)
         .filter(x => !q || `${x.name} ${x.text} ${x.thread.map(m => m.text).join(' ')}`.toLowerCase().includes(q));
       const last = x => Math.max(x.t, ...x.thread.map(m => m.t || 0));
       return list.sort(inboxState.sort === 'old' ? (a, b) => a.t - b.t : (a, b) => last(b) - last(a));
     };
     const inboxTab = () => {
-      const data = inboxData, count = k => (k === 'all' ? data.suggestions.filter(x => x.status !== 'withdrawn').length : data.suggestions.filter(x => x.status === k).length);
+      const data = inboxData, count = k => data.suggestions.filter(x => inTab(x, k)).length;
       return INBOX_TABS.some(t => t[0] === inboxState.tab) ? inboxState.tab : count('new') ? 'new' : count('seen') ? 'seen' : 'planned';
     };
     const drawInboxList = () => {
       const box = $('#o-inbox'), data = inboxData;
       if (!box || !data) return;
       if (!data.suggestions.length) { box.innerHTML = '<div class="empty">No suggestion yet.</div>'; return; }
-      const count = k => (k === 'all' ? data.suggestions.filter(x => x.status !== 'withdrawn').length : data.suggestions.filter(x => x.status === k).length);
+      const count = k => data.suggestions.filter(x => inTab(x, k)).length;
       const tab = inboxTab(), list = inboxList(tab), shown = list.slice(0, inboxState.limit);
       const detail = x => `
           <div class="ib-detail">
@@ -12932,14 +13099,14 @@
             ${x.status === 'withdrawn' ? `<p class="panel-note">↩️ <span>Unsent by the player on</span> <span data-no-i18n>${suggDate(x.wdAt || x.t)}</span></p>` : `<div class="o-reply"><input class="input" maxlength="300" placeholder="${x.thread.length ? 'Reply in this conversation…' : 'Reply to the player (they can answer back)'}"><button class="btn" data-o="reply">Send reply</button></div>
             <div class="o-moves">
               ${Object.entries(MOVES).filter(([k]) => k !== x.status).map(([k, [e, l]]) => `<button class="btn${k === 'planned' || k === 'done' ? '' : ' ghost'} o-move" data-o="move" data-st="${k}">${e} ${l}</button>`).join('')}
-              ${x.status === 'new' ? '<button class="btn ghost" data-o="read">✓ Mark as read</button>' : '<button class="btn ghost" data-o="unread">↩ Not read</button>'}
+              ${isUnread(x) ? '<button class="btn ghost" data-o="read">✓ Mark as read</button>' : '<button class="btn ghost" data-o="unread">↩ Not read</button>'}
               ${x.kind !== 'bug' && !['declined', 'done'].includes(x.status) ? '<button class="btn ghost" data-o="pollAdd" title="Put this idea in the next Skin of the month vote (3 or 4 ideas)">🗳️ Add to skin vote</button>' : ''}
             </div>`}
           </div>`;
       const row = x => {
         const open = x.id === inboxState.open;
         return `
-        <div class="idea-row ib-row${x.status === 'new' ? ' unread' : ''}${open ? ' open' : ''}" data-id="${x.id}" data-status="${x.status}">
+        <div class="idea-row ib-row${isUnread(x) ? ' unread' : ''}${open ? ' open' : ''}" data-id="${x.id}" data-status="${x.status}">
           <button class="ib-line" data-o="toggle" aria-expanded="${open}">
             <span class="ib-kind" title="${x.kind === 'bug' ? 'Bug' : 'Idea'}">${x.kind === 'bug' ? '🐞' : '💡'}</span>
             <b class="ib-name">${esc(x.name)}</b>
@@ -12989,7 +13156,7 @@
         // L'une après l'autre : chaque réponse est la boîte entière, la dernière est la bonne.
         btn.disabled = true;
         const ids = [...$('#o-inbox').querySelectorAll('.idea-row.unread')].map(r => r.dataset.id);
-        ids.reduce((p, id, i) => p.then(() => Online.site('mark', { id, status: 'seen' })), Promise.resolve()).then(drawInbox).catch(() => { toast('Unavailable right now, try again'); btn.disabled = false; });
+        ids.reduce((p, id, i) => p.then(() => Online.site('mark', { id, read: true })), Promise.resolve()).then(drawInbox).catch(() => { toast('Unavailable right now, try again'); btn.disabled = false; });
         return;
       }
       if (btn && btn.dataset.o === 'more') { inboxState.limit += 50; drawInboxList(); return; }
@@ -13017,7 +13184,7 @@
           .catch(err => { btn.disabled = false; toast(err.message || 'Unavailable right now, try again', 4000); });
         return;
       }
-      if (btn.dataset.o === 'read' || btn.dataset.o === 'unread') { if (inboxTab() !== 'all') inboxState.open = nextOpen(row.dataset.id); act('mark', { id: row.dataset.id, status: btn.dataset.o === 'read' ? 'seen' : 'new' }); return; }
+      if (btn.dataset.o === 'read' || btn.dataset.o === 'unread') { if (inboxTab() !== 'all') inboxState.open = nextOpen(row.dataset.id); act('mark', { id: row.dataset.id, read: btn.dataset.o === 'read' }); return; }
       if (btn.dataset.o === 'move') { const id = row.dataset.id, nx = inboxTab() === 'all' ? id : nextOpen(id); inboxState.open = nx; act('mark', { id, status: btn.dataset.st }).then(() => toast(`Moved to ${INBOX_TABS.find(t => t[0] === btn.dataset.st)[2]}`)); return; }
       if (btn.dataset.o === 'delete') { if (confirm(window.RNGI18n.t('Delete this suggestion?'))) act('delete', { id: row.dataset.id }); } else if (row.querySelector('.o-reply input').value.trim()) act('mark', { id: row.dataset.id, reply: row.querySelector('.o-reply input').value }).then(() => toast('Reply sent')); else toast('Write a few words first');
     });
@@ -13541,7 +13708,7 @@
         input.disabled = d.blocked; input.placeholder = d.blocked ? 'You blocked this player' : 'Write a message…';
         dmLast = d; const rxCan = !d.blocked;
         paintNc(m.querySelector('#dm-who > span'), d.nc); // couleur du pseudo de l'ami (idée de LoN, 2026-11-15)
-        const html = d.messages.length ? d.messages.map(x => x.deleted ? `<p class="dm-msg dm-del ${x.me ? 'me' : 'them'}"><i class="dm-del-line">${deletedHTML(name, x.me, false)} · ${time(x.t)}</i></p>` : `<p class="dm-msg ${x.me ? 'me' : 'them'}" ${Rx.attrs('dm', x.t)}>${x.re ? ChatReply.quote(x.re, x.re.me ? Store.player.name || 'You' : name) : ''}${x.img ? dmImgHTML(x) : ''}${x.emo ? chatEmoteHTML(x.emo) : ''}${x.duel ? dmDuelHTML(x, name) : ''}${x.text ? `<span data-no-i18n>${esc(x.text)}</span>` : ''}${ChatTr.lineHTML(`dm:${name}:${x.t}`, x.text)}${Rx.row('dm', x.t, x.rx, rxCan)}<i>${time(x.t)}${x.edited ? ' · edited' : ''}${rxCan ? ` · ${Rx.addBtn('dm', x.t)} · <button class="dm-report" data-cr-reply="${x.t}" title="Reply to this message">Reply</button>` : ''}${x.me ? `${x.emo || x.duel ? '' : ` · <button class="dm-report" data-dm-edit="${x.t}" data-text="${esc(x.text)}" title="Edit this message">Edit</button>`} · <button class="dm-report" data-dm-unsend="${x.t}" title="Delete this message">Delete</button>` : `${ChatTr.can(x) ? ` · ${trBtnHTML(`dm:${name}:${x.t}`, x.text, `data-dm-tr="${x.t}"`)}` : ''} · <button class="dm-report" data-dm-report="${x.t}" title="Report this message to the creator of the game">Report</button>`}</i></p>`).join('') : '<div class="empty">No message yet. Say hi!</div>';
+        const html = d.messages.length ? d.messages.map(x => x.deleted ? `<p class="dm-msg dm-del ${x.me ? 'me' : 'them'}"><i class="dm-del-line">${deletedHTML(name, x.me, false)} · ${time(x.t)}${x.report ? ` · <button class="dm-report" data-dm-report="${x.t}" title="Report this message to the creator of the game">Report</button>` : ''}</i></p>` : `<p class="dm-msg ${x.me ? 'me' : 'them'}" ${Rx.attrs('dm', x.t)}>${x.re ? ChatReply.quote(x.re, x.re.me ? Store.player.name || 'You' : name) : ''}${x.img ? dmImgHTML(x) : ''}${x.emo ? chatEmoteHTML(x.emo) : ''}${x.duel ? dmDuelHTML(x, name) : ''}${x.text ? `<span data-no-i18n>${esc(x.text)}</span>` : ''}${ChatTr.lineHTML(`dm:${name}:${x.t}`, x.text)}${Rx.row('dm', x.t, x.rx, rxCan)}<i>${time(x.t)}${x.edited ? ' · edited' : ''}${rxCan ? ` · ${Rx.addBtn('dm', x.t)} · <button class="dm-report" data-cr-reply="${x.t}" title="Reply to this message">Reply</button>` : ''}${x.me ? `${!x.canEdit ? '' : ` · <button class="dm-report" data-dm-edit="${x.t}" data-text="${esc(x.text)}" title="Edit this message">Edit</button>`} · <button class="dm-report" data-dm-unsend="${x.t}" title="Delete this message">Delete</button>` : `${ChatTr.can(x) ? ` · ${trBtnHTML(`dm:${name}:${x.t}`, x.text, `data-dm-tr="${x.t}"`)}` : ''} · <button class="dm-report" data-dm-report="${x.t}" title="Report this message to the creator of the game">Report</button>`}</i></p>`).join('') : '<div class="empty">No message yet. Say hi!</div>';
         const them = d.messages.filter(x => !x.me).reduce((t, x) => Math.max(t, x.t), 0);
         if (lastThem !== null && them > lastThem) dmPing();
         lastThem = them;
@@ -13582,7 +13749,7 @@
         const pic = e.target.closest('.dm-img'); if (pic) { pic.classList.toggle('big'); return; }
         // Répondre / remonter au message cité (Jacksonw, 2026-11-15).
         { const j = e.target.closest('[data-cr-jump]'); if (j) { ChatReply.jump(list, j.dataset.crJump); return; } }
-        { const rp = e.target.closest('[data-cr-reply]'); if (rp) { const x = dmLast && dmLast.messages.find(y => String(y.t) === rp.dataset.crReply); if (x) setReply({ t: x.t, name: x.me ? Store.player.name || 'You' : name, text: ChatReply.text(x) }); return; } }
+        { const rp = e.target.closest('[data-cr-reply]'); if (rp) { const x = dmLast && dmLast.messages.find(y => String(y.t) === rp.dataset.crReply); if (x) setReply({ t: x.t, name: x.me ? Store.player.name || 'You' : name, nc: x.me ? dmLast.myNc : dmLast.nc, text: ChatReply.text(x) }); return; } }
         // 🌐 Traduire / masquer la traduction (Sacha, 2026-11-14) : voir ChatTr.
         const trh = e.target.closest('[data-tr-hide]'); if (trh) { ChatTr.hide(trh.dataset.trHide); if (dmLast) draw(dmLast); return; }
         const tr = e.target.closest('[data-dm-tr]');
@@ -13758,6 +13925,16 @@
     }
   }
 
+  // Mode d'avant le duel (applyRoom l'a changé pour noter les tirages du duel) : remis en quittant la salle, avec ce que
+  // switchMode remet à zéro (collection, XP du compte, interrupteur). Le mode normal se remet sans attendre (Mode.set
+  // n'a rien à charger) ; le difficile attend ses données, puis la page est redessinée dans le bon mode.
+  function restoreRoomMode(prev) {
+    const reset = () => { Collection.built = false; ServerLife.at = 0; ServerLife.xp = null; drawModeSwitch(); };
+    const done = Mode.set(prev);
+    reset();
+    if (prev === 'hard') done.then(ok => { if (ok && currentView !== 'room') { reset(); route(); } });
+  }
+
   function stopRoom() {
     clearTimeout(Room.timer);
     clearTimeout(Room.autoTimer);
@@ -13876,8 +14053,13 @@
     if (!!d.hard !== Mode.hard) {
       if (!Room.switching) {
         Room.switching = true;
+        // signalé par Light (2026-11-18) : regarder le duel Hard d'un ami faisait passer en Hard, même sans l'avoir
+        // débloqué, et rien ne ramenait au mode d'avant. On le retient ici ; route() le remet en quittant la salle.
+        const prev = Room.prevMode || Mode.name; Room.prevMode = prev;
         Mode.set(d.hard ? 'hard' : 'normal').then(ok => {
           Room.switching = false;
+          // parti de la salle pendant le chargement des données : on revient tout de suite au mode d'avant
+          if (currentView !== 'room') { if (ok && Mode.name !== prev) restoreRoomMode(prev); return; }
           if (!ok) { toast('Hard mode could not load: check your connection and try again'); location.hash = '#/duel'; return; }
           Collection.built = false; ServerLife.at = 0; ServerLife.xp = null; drawModeSwitch();
           toast(d.hard ? '🔥 Hard mode duel: switched to Hard mode' : 'Normal mode duel: switched to Normal mode');
@@ -15892,7 +16074,7 @@
       return;
     }
     if (op === 'msg-report') { reportMessage(b, () => Online.clan('report', { t: Number(b.dataset.t) })); return; }
-    if (op === 'msg-reply') { const x = clanChatLast && clanChatLast.messages.find(y => String(y.t) === b.dataset.t); if (x) clanSetReply({ t: x.t, name: x.me ? Store.player.name || 'You' : x.name || 'Player', text: ChatReply.text(x) }); return; }
+    if (op === 'msg-reply') { const x = clanChatLast && clanChatLast.messages.find(y => String(y.t) === b.dataset.t); if (x) clanSetReply({ t: x.t, name: x.me ? Store.player.name || 'You' : x.name || 'Player', nc: x.nc, text: ChatReply.text(x) }); return; }
     // 🌐 Traduire un message du clan (Sacha, 2026-11-14) : voir ChatTr.
     if (op === 'msg-tr') {
       const key = `cl:${b.dataset.t}`, x = clanChatLast && clanChatLast.messages.find(y => String(y.t) === b.dataset.t), redraw = () => { if (clanChatLast) drawClanChat(clanChatLast); };
@@ -15995,6 +16177,9 @@
     tip.hidden = true;
     setLastRoll(Store.rolls[Store.rolls.length - 1]); // Last Roll : hors de l'écran de tirage, le dernier nombre tiré
     const [key, ...rest] = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+    // Sortie d'un duel d'un autre mode (Light, 2026-11-18) : retour au mode d'avant. Pas vers une autre salle (revanche) :
+    // elle est du même mode, on ne bascule pas deux fois.
+    if (currentView === 'room' && Room.prevMode && key !== 'room') { const prev = Room.prevMode; Room.prevMode = null; if (prev !== Mode.name) restoreRoomMode(prev); }
     if (key !== 'chat') GChat.undock(); // quitté la page du grand chat : le panneau revient dans son coin (ouvert s'il l'était avant, Fwm 2026-11-12)
     // Lien mal formé (#/player/%E0) : decodeURIComponent levait une erreur et la page restait vide (audit de sécurité, 2026-11-13).
     const decodeSafe = s => { try { return decodeURIComponent(s); } catch (e) { return s; } };
@@ -16434,7 +16619,7 @@
     // Citation d'une réponse (idée de Niall, 2026-10-27) : un clic remonte à l'original s'il est encore chargé. Le serveur
     // n'envoie jamais le texte d'un message supprimé (« deleted message »).
     quoteHTML(re) {
-      return `<button type="button" class="gc-quote" data-gc-jump="${esc(re.id)}" title="Show the message"><span class="gc-quote-name" data-no-i18n>↩ ${esc(re.name)}</span>${re.gone ? '<span class="gc-quote-text gc-quote-gone">deleted message</span>' : re.hid ? '<span class="gc-quote-text gc-quote-gone">hidden player</span>' : `<span class="gc-quote-text" data-no-i18n>${esc(re.text)}</span>`}</button>`;
+      return `<button type="button" class="gc-quote" data-gc-jump="${esc(re.id)}" title="Show the message"><span class="gc-quote-name" data-no-i18n>↩ ${ncName(re.name, re.nc)}</span>${re.gone ? '<span class="gc-quote-text gc-quote-gone">deleted message</span>' : re.hid ? '<span class="gc-quote-text gc-quote-gone">hidden player</span>' : `<span class="gc-quote-text" data-no-i18n>${esc(re.text)}</span>`}</button>`;
     },
     // Épingler (le créateur seul, idée de Big Sexy, 2026-10-27).
     pinBtn(m, me) { return me.owner ? (this.pin && this.pin.id === m.id ? '<button data-gc="unpin">📌 Unpin</button>' : '<button data-gc="pin">📌 Pin</button>') : ''; },
@@ -16467,7 +16652,7 @@
       this.reply = r;
       const bar = this.el.querySelector('.gc-replying'); if (!bar) return;
       bar.hidden = !r;
-      bar.innerHTML = r ? `<span class="gc-replying-text"><span>Replying to</span> <b data-no-i18n>${esc(r.name)}</b> <span class="gc-quote-text" data-no-i18n>${esc(r.text)}</span></span><button type="button" class="gc-pin-x" data-gc-unreply aria-label="Cancel the reply" title="Cancel the reply">×</button>` : '';
+      bar.innerHTML = r ? `<span class="gc-replying-text"><span>Replying to</span> <b data-no-i18n>${ncName(r.name, r.nc)}</b> <span class="gc-quote-text" data-no-i18n>${esc(r.text)}</span></span><button type="button" class="gc-pin-x" data-gc-unreply aria-label="Cancel the reply" title="Cancel the reply">×</button>` : '';
       const input = this.el.querySelector('.gc-input');
       if (r && input && !matchMedia('(pointer: coarse)').matches) input.focus();
     },
@@ -16604,7 +16789,7 @@
       if (b.dataset.gc === 'google') { this.close(); openSettings(); return; }
       const id = b.closest('.gc-msg').dataset.id, t = s => (window.RNGI18n ? window.RNGI18n.t(s) : s);
       // Répondre (idée de Niall, 2026-10-27) : le bandeau montre à qui ; le serveur garde la référence.
-      if (b.dataset.gc === 'reply') { const m = this.msgs.find(x => x.id === id); if (m && !m.sys) this.setReply({ id, name: m.name, text: m.emo ? `🎭 ${emoteName(m.emo)}` : m.text }); return; }
+      if (b.dataset.gc === 'reply') { const m = this.msgs.find(x => x.id === id); if (m && !m.sys) this.setReply({ id, name: m.name, nc: m.nc, text: m.emo ? `🎭 ${emoteName(m.emo)}` : m.text }); return; }
       // 🌐 Traduire (Sacha, 2026-11-14) : sur l'appareil, sous le message, sans remplacer l'original (voir ChatTr).
       if (b.dataset.gc === 'translate') {
         const m = this.msgs.find(x => x.id === id), key = `gc:${id}`; this.menu = null;

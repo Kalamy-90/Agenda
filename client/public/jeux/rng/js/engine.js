@@ -304,6 +304,16 @@
     // Pack de badges du mois (2026-11-15, un seul recalcul des raretés pour tout le pack) : Theo123 (1066, l'année de la
     // bataille d'Hastings, comme 1969 pour la Lune), JJJelly (3507 = LOSE à l'envers sur une calculatrice, comme BEE et LOL).
     HASTINGS: '1066', LOSE: '3507',
+    // Pack de badges de la grosse mise à jour (2026-11-18, un seul recalcul des raretés) : AichiBros (1889, la tour
+    // Eiffel), MarkusL4VR (300, la partie parfaite au bowling ; 240 images par seconde), Kag (1248, chaque chiffre double
+    // le précédent), hazelfox (32767, le plus grand entier signé sur 16 bits), DemonChasser22 (2020, une vue parfaite),
+    // R77 (2016 n'importe où, l'âge d'or), conner32345 (1914 et 1918, début et fin de la Première Guerre mondiale),
+    // Electroproton (1929, la Grande Dépression), John Parkinson (037 = LEO et 0705 = SOLO à l'envers sur une
+    // calculatrice), MSLight (808 = BOB), deadshot44474 (800 se lit BOO, comme 8008 BOOB), CococoCUsingHardMode (17776
+    // n'importe où ; l'exact 17776 est un badge d'origine), mrmario2479 (6174, la constante de Kaprekar).
+    EIFFEL_TOWER: '1889', PERFECT_GAME: '300', FPS_240: '240', DOUBLING: '1248', INT16_MAX: '32767', GOOD_VISION: '2020',
+    GOLDEN_ERA_CONTAINS: '2016', GREAT_WAR: '1914', ARMISTICE: '1918', GREAT_DEPRESSION: '1929', LEO: '037', SOLO: '0705',
+    BOB: '808', BOO: '800', YEAR_17776: '17776', KAPREKAR: '6174',
     DEEP_VOID: '00', DEEP_VOID_THREE: '000', DEEP_VOID_FOUR: '0000', DEEP_VOID_FIVE: '00000',
     // Pack du mode difficile (2026-11-05, badges de tools/source/hard.json : jamais en mode normal). Aussie Haüs : 67676767
     // n'importe où ; kaz (par CococoC) : les tranches de Fibonacci de 7 à 9 chiffres (1123581, 11235813, 112358132).
@@ -348,6 +358,17 @@
     // Pack du mode difficile (2026-11-05) : Aussie Haüs (6767676767), CrazyMiner22 (2 147 483 647 = 2³¹ − 1, le plus grand
     // entier signé sur 32 bits), kaz par CococoC (1123581321, la tranche de Fibonacci à 10 chiffres).
     BRAINROT_TEN: ['6767676767'], INT32_MAX: ['2147483647'], FIB_EXACT_10: ['1123581321'],
+    // Pack de badges de la grosse mise à jour (2026-11-18) : les versions exactes, chacune dans la famille de son « contient »
+    // (seul le meilleur compte : rien ne baisse). MarkusL4VR (300), Kag (124816 = 1, 2, 4, 8, 16), DemonChasser22 (2020),
+    // mrmario2479 (6174), cri cri 5 (241421 : 1 + √2 = 2,41421…), Trial (109876 = 10, 9, 8, 7, 6 ; 2077 et 2099), G1ASS
+    // (3507, LOSE), IAmNotLucky (l'année en cours, à changer chaque 1er janvier avec CURRENT_YEAR), colt (143, « I love
+    // you » en nombre de lettres), JJJelly (366 jours d'une année bissextile), 101..101 (14 = hI à l'envers ; un « contient
+    // 14 » changerait la rareté de dizaines de milliers de nombres).
+    PERFECT_GAME_EXACT: ['300'], DOUBLING_EXACT: ['124816'], PERFECT_VISION: ['2020'], KAPREKAR_EXACT: ['6174'],
+    SILVER_RATIO_EXACT: ['241421'], COUNTDOWN_EXACT: ['109876'], YEAR_2077_EXACT: ['2077'], YEAR_2099_EXACT: ['2099'],
+    LOSE_EXACT: ['3507'], CURRENT_YEAR_EXACT: ['2026'], I_LOVE_YOU: ['143'], LEAP_YEAR: ['366'], HI_EXACT: ['14'],
+    // Mode difficile seulement (tools/source/hard.json, 2026-11-18) : jsandhardmode, la vitesse de la lumière en m/s.
+    SPEED_OF_LIGHT: ['299792458'],
   };
   const ENDS = {
     CLEAN: '0', CENTURY: '00', MILLENNIUM: '000', EPOCH: '0000', EON: '00000',
@@ -461,6 +482,16 @@
     POCKET_MIRROR: c => findPocketMirror(c.s) !== null,
     HEAVY: c => c.sum > 45,
     FEATHER: c => c.sum < 15,
+    // Idée de Trial (2026-11-13) : Super Light (somme des chiffres de 5 ou moins) et le miroir de Feather (moins de 15 sur
+    // 54 au plus : 40 ou plus), aussi courant que Feather ; Heavy (plus de 45) reste le plus rare des lourds.
+    SUPER_LIGHT: c => c.sum <= 5,
+    HEFTY: c => c.sum >= 40,
+    // Idée de Ipray2tripleT (2026-11-17) : un chiffre sur deux est 0 et les autres non (102030, 50607). Au moins deux
+    // zéros (4 chiffres et plus) : sinon 101, 202… ne seraient que des Orientation. 1 539 nombres en mode normal.
+    ISOLATION: c => c.L >= 4 && c.d.every((v, i) => (i % 2 === 1) === (v === 0)),
+    // Idée de cri cri 5 (2026-11-18) : les chiffres de 314159 (π) dans n'importe quel ordre, comme Countdown Shuffle.
+    // 360 nombres (6! / 2 : deux 1).
+    PI_SHUFFLE: c => c.L === 6 && [...c.s].sort().join('') === '113459',
     BLACKJACK: c => c.sum === 21,
     VOID: c => c.cnt[0] === 0,
     EVEN: c => c.n % 2 === 0,
@@ -567,6 +598,14 @@
     },
     HOPSCOTCH: c => findHop(c.s, c.distinct) !== null,
     DOUBLE_HOP: c => findDoubleHop(c.s, c.distinct) !== null,
+    // Mode difficile seulement (tools/source/hard.json, 2026-11-18) : le même chiffre une place sur deux 4 fois (Triple
+    // Hop, 7 chiffres au moins) et 5 fois (Quad Hop, 9 chiffres au moins), après Hopscotch et Double Hop. Idée de
+    // casmictechthing et de JJJelly (1282324292). Même famille : seul le plus long compte.
+    TRIPLE_HOP: c => findHopRun(c.s, c.distinct, 4) !== null,
+    QUAD_HOP: c => findHopRun(c.s, c.distinct, 5) !== null,
+    // Mode difficile seulement (2026-11-18) : idée de DemonChasser22, le même groupe de 2 ou 3 chiffres trois fois de
+    // suite (121212, 123123123). Un groupe d'un seul chiffre répété (111111) n'en est pas un : c'est Contiguous.
+    TRIPLE_ECHO: c => findTripleEcho(c.s) !== null,
     MINI_ECHO: c => findMiniEcho(c.s) !== null,
     RHYME: c => findRhyme(c.s) !== null,
 
@@ -707,6 +746,27 @@
     for (let i = 0; i + 4 < s.length; i++) if (s[i] === s[i + 2] && s[i] === s[i + 4]) return [i, i + 2, i + 4];
     return null;
   }
+  // Le même chiffre à i, i + 2, … (k fois) ; renvoie les positions (2026-11-18, Triple Hop et Quad Hop).
+  function findHopRun(s, distinct, k) {
+    if (s.length < 2 * k - 1 || distinct < 2) return null;
+    for (let i = 0; i + 2 * (k - 1) < s.length; i++) {
+      let ok = true;
+      for (let j = 1; j < k && ok; j++) if (s[i + 2 * j] !== s[i]) ok = false;
+      if (ok) return range(0, k).map(j => i + 2 * j);
+    }
+    return null;
+  }
+  // Un groupe de 2 ou 3 chiffres (pas tous pareils) écrit trois fois de suite ; renvoie [début, longueur du groupe].
+  function findTripleEcho(s) {
+    for (const len of [2, 3]) {
+      for (let i = 0; i + 3 * len <= s.length; i++) {
+        const g = s.slice(i, i + len);
+        if (g === g[0].repeat(len)) continue;
+        if (s.slice(i + len, i + 2 * len) === g && s.slice(i + 2 * len, i + 3 * len) === g) return [i, len];
+      }
+    }
+    return null;
+  }
   function findMiniEcho(s) {
     for (let i = 0; i + 4 <= s.length; i++) if (s.slice(i, i + 2) === s.slice(i + 2, i + 4)) return i;
     return null;
@@ -771,6 +831,8 @@
     NEIGHBORS: c => { for (let i = 1; i < c.L; i++) if (Math.abs(c.d[i] - c.d[i - 1]) === 1) return [[i - 1, i]]; return null; },
     HOPSCOTCH: c => [findHop(c.s, c.distinct)],
     DOUBLE_HOP: c => [findDoubleHop(c.s, c.distinct)],
+    TRIPLE_HOP: c => [findHopRun(c.s, c.distinct, 4)], QUAD_HOP: c => [findHopRun(c.s, c.distinct, 5)], // 2026-11-18
+    TRIPLE_ECHO: c => { const [i, len] = findTripleEcho(c.s); return [0, 1, 2].map(k => range(i + k * len, i + (k + 1) * len)); },
     MINI_ECHO: c => { const i = findMiniEcho(c.s); return [[i, i + 1], [i + 2, i + 3]]; },
     RHYME: c => findRhyme(c.s),
     DUALITY: c => digitsWhere(c, x => x > 0),
@@ -997,7 +1059,8 @@
     return v <= 0 ? '<0.001' : v.toFixed(3);
   }
 
-  const api = { createEngine, MAX_ROLL, HARD_MAX, HARD_CARD_TIERS, TIER_ORDER, badgeTier, formatPct };
+  // CARD_TIERS : lu par api/room.js pour la chance de chaque rareté (duel « First to a rarity », 2026-11-18).
+  const api = { createEngine, MAX_ROLL, HARD_MAX, CARD_TIERS, HARD_CARD_TIERS, TIER_ORDER, badgeTier, formatPct };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

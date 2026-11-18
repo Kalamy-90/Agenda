@@ -1147,9 +1147,27 @@
   // Le calque extérieur est posé au-dessus de la carte : pour qu'un objet semble passer derrière elle (une lune, un
   // arc de lumière), on le dessine en retirant le rectangle de la carte de la zone autorisée.
   // above : ne rien dessiner non plus sous la carte (là où s'affichent la rareté et le score après la révélation).
+  // Bord du bas fondu sur 24 px (signalé par deadshot44474, 2026-11-18 : la lueur et les rayons de Milky Way étaient
+  // coupés net 7 px sous la carte, comme dans les autres scènes qui passent above). Le clip d'un canvas ne sait pas
+  // fondre : on garde ce que la bande contenait déjà, on la vide, on y dessine, on efface la nouvelle couche en dégradé,
+  // puis on remet l'ancien contenu dessous (destination-over). Une seule petite bande copiée par appel.
+  const FADE_PX = 24, fadeBufs = new WeakMap();
   function behind(env, draw, above) {
     const { co, W, H, card } = env;
-    co.save(); co.beginPath(); co.rect(0, 0, W, above ? card.y + card.h + 7 : H); roundRect2(co, card.x, card.y, card.w, card.h, card.r); co.clip('evenodd'); draw(); co.restore();
+    const y0 = card.y + card.h + 4, y1 = Math.min(H, y0 + FADE_PX), k = co.canvas.width / W;
+    const by = Math.floor(y0 * k), bw = co.canvas.width, bh = Math.ceil(y1 * k) - by;
+    if (!above || bh <= 0 || !k) { co.save(); co.beginPath(); co.rect(0, 0, W, above ? card.y + card.h + 7 : H); roundRect2(co, card.x, card.y, card.w, card.h, card.r); co.clip('evenodd'); draw(); co.restore(); return; }
+    let buf = fadeBufs.get(co);
+    if (!buf || buf.width !== bw || buf.height !== bh) { buf = document.createElement('canvas'); buf.width = bw; buf.height = bh; fadeBufs.set(co, buf); }
+    const bc = buf.getContext('2d');
+    bc.clearRect(0, 0, bw, bh); bc.drawImage(co.canvas, 0, by, bw, bh, 0, 0, bw, bh);
+    co.save(); co.setTransform(1, 0, 0, 1, 0, 0); co.clearRect(0, by, bw, bh); co.restore();
+    co.save(); co.beginPath(); co.rect(0, 0, W, y1); roundRect2(co, card.x, card.y, card.w, card.h, card.r); co.clip('evenodd'); draw(); co.restore();
+    co.save(); co.setTransform(1, 0, 0, 1, 0, 0); co.globalAlpha = 1;
+    const g = co.createLinearGradient(0, by, 0, by + bh); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.45, 'rgba(0,0,0,.6)'); g.addColorStop(1, 'rgba(0,0,0,1)');
+    co.globalCompositeOperation = 'destination-out'; co.fillStyle = g; co.fillRect(0, by, bw, bh);
+    co.globalCompositeOperation = 'destination-over'; co.drawImage(buf, 0, by);
+    co.restore();
   }
   // Rectangle arrondi ajouté au tracé en cours (roundRect en ouvre un nouveau).
   function roundRect2(c, x, y, w, h, r) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
@@ -3189,7 +3207,8 @@
         flashes.run(dt, (f, k) => { dot(co, '#e0e7ff', f.x, f.y, f.s * (.4 + k), (1 - k) * .9); dot(co, '#ffffff', f.x, f.y, f.s * 1.6 * (1 - k), (1 - k) * .7, 1.5); dot(co, '#ffffff', f.x, f.y, 1.5, (1 - k) * .7, f.s * 1.6 * (1 - k)); });
         // étoiles filantes : d'un point d'un bras jusqu'au haut du chiffre
         shooters.run(dt, (s, k) => { const e = outCubic(k), x = lerp(s.x0, s.x1, e), y = lerp(s.y0, s.y1, e); tail(co, '#e0e7ff', x - (s.x1 - s.x0) * .18, y - (s.y1 - s.y0) * .18, x, y, 2, 1 - k * .5); dot(co, '#ffffff', x, y, 5, 1 - k * .3); });
-        rings.run(dt, (r, k) => { const e = outCubic(k); co.globalAlpha = (1 - k) * .8; co.strokeStyle = dark ? '#c7d2fe' : '#6366f1'; co.lineWidth = 1 + 2.5 * (1 - k); co.beginPath(); co.ellipse(cx, cy, card.w * .55 + R * .6 * e, (card.w * .55 + R * .6 * e) * TILT, 0, 0, TAU); co.stroke(); });
+        // anneaux gardés dans le calque (deadshot44474, 2026-11-18) : sur une carte large, ils sortaient par les côtés
+        rings.run(dt, (r, k) => { const e = outCubic(k), rr = Math.min(card.w * .55 + R * .6 * e, env.W / 2 - 24, (env.H / 2 - 24) / TILT); co.globalAlpha = (1 - k) * .8; co.strokeStyle = dark ? '#c7d2fe' : '#6366f1'; co.lineWidth = 1 + 2.5 * (1 - k); co.beginPath(); co.ellipse(cx, cy, rr, rr * TILT, 0, 0, TAU); co.stroke(); });
         sparks.step(dt);
         sparks.each((s, k) => dot(co, s.c, s.x, s.y, s.size, 1 - k));
         co.globalAlpha = 1; co.globalCompositeOperation = 'source-over';
@@ -14149,7 +14168,7 @@
     const { ci, co, card, q, dark } = env;
     const H = card.h, cx = card.x + card.w / 2, cy = card.y + H / 2, em = emOf(env);
     const trail = [], puffs = particles(), smoke = particles(), colors = particles(), pending = [];
-    let t = 0, build = 0, x = card.x - em, y = card.y - em * .42, tx = x, mode = 0, mt = 0, ang = 0, prevX = x, prevY = y, smokeOn = 0;
+    let t = 0, build = 0, bv = 0, x = card.x - em, y = card.y - em * .42, tx = x, mode = 0, mt = 0, ang = 0, prevX = x, prevY = y, smokeOn = 0;
     const later = (dt, fn) => pending.push({ at: t + dt, fn });
     const plane = (x, y, a, s) => {
       co.save(); co.translate(x, y); co.rotate(a);
@@ -14165,8 +14184,12 @@
         t = tt;
         for (let i = pending.length - 1; i >= 0; i--) if (t >= pending[i].at) { const f = pending[i].fn; pending.splice(i, 1); f(); }
         prevX = x; prevY = y;
+        // Le tangage d'avant le dernier chiffre monte et retombe en douceur (signalé par casmicgraything, 2026-11-08 :
+        // « plane skin tweaks at the last number ») : build passait de 1 à 0 d'une image à l'autre au dernier chiffre,
+        // l'avion sautait de quelques pixels et sa traînée raccourcissait et maigrissait d'un coup. bv suit build.
+        bv += (build - bv) * Math.min(1, dt * 4);
         const yTop = card.y - em * .42;
-        if (mode === 0) { const nx = l1Next(env); if (nx) tx = nx.x; x += (tx - x) * Math.min(1, dt * 3); y = yTop + Math.sin(t * 3) * em * .05 + (build ? Math.sin(t * 9) * em * .07 : 0); }
+        if (mode === 0) { const nx = l1Next(env); if (nx) tx = nx.x; x += (tx - x) * Math.min(1, dt * 3); y = yTop + Math.sin(t * 3) * em * .05 + Math.sin(t * 9) * em * .07 * bv; }
         else if (mode === 1) { mt += dt; x += H * 4 * dt; y = yTop - mt * H * .4; } // il file
         else if (mode === 2) { mt += dt; const u = Math.min(1, mt / 2.6), a = -Math.PI / 2 + u * TAU * 1.0, rx = card.w / 2 + em * .9, ry = H / 2 + em * .55; x = cx + Math.cos(a) * rx; y = cy + Math.sin(a) * ry; if (u >= 1) { mode = 1; mt = 0; } } // la boucle
         else if (mode === 3) { mt += dt; x += H * 1.2 * dt; y += H * (.1 + mt * .5) * dt; if (Math.random() < dt * 14) smoke.add({ x: x - em * .2, y, vx: -10, vy: -8, max: 1.4, r: em * rnd(.1, .2) }); } // il tousse et descend
@@ -14174,8 +14197,8 @@
         if (Math.abs(vx) + Math.abs(vy) > .2) ang += ((mode === 2 ? Math.atan2(vy, vx) : clamp(Math.atan2(vy, Math.max(Math.abs(vx), 2)) * (vx < 0 ? -1 : 1), -.45, .45)) - ang) * Math.min(1, dt * 10);
         const flip = mode === 0 && vx < -.3;
         trail.push({ x: x - Math.cos(ang) * em * .3 * (flip ? -1 : 1), y: y - Math.sin(ang) * em * .3, t, c: smokeOn ? pick(['#ef4444', dark ? '#f8fafc' : '#cbd5e1', '#3b82f6']) : null });
-        while (trail.length && t - trail[0].t > (smokeOn ? 1.6 : .7 + build * .5)) trail.shift();
-        const drawTrail = () => { for (let i = 1; i < trail.length; i++) { const a = trail[i - 1], b = trail[i], k = (t - b.t) / (smokeOn ? 1.6 : .9); line(co, b.c || (dark ? '#f8fafc' : '#94a3b8'), a.x, a.y, b.x, b.y, (b.c ? 5 : 2 + build * 2) * (1 - k * .5), (b.c ? .8 : .6) * (1 - k)); } };
+        while (trail.length && t - trail[0].t > (smokeOn ? 1.6 : .7 + bv * .5)) trail.shift();
+        const drawTrail = () => { for (let i = 1; i < trail.length; i++) { const a = trail[i - 1], b = trail[i], k = (t - b.t) / (smokeOn ? 1.6 : .9); line(co, b.c || (dark ? '#f8fafc' : '#94a3b8'), a.x, a.y, b.x, b.y, (b.c ? 5 : 2 + bv * 2) * (1 - k * .5), (b.c ? .8 : .6) * (1 - k)); } };
         const s = em * .62;
         if (mode === 2 || mode === 3) behind(env, () => { drawTrail(); plane(x, y, ang, s); }, true);
         else { drawTrail(); co.save(); if (flip) { co.translate(x, y); co.scale(-1, 1); co.translate(-x, -y); } plane(x, y, flip ? -ang : ang, s); co.restore(); }

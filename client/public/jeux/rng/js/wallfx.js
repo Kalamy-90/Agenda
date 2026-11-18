@@ -5011,6 +5011,11 @@
   // Le départ de la saison de Maple → Snow : la première pose du fond dans cette page. Changer de fond puis revenir ne remet
   // pas l'automne ; recharger la page, si (demandé ainsi). mapleSkip : des minutes ajoutées, pour les films de vérification.
   let mapleT0 = 0, mapleSkip = 0;
+  // Saison gardée (idée de perry pinkleton, 2026-11-18 : « garder l'automne ou l'hiver pour aller avec mon skin ») :
+  // réglage du site (Store.settings.mapleHold), posé par setMapleHold. 'autumn' : l'érable plein, ses feuilles tombent ;
+  // 'winter' : branches nues, neige tombée et qui tombe, avant le soleil et la fonte. null : la saison avance.
+  let mapleHold = null;
+  const MAPLE_HOLD = { autumn: .5, winter: 26 };
   // La saison selon les minutes passées sur la page : a le feuillage (1 plein, 0 nu), w l'hiver (ciel gris, neige qui
   // tombe), d l'épaisseur de neige au sol, s le soleil (le ciel se dégage, la neige se met à fondre un peu). Plafonnée :
   // après ~38 minutes, plus rien ne change.
@@ -5033,7 +5038,7 @@
   SCENES.maplesnow = layer => {
     const R = Math.random;
     if (!mapleT0) mapleT0 = performance.now();
-    const minutes = () => Math.min(45, (performance.now() - mapleT0) / 60000 + mapleSkip);
+    const minutes = () => (MAPLE_HOLD[mapleHold] !== undefined ? MAPLE_HOLD[mapleHold] : Math.min(45, (performance.now() - mapleT0) / 60000 + mapleSkip));
     let G = {}, P = mapleSeason(minutes()), leaves = [], flakes = [], chunks = [], puffs = [], drops = [], gust = null;
     let shown = -1, shownAt = -9, calmKey = '', nextChunk = 6, nextDrop = 2, wind = 0, timer = 0;
     const els = [], put = putter(layer, 'wmp-fg', els);
@@ -5824,5 +5829,5 @@
   function roll(tier, n, rank) {
     if (cur && cur.s.alive() && cur.s.roll) { try { cur.s.roll(tier, n, rank); } catch (e) { /* jamais bloquant */ } }
   }
-  root.RNGWallFX = { mount, roll, has: id => !!SCENES[id], _cur: () => cur && cur.s }; // _cur : pour les films de vérification
+  root.RNGWallFX = { mount, roll, has: id => !!SCENES[id], _cur: () => cur && cur.s, setMapleHold: v => { mapleHold = MAPLE_HOLD[v] !== undefined ? v : null; } }; // _cur : pour les films de vérification
 })(window);

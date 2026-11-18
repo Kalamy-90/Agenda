@@ -143,9 +143,10 @@
     { id: 'w-anom5', group: 'rarity', emoji: '🌋', text: 'Roll 5 Anomaly or better', target: 5, reward: 300, value: c => atLeast(c, 'anomaly') },
     { id: 'w-epic15', group: 'rarity', emoji: '🟪', text: 'Roll 15 Epic or better', target: 15, reward: 350, value: c => atLeast(c, 'epic') },
     { id: 'w-myth2', group: 'rarity', emoji: '🔮', text: 'Roll 2 Mythic or better', target: 2, reward: 500, value: c => atLeast(c, 'mythic') },
-    { id: 'w-days3', group: 'days', emoji: '📅', text: 'Finish all daily quests on 3 days', target: 3, reward: 400, value: c => num(c.days) },
-    { id: 'w-days4', group: 'days', emoji: '📅', text: 'Finish all daily quests on 4 days', target: 4, reward: 550, value: c => num(c.days) },
-    { id: 'w-days5', group: 'days', emoji: '📅', text: 'Finish all daily quests on 5 days', target: 5, reward: 700, value: c => num(c.days) },
+    // Un jour compte à ALL_DONE_NEED quêtes sur 5 depuis le 2026-11-10 : le texte disait encore « all » (Paulindustry, 2026-11-14).
+    { id: 'w-days3', group: 'days', emoji: '📅', text: 'Finish 4 of your 5 daily quests on 3 days', target: 3, reward: 400, value: c => num(c.days) },
+    { id: 'w-days4', group: 'days', emoji: '📅', text: 'Finish 4 of your 5 daily quests on 4 days', target: 4, reward: 550, value: c => num(c.days) },
+    { id: 'w-days5', group: 'days', emoji: '📅', text: 'Finish 4 of your 5 daily quests on 5 days', target: 5, reward: 700, value: c => num(c.days) },
   ];
   const WEEK_GROUPS = ['rolls', 'rarity', 'days'];
   const ofWeek = week => WEEK_GROUPS.map(g => { const list = WEEK_POOL.filter(q => q.group === g); return list[hash(`${week}:week:${g}`) % list.length]; });

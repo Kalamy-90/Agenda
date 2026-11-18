@@ -735,11 +735,13 @@
       this.emit();
     },
 
+    // Sécurité (signalé avec l'export de coopa, 2026-11-18) : le fichier contenait player.secret, et quiconque l'avait
+    // pouvait prendre le compte. On ne garde que le pseudo (ni secret, ni identifiant) ; importJSON ne lit que les tirages.
     exportJSON() {
       return JSON.stringify({
         app: 'rng-infinite',
         exportedAt: new Date().toISOString(),
-        player: this.state.player,
+        player: { name: this.state.player.name || '' },
         rolls: this.state.rolls,
       });
     },
