@@ -937,14 +937,14 @@
   // Mises possibles pour un duel (0 = sans mise).
   const STAKES = [0, 50, 100, 250, 500, 1000];
 
-  // Vitesse du tirage : 5 niveaux achetés l'un après l'autre. Chaque niveau raccourcit toute la révélation en solo
-  // (chiffres, badges, fin de séquence) et, côté serveur, le délai entre deux tirages (8 s au départ, 4 s au niveau 5).
+  // Vitesse du tirage : 7 niveaux achetés l'un après l'autre. Chaque niveau raccourcit toute la révélation en solo
+  // (chiffres, badges, fin de séquence) et, côté serveur, le délai entre deux tirages (8 s au départ, 3,2 s au niveau 7).
   // La révélation reste toujours un peu plus longue que ce délai. Les duels gardent leur rythme commun, sauf contre des
   // bots avec un seul humain : ils suivent sa vitesse (idée de Lewis6767, 2026-10-28, voir paceOf dans api/room.js).
   // Finitions de skins (Sacha, 2026-11-09) : une matière posée sur un skin possédé, pour les joueurs qui ont déjà tout.
   // Foil, puis Gold, puis Prismatic, une à la fois et dans l'ordre ; purement visuel (aucune chance, aucune vitesse).
   const FINISHES = [{ lv: 1, id: 'foil', name: 'Foil', price: 10000 }, { lv: 2, id: 'gold', name: 'Gold', price: 50000 }, { lv: 3, id: 'prismatic', name: 'Prismatic', price: 200000 }];
-  const SPEED = { factors: [1, .9, .8, .7, .6, .5], prices: [1000, 2500, 6000, 15000, 40000] };
+  const SPEED = { factors: [1, .9, .8, .7, .6, .5, .45, .4], prices: [1000, 2500, 6000, 15000, 40000, 150000, 400000] };
   const speedLevel = v => Math.max(0, Math.min(SPEED.prices.length, Math.floor(Number(v) || 0)));
   const speedFactor = v => SPEED.factors[speedLevel(v)];
 

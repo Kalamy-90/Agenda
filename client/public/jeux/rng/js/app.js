@@ -10851,7 +10851,7 @@
     if (seg) seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; Store.setSetting('skipBadges', b.dataset.v); toast(b.dataset.v === 'on' ? 'Known badges will now be skipped' : 'Every badge plays its full reveal again'); drawSkip(); };
   }
 
-  // Vitesse du tirage : cinq niveaux achetés l'un après l'autre (js/shop.js). Le serveur raccourcit d'autant le délai
+  // Vitesse du tirage : sept niveaux achetés l'un après l'autre (js/shop.js). Le serveur raccourcit d'autant le délai
   // entre deux tirages ; la durée affichée est celle d'un tirage sans badge, au réglage d'animation « normal ».
   // box / after : la même ligne dans les réglages (voir openSettings), qui se redessine elle-même après l'achat.
   function drawSpeed(state, box = $('#d-speed'), after = drawShop) {
