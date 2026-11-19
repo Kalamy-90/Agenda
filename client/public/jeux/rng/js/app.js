@@ -2917,6 +2917,9 @@
     btn.type = 'button'; btn.className = 'hm-qmore';
     const paint = () => {
       card.classList.toggle('hm-qopen', open);
+      // Le CSS suffit normalement, mais l'attribut hidden garantit le comportement sur iPad/Safari
+      // et après les rerenders du panneau de quêtes.
+      extra.forEach(el => { el.hidden = !open; });
       btn.setAttribute('aria-expanded', String(open));
       btn.innerHTML = `${open ? '▾' : '▸'} <span>${open ? 'Hide weekly quests' : 'Weekly quests, streak and chest'}</span>${!open && ready ? ` <b class="hm-qready">🎁 ${ready}</b>` : ''}`;
     };
