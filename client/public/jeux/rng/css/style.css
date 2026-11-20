@@ -210,6 +210,8 @@ a { color: inherit; }
 button { font: inherit; color: inherit; cursor: pointer; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .hidden { display: none !important; }
+/* L'attribut HTML hidden doit rester prioritaire sur les règles display des cartes de quêtes. */
+[hidden] { display: none !important; }
 .noscript { text-align: center; padding: 4rem 1rem; }
 
 /* ------------------------------------------------------------------ topbar */
