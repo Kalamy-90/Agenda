@@ -115,6 +115,10 @@
     // une corde dans l'atelier des lutins ; un lutin surgit d'en bas et la fait sauter pour révéler le chiffre. Tout
     // l'inverse de Christmas Morning (cadeaux sous le sapin, la nuit) et du fond Cozy Fireplace (cheminée en briques).
     // Charbon pour les mauvais tirages, bonbons puis étoiles d'or selon la rareté. 1 224 pièces (le soir du 24).
+    // Noël (idée d'Arlo, 2026-11-17 : « un bonhomme de neige lance des boules de neige sur tes chiffres et fond au
+    // dernier » ; première vague de skins de joueurs, 2026-11-22). Limité comme les autres skins de Noël (jusqu'au
+    // 26 décembre, jamais dans une caisse). id « snowpal » : « snowman » est une émote de la Winter Road. 1 225 pièces (le 25/12).
+    { id: 'snowpal', name: 'Snowman', emoji: '☃️', price: 1225, idea: 'Arlo', added: '2026-11-22', desc: 'A snowman throws a snowball at every digit and it splats to reveal your number in packed snow; great rolls start a snowball fight, Mythic rolls send his top hat flying, and bad rolls make him melt into a puddle · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     { id: 'stocking', name: 'Christmas Stocking', emoji: '🧦', price: 1224, idea: 'Kj13', added: '2026-11-12', desc: 'A stocking hangs over every digit in the elves\' workshop, and an elf jumps up to knock each one off; bad rolls get coal, rare rolls candy and gold stars · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Idée d'un joueur (2026-10-14) : un skin pas cher, que de la mayonnaise et des flacons qui en giclent.
     { id: 'mayo', name: 'Mayo', emoji: '🥫', price: 250, desc: 'Squeeze bottles, piped mayonnaise, splat' },
@@ -142,6 +146,10 @@
     { id: 'lab', name: 'Lab', emoji: '🧪', price: 3200, desc: 'Six test tubes of coloured liquid; every digit lights up in its tube with a glassy clink, then fizzes', idea: 'costoroll' },
     // Idée de JBearr12 (2026-10-21) : un vélo en wheelie traverse la carte, les chiffres apparaissent dans son sillage.
     { id: 'wheelie', name: 'Wheelie', emoji: '🚲', price: 1800, desc: 'A rider pulls a wheelie across the street, and every digit pops up in his wake', idea: 'JBearr12' },
+    // Première vague de skins de joueurs (Sacha, 2026-11-22). Idée de Tyklar (2026-11-10 : « une moto de cross qui saute
+    // plus haut selon le nombre »), avec KMC (2026-11-01 : la chute à la fin, sauf à partir de Mythic). Un cran au-dessus
+    // de Wheelie (la rue) : css/style.css (.skin-dirtjump), js/skinfx.js (SCENES.dirtjump).
+    { id: 'dirtjump', name: 'Dirt Jump', emoji: '🏍️', price: 1900, idea: 'Tyklar', with: ['KMC'], added: '2026-11-22', desc: 'Your digits are mud-splattered race plates on a dirt track at dusk: a rider jumps a ramp onto every digit and slams it into the dirt; the better the roll, the bigger the final air, with a whip on Epic, a backflip on Mythic and a golden double backflip on Divine, and bad rolls end in a wipeout' },
     // Idée de PongonLOLZFan (2026-10-21) : un donut 3D en polygones (low poly). Identifiant « polydonut » : « donut » est
     // l'ancien skin remplacé par Slots (ALIASES).
     { id: 'polydonut', name: 'Polygon Donut', emoji: '🍩', price: 2600, desc: 'A low-poly frosted donut spins behind faceted digits, and sprinkles bounce out on the reveal', idea: 'PongonLOLZFan' },
@@ -432,6 +440,42 @@
     // refuse « not for sale ») ni visible dans la boutique tant que l'agent « event core » n'a pas ajouté winter: <étape>,
     // le gain et le verrou ; il retire alors hidden.
     { id: 'frostcrown', name: 'Frost Crown', emoji: '👑', price: 0, hidden: true, premium: true, added: '2026-11-12', desc: 'The final reward of the Winter Road: your digits are carved in clear ice and frost ferns grow over them as they land, while a crown of ice builds itself above your number, one spire per digit; Epic+ rolls set its gems alight, Mythic+ rolls raise it in a storm of diamond dust between great snowflakes, Divine+ rolls crown it with an aurora, and bad rolls crack it and make it drip' },
+    // ==== Vague de skins du 2026-11-22, lot A (idées de joueurs choisies par Sacha ; scènes dans js/skinfx.js) ====
+    // Idées de Gray alt (2026-11-02, 8 500 pièces : un soleil doré couvert par une lune, un anneau de lumière, l'éclair
+    // blanc puis l'onde de choc dorée quand la lune vole en éclats), d'Idkwhatnamemyself (2026-11-08 : une lune de sang,
+    // puis une grande lune) et de casmicgraything (2026-11-08 : les phases de la lune pendant le tirage ; une fusée se pose
+    // sur la lune ; la lune qui éclate sur un fromage, « Cheese. »). Legendary : css/premium.css (.skin-solareclipse).
+    { id: 'solareclipse', name: 'Solar Eclipse', emoji: '🌑', price: 8500, premium: true, added: '2026-11-22', idea: 'Gray alt', with: ['Idkwhatnamemyself', 'casmicgraything'], desc: 'A dark moon crosses a golden sun one digit at a time while your digits wax like the moon; the number lands in totality with a diamond ring flash, Mythic rolls turn the moon blood red until it shatters in a golden shockwave, and Divine rolls raise a giant moon' },
+    // Idée de Niall (2026-11-14) : « a fully lava skin but water flows onto the lava, turning into obsidian and slowly
+    // reveals the numbers ». Pas HellBorn (pierre noire fendue) ni Obsidian (verre taillé) : un bain de lave vivante, de
+    // l'eau qui tombe, de la vapeur, et chaque chiffre qui fige en obsidienne.
+    { id: 'lavaobs', name: 'Lava & Obsidian', emoji: '🌋', price: 2400, added: '2026-11-22', idea: 'Niall', desc: 'Your digits float molten in a pool of lava until water pours onto each one and cools it into black obsidian in a hiss of steam; bad rolls just crust over and smoke, and Mythic rolls bring a crashing wave and rainbow obsidian' },
+    // Idées de Yooooooooo (2026-11-06 : une graine qui pousse à chaque tirage ; une rose dès Mythic, un arbre en Godlike ou
+    // Infinite) et de Coolbeans (2026-11-06 : une fleur sur chaque chiffre, qui meurt sur un Trash et grandit avec la rareté).
+    { id: 'bloom', name: 'Bloom', emoji: '🌷', price: 2000, added: '2026-11-22', idea: 'Yooooooooo', with: ['Coolbeans'], desc: 'A seed sprouts into every digit and a flower opens on top; bad rolls wilt, better rolls grow bigger blooms, Mythic rolls turn them into roses, and Godlike rolls grow a whole tree' },
+    // Idées de casmicgraything (2026-11-05 : un cadenas par chiffre, une porte enchaînée ; les chaînes tombent sur un Mythic,
+    // la porte s'ouvre sur une clé d'or en Divine) et de casmictechthing (2026-11-05 : un pavé numérique à gauche, une touche
+    // par chiffre, « approved » dès Mythic et « denied » en dessous). Son bonus « R U DUM- » n'est pas repris (pas d'insulte).
+    { id: 'vault', name: 'Vault', emoji: '🔐', price: 2400, added: '2026-11-22', idea: 'casmicgraything', with: ['casmictechthing'], desc: 'A steel vault door: the keypad beeps and a padlock drops off every digit; below Mythic the vault says DENIED, Mythic rolls get ACCESS GRANTED as the chains fall, and Divine rolls swing it open on a golden key' },
+    // Idées de hay (2026-11-05 : six juges qui lèvent leurs notes), de perry pinkleton (2026-11-13 : des pancartes de 0 à 9
+    // et un trophée sur un bon tirage) et de costoroll (2026-11-06 : six buzzers rouges qui s'enfoncent à chaque chiffre,
+    // tous dorés dès Mythic). Aucun nom d'émission. Pas Stage (rideau, projecteurs) : un jury.
+    { id: 'talent', name: 'Talent Show', emoji: '🏆', price: 2200, added: '2026-11-22', idea: 'hay', with: ['perry pinkleton', 'costoroll'], desc: 'Six judges raise their score cards, one digit each, and slam their buzzers; bad rolls get buzzed out, and Mythic rolls hit the golden buzzer for a trophy and a shower of gold' },
+    // ==== Vague de skins du 2026-11-22 (idées de joueurs approuvées par Sacha ; scènes dans js/skinfx.js) ====
+    // Idée de whywhywaylon (2026-10-29 : une tablette de pierre gravée assortie au fond Pyramids) et de Monokromati
+    // (2026-11-09 : un pharaon marche derrière le tirage et fait bâtir une pyramide par ses ouvriers dès Mythic).
+    { id: 'pharaoh', name: "Pharaoh's Tablet", emoji: '🏺', price: 2200, added: '2026-11-22', idea: 'whywhywaylon', with: ['Monokromati'], desc: 'Every digit is chiselled into a sandstone tablet inside a royal cartouche while a pharaoh walks along the top; Mythic rolls inlay the digits with gold as his workers raise a pyramid behind your number' },
+    // Idées de casmicgraything (2026-11-06 : des engrenages), d'Alt (2026-11-05 : une usine et sa vapeur) et de xenon
+    // (2026-11-07 : des presses hydrauliques, des chiffres en feu dès Mythic), fusionnées.
+    { id: 'steamworks', name: 'Steamworks', emoji: '⚙️', price: 2400, added: '2026-11-22', idea: 'casmicgraything', with: ['Alt', 'xenon'], desc: 'Brass gears turn to set every digit, then a hydraulic press stamps it into its brass plate in a burst of sparks and steam; Mythic rolls come out red-hot' },
+    // Idée de xenon (2026-11-14 : l'écran bleu des plantages, la tête triste sourit dès Mythic) et de Blessed Gambler
+    // (2026-11-06 : un skin glitch, tout bugue dès Divine). Notre écran à nous : aucun logo, aucun texte d'un vrai système.
+    { id: 'errorscreen', name: 'Error Screen', emoji: '🖥️', price: 1500, added: '2026-11-22', idea: 'xenon', with: ['Blessed Gambler'], desc: 'A blue crash screen where every digit glitches in through torn scanlines; Mythic rolls turn the sad face into a smile with SYSTEM RESTORED, and Divine rolls make the whole screen glitch' },
+    // Idée de Ravadvar2 (2026-11-16) : « half fire half ice ».
+    { id: 'fireice', name: 'Fire & Ice', emoji: '🔥', price: 2000, added: '2026-11-22', idea: 'Ravadvar2', desc: 'The card is split down the middle: digits drip in as molten fire on one side and freeze solid on the other, with steam on the seam; Mythic rolls crash the two halves together in a burst of steam' },
+    // Idée de Idkwhatnamemyself (2026-11-09) : des méduses qui forment le nombre avec leurs tentacules, et qui nagent
+    // partout dès Mythic.
+    { id: 'jellyfish', name: 'Jellyfish', emoji: '🪼', price: 2200, added: '2026-11-22', idea: 'Idkwhatnamemyself', desc: 'Glowing jellyfish curl their tentacles into every digit in the night sea, pulsing softly as they land; Mythic rolls send a swarm of jellyfish across your number' },
   ];
   SKINS.sort((a, b) => a.price - b.price); // boutique rangée du moins cher au plus cher (tri stable)
   // Skin du créateur : hors boutique, donné par le serveur au seul compte Owner (rubis et signature en béryl rouge).
@@ -515,7 +559,30 @@
     // de boutons). Doublon : même remboursement selon la rareté ; une clé Premium l'ouvre aussi (KEY_OPENS).
     { id: 'sounds', name: 'Sound Case', emoji: '🔊', price: 365, desc: 'A roll sound pack worth 300 to 800 coins', snd: true },
   ];
-  const caseById = new Map(CASES.map(c => [c.id, c]));
+  // Caisses mélangées (liste F3, 2026-11-22) : un lot de plusieurs genres, identifié « <genre>:<id> » (skins, walls,
+  // buttons, sounds, emotes, color, banner). Même règle que les autres caisses : tirage par le serveur (crypto), chances
+  // affichées, doublon remboursé selon la rareté, des pièces gagnées en jeu seulement. Jamais d'exclusif (route d'XP,
+  // Winter Road, succès), jamais d'objet caché. mix : la façon de remplir la caisse (mixPool plus bas).
+  //  - holiday (idée de jia jun, 2026-11-01, « limited time cases… holiday skins ») : les objets limités des événements
+  //    en cours (champ event + until encore à venir, et pas verrouillés par la Winter Road), poids 1 / prix. Elle n'existe
+  //    que pendant un événement ; un objet sort de la caisse le jour où il sort de la boutique. Valeur moyenne ≈ 1 100 à
+  //    1 200 selon la date (8 skins et 4 fonds de Noël, Thanksgiving jusqu'au 27, puis Hanoukka et Nouvel An) : 850 (≈ 0,74).
+  //  - mystery (idée de Paul, 2026-11-07) : un skin, un fond, un bouton, un pack de sons ou une émote. D'abord le genre
+  //    (MYSTERY_KINDS, chances fixes), puis le lot dans la caisse normale de ce genre (poids 1 / prix) : valeur moyenne ≈ 890,
+  //    caisse à 650 (≈ 0,73). SANS le « Hard mode
+  //    pass » de l'idée : le mode Hard s'ouvre seulement avec un tirage Divine ou mieux (décision de Sacha, 2026-11-22).
+  //  - style (idée de shadow2 Jr, 2026-11-16) : une couleur de pseudo ou une bannière de profil. Jamais une teinte du
+  //    personnel (NAME_COLOR_LIST est déjà filtrée par staffLike), jamais une bannière « fond d'écran » (gratuite avec le fond).
+  //    Valeur moyenne ≈ 8 000 (poids 1 / prix) : caisse à 6 000 (≈ 0,75).
+  // Les prix sont fixés par tools/test-api.mjs autour de 0,72 à 0,80 de la valeur moyenne, comme les autres caisses.
+  const MIX_CASES = [
+    { id: 'holiday', name: 'Holiday Case', emoji: '🎊', price: 850, mix: 'event', desc: 'A limited item of the events on right now: skins, wallpapers and more', idea: 'jia jun' },
+    { id: 'mystery', name: 'Mystery Crate', emoji: '❓', price: 650, mix: 'mystery', desc: 'A skin, a wallpaper, a button, a sound pack or an emote', idea: 'Paul' },
+    { id: 'style', name: 'Style Case', emoji: '🪪', price: 6000, mix: 'style', desc: 'A name colour or a profile banner worth 5,000 to 45,000 coins', idea: 'shadow2 Jr' },
+  ];
+  // Mystery Crate : chance de chaque genre (somme = 1) ; dans le genre, les mêmes lots que sa caisse normale.
+  const MYSTERY_KINDS = [['skins', 0.4], ['walls', 0.2], ['buttons', 0.15], ['sounds', 0.125], ['emotes', 0.125]];
+  const caseById = new Map(CASES.concat(MIX_CASES).map(c => [c.id, c]));
   // Fonds d'écran animés (idée de MAYO, 2026-10-16) : changent tout l'arrière-plan du site, pour soi seul.
   const WALLPAPERS = [
     // Cadeaux Supporter (Sacha, 2026-11-08 : « plus de goodies pour les supporters, des fonds, des skins, pas d'argent ») :
@@ -665,6 +732,16 @@
     { id: 'auroravillage', name: 'Aurora Village', emoji: '🌌', price: 0, premium: true, added: '2026-11-12', desc: 'A snowy village by a frozen lake under slow northern lights, with warm windows, chimney smoke and the aurora mirrored in the ice; every roll makes the aurora ripple in its rarity colour, Mythic+ rolls set the whole sky ablaze and light up the village window by window, and bad rolls make the aurora fade for a moment' },
     // Idée de qwertyuiop : une dimension infernale, plutôt orange et rouge clair (un paysage, aucun symbole).
     { id: 'avernus', name: 'Avernus', emoji: '🌋', price: 1100, idea: 'qwertyuiop', desc: 'A volcanic dimension under orange smoke: rivers of lava flow, embers rise, rocks float and a lava geyser erupts now and then' },
+    // Première vague de skins de joueurs (Sacha, 2026-11-22) : trois fonds légendaires (premium : ils réagissent aux
+    // tirages, hors caisse), dessinés en direct dans js/wallfx.js.
+    // Idée de perry pinkleton (2026-11-13 : « un volcan qui explose plus selon la rareté, les pierres de lave de la couleur
+    // du tirage »), avec BL4Z3ING_alt2 (2026-11-15 : un feu dont l'éclat et la couleur suivent la rareté). Au prix de Farm.
+    { id: 'volcano', name: 'Volcano', emoji: '🌋', price: 4500, premium: true, idea: 'perry pinkleton', with: ['BL4Z3ING_alt2'], added: '2026-11-22', desc: 'A volcano island smoulders over the sea and erupts with every roll: the rarer the roll, the bigger the blast, and the lava bombs and the glow take the colour of its rarity; Mythic+ rolls set the sky ablaze, Divine+ rolls crack the ash cloud with lightning, and bad rolls only puff out a little grey smoke' },
+    // Idée de Jacksonw (2026-11-17) : des icebergs, des manchots qui glissent dessus et jouent, une aurore boréale.
+    { id: 'penguinfloe', name: 'Penguin Floe', emoji: '🐧', price: 4000, premium: true, idea: 'Jacksonw', added: '2026-11-22', desc: 'Penguins belly-slide down big icebergs and splash into the sea under the northern lights; Rare+ rolls send one racing down the slope, Mythic+ rolls make one leap off the top in a big dive as the aurora flares, and bad rolls make one slip and land flat on its face' },
+    // Idée de G8_floppa (2026-11-13) : chaque tirage fait monter un peu plus haut, de la ville aux montagnes, aux nuages,
+    // aux avions, aux étoiles, à un satellite, puis un grand trou noir ; le voyage recommence 3 minutes après.
+    { id: 'ascent', name: 'Ascent', emoji: '🚀', price: 5000, premium: true, idea: 'G8_floppa', added: '2026-11-22', desc: 'Every roll lifts you a little higher: from a little town with cars driving by, past mountains, clouds, planes and helicopters, up to the stars, a satellite and at last a giant black hole, then the journey starts again; Mythic+ rolls give you a big boost' },
     // Trois idées de jia jun : un pays en bonbons, un écran cassé, des liasses de billets (id « moneystacks » et
     // « crackscreen » : « money » et « cracked » sont des skins).
     { id: 'candyland', name: 'Candy Land', emoji: '🍭', price: 900, idea: 'jia jun', desc: 'Gumdrop hills, a chocolate river and giant spinning lollipops, with cotton candy clouds and falling sprinkles' },
@@ -716,7 +793,7 @@
   const caseOnly = c => (c.wall || c.btn || c.snd || c.emo ? [] : SKINS.filter(s => s.caseOnly === c.id));
   // Ce qu'une caisse donne : un skin, ou un fond d'écran pour la caisse de fonds (des identifiants existent dans les deux
   // listes, comme galaxy ou sakura : toujours passer par la caisse), ou un bouton pour la caisse de boutons.
-  const caseItem = (c, id) => (c && c.emo ? emoteById : c && c.snd ? soundById : c && c.btn ? buttonById : c && c.wall ? wallById : byId).get(id);
+  const caseItem = (c, id) => (c && c.mix ? mixItem(id) : (c && c.emo ? emoteById : c && c.snd ? soundById : c && c.btn ? buttonById : c && c.wall ? wallById : byId).get(id));
   // XP Road (Sacha, 2026-11-11) : les objets de la route et des renaissances (road / rebirth) ne sortent jamais d'une caisse.
   const casePool = c => c.emo ? EMOTES.filter(e => !e.until && !e.hidden && !exclusive(e)).sort((a, b) => a.price - b.price)
     : c.snd ? SOUNDS.filter(p => p.price && !p.until && !p.hidden && !exclusive(p)).sort((a, b) => a.price - b.price)
@@ -726,23 +803,64 @@
   // 90 % pour un Legendary). Toujours moins que le prix de la caisse.
   const DUPLICATE_REFUND = { blue: .5, purple: .55, pink: .65, red: .75, gold: .9 };
   // Rareté d'un lot dans sa caisse : skins, fonds d'écran ou boutons, chacun ses paliers.
-  const caseRarity = (c, id) => rarityOf(id, c && c.emo ? 'emo' : c && c.snd ? 'snd' : c && c.btn ? 'btn' : !!(c && c.wall));
+  const caseRarity = (c, id) => (c && c.mix ? mixRarity(id) : rarityOf(id, c && c.emo ? 'emo' : c && c.snd ? 'snd' : c && c.btn ? 'btn' : !!(c && c.wall)));
   const duplicateRefund = (c, skinId) => Math.round(c.price * (DUPLICATE_REFUND[(caseRarity(c, skinId) || RARITIES[0]).id] || .5));
   // Chances de chaque skin d'une caisse (somme = 1), pour l'affichage et pour le tirage. Les skins réservés à la caisse
   // viennent en dernier (les plus rares).
-  function caseOdds(c) {
+  // opt (caisses mélangées seulement) : { now, locked } — l'heure du tirage et les objets verrouillés par la Winter Road
+  // (« <genre>:<id> » → étape, l'état winterLocked de la boutique).
+  function caseOdds(c, opt) {
+    if (c.mix) { const pool = mixPool(c, opt), total = pool.reduce((x, e) => x + e.w, 0); return pool.map(e => ({ id: e.key, p: e.w / total })); }
     const fixed = caseOnly(c), pool = casePool(c).filter(s => !s.caseOnly);
     const rest = 1 - fixed.reduce((x, s) => x + s.chance, 0);
     const total = pool.reduce((x, s) => x + 1 / s.price, 0);
     return pool.map(s => ({ id: s.id, p: (rest / s.price) / total })).concat(fixed.map(s => ({ id: s.id, p: s.chance })));
   }
   // Tirage : u uniforme dans [0, 1) fourni par l'appelant (crypto côté serveur).
-  function drawCase(c, u) {
+  function drawCase(c, u, opt) {
     let acc = 0;
-    const odds = caseOdds(c);
+    const odds = caseOdds(c, opt);
+    if (!odds.length) return null; // caisse mélangée vide (aucun événement en cours)
     for (const o of odds) { acc += o.p; if (u < acc) return o.id; }
     return odds[odds.length - 1].id;
   }
+
+  // Caisses mélangées (liste F3, 2026-11-22). Un lot : « <genre>:<id> » ; genres de la boutique (KIND_MAPS) ou du profil.
+  const MIX_KINDS = ['skins', 'walls', 'buttons', 'sounds', 'emotes', 'color', 'banner'];
+  const splitKey = key => { const s = String(key || ''), i = s.indexOf(':'); return i > 0 ? [s.slice(0, i), s.slice(i + 1)] : [null, null]; };
+  const mixItem = key => { const [kind, id] = splitKey(key); return !MIX_KINDS.includes(kind) ? null : kind === 'color' || kind === 'banner' ? styleItem(kind, id) : kindItem(kind, id); };
+  const STYLE_CASE_RAR = { skins: false, walls: true, buttons: 'btn', sounds: 'snd', emotes: 'emo' };
+  const mixRarity = key => { const [kind] = splitKey(key), x = mixItem(key); return kind === 'color' || kind === 'banner' ? STYLE_RARITIES.find(r => ((x && x.price) || 0) <= r.max) : rarityOf(splitKey(key)[1], STYLE_CASE_RAR[kind]); };
+  // Ce qui peut sortir d'une caisse mélangée maintenant : [{ key, kind, item, w }] (w : poids, pas encore normalisé).
+  // Un objet limité ne sort que tant qu'il est en vente (until), et pas avant que la Winter Road l'ait débloqué.
+  const limitedLive = (x, now) => !!(x && x.event && x.until && now < Date.parse(x.until) && x.price > 0 && !x.hidden && !exclusive(x));
+  function mixPool(c, opt) {
+    const o = opt || {}, now = o.now || Date.now(), locked = o.locked || {};
+    const entry = (kind, item, w) => ({ key: `${kind}:${item.id}`, kind, item, w });
+    if (c.mix === 'event') {
+      const lists = { skins: SKINS, walls: WALLPAPERS, buttons: BUTTONS, sounds: SOUNDS, emotes: EMOTES }, out = [];
+      for (const kind of Object.keys(lists)) for (const x of lists[kind]) if (limitedLive(x, now) && !locked[`${kind}:${x.id}`]) out.push(entry(kind, x, 1 / x.price));
+      return out.sort((a, b) => b.w - a.w);
+    }
+    if (c.mix === 'mystery') {
+      const pools = { skins: casePool(caseById.get('starter')).concat(casePool(caseById.get('premium'))).filter((s, i, l) => !s.caseOnly && l.indexOf(s) === i), walls: casePool(caseById.get('wallpaper')), buttons: casePool(caseById.get('buttons')), sounds: casePool(caseById.get('sounds')), emotes: casePool(caseById.get('emotes')) };
+      const out = [];
+      for (const [kind, share] of MYSTERY_KINDS) {
+        const list = pools[kind], tot = list.reduce((x, s) => x + 1 / s.price, 0);
+        for (const x of list) out.push(entry(kind, x, share * (1 / x.price) / tot));
+      }
+      return out.sort((a, b) => b.w - a.w);
+    }
+    if (c.mix === 'style') {
+      return NAME_COLOR_LIST.filter(x => x.price > 0).map(x => entry('color', x, 1 / x.price))
+        .concat(BANNERS.filter(x => x.price > 0 && !x.wall).map(x => entry('banner', x, 1 / x.price))).sort((a, b) => b.w - a.w);
+    }
+    return [];
+  }
+  // Une caisse mélangée s'ouvre seulement si elle a des lots (la Holiday Case, pendant un événement).
+  const caseOpen = (c, opt) => !c.mix || mixPool(c, opt).length > 0;
+  // Événement d'un objet limité (tag « Event », idée d'OliverTr33 au lieu d'un nouveau palier « Mythical », 2026-11-22).
+  const eventOf = x => (x && x.event && x.until ? eventById.get(x.event) || null : null);
 
   // Rareté d'un skin dans une caisse, par son prix, aux couleurs classiques des caisses (du plus courant au plus rare).
   const RARITIES = [
@@ -786,6 +904,14 @@
     { id: 'purple', name: 'Uncommon', max: 500, color: '#8847ff' },
     { id: 'pink', name: 'Rare', max: 700, color: '#d32ce6' },
     { id: 'red', name: 'Epic', max: 900, color: '#eb4b4b' },
+    { id: 'gold', name: 'Legendary', max: Infinity, color: '#ffd700' },
+  ];
+  // Couleurs de pseudo et bannières (Style Case, idée de shadow2 Jr, 2026-11-22) : paliers sur leurs prix (5 000 à 45 000).
+  const STYLE_RARITIES = [
+    { id: 'blue', name: 'Common', max: 5000, color: '#4b69ff' },
+    { id: 'purple', name: 'Uncommon', max: 7000, color: '#8847ff' },
+    { id: 'pink', name: 'Rare', max: 12000, color: '#d32ce6' },
+    { id: 'red', name: 'Epic', max: 25000, color: '#eb4b4b' },
     { id: 'gold', name: 'Legendary', max: Infinity, color: '#ffd700' },
   ];
 
@@ -924,6 +1050,12 @@
     { id: 'woof', name: 'Woof', emoji: '🐶', price: 500, added: '2026-11-12', idea: 'Arlo', desc: 'A little arf on every digit, a big woof on the last, and howls for the rarest rolls' },
     // Promis à korbinluck (2026-11-12) : un tic-tac pendant que les chiffres tournent et un carillon qui s'enrichit avec
     // la rareté. Il change aussi le cliquetis (comme Gravel), d'où le prix de Space. Tout synthétisé (js/sound.js, PACKS.clock).
+    // Liste F3 (2026-11-22), tout synthétisé (js/sound.js) : Creamy (ann joe : des clics « creamy », le thock feutré d'un
+    // clavier lubrifié), Roar (67lord : un rugissement de lion) et Singularity (123 : des aspirations qui montent et une
+    // explosion après le dernier chiffre, assorti au skin Singularity). Les packs ne versent pas de part : idea sert au crédit.
+    { id: 'creamy', name: 'Creamy', emoji: '🍦', price: 450, added: '2026-11-22', idea: 'ann joe', desc: 'Soft, deep keyboard thocks on every digit and creamy round notes for the rarity' },
+    { id: 'roar', name: 'Roar', emoji: '🦁', price: 550, added: '2026-11-22', idea: '67lord', desc: 'A lion growls on every digit, roars on the last, and the rarest rolls get a mighty roar' },
+    { id: 'singularity', name: 'Singularity', emoji: '🕳️', price: 650, added: '2026-11-22', idea: '123', desc: 'Every digit is sucked into a black hole, louder and louder, and the last one explodes' },
     { id: 'clock', name: 'Clock', emoji: '🕰️', price: 650, added: '2026-11-12', idea: 'korbinluck', desc: 'A ticking clock while the digits spin, a little ting on every digit and a chime that grows richer with rarity' },
     // Nouvel An (idée de rnfinitg, 2026-11-11 : « des feux d'artifice qui éclatent comme son ») : le premier pack limité
     // (until + event, comme les skins : en vente jusqu'au 4 janvier 2027, jamais dans une caisse, gardé pour toujours).
@@ -1061,8 +1193,15 @@
     { id: 'lava', name: 'Lava Lamp', emoji: '🫧', price: 30000, idea: 'conner32345', anim: true, desc: 'Warm blobs rising and falling in slow motion' },
     { id: 'northern', name: 'Northern Lights', emoji: '🌌', price: 40000, idea: 'conner32345', anim: true, desc: 'Ribbons of green and violet light dancing over snowy peaks' },
     { id: 'rift', name: 'Cosmic Rift', emoji: '🌀', price: 45000, idea: 'conner32345', anim: true, desc: 'A galaxy swirling slowly through a field of stars' },
+    // Liste F3 (2026-11-22) : deux bannières animées d'idées de joueurs (css/style.css, .pfb-atom et .pfb-garden). Prix
+    // de leurs voisines animées ; elles entrent aussi dans la Style Case (poids 1 / prix).
+    { id: 'atom', name: 'Atomic Orbit', emoji: '⚛️', price: 12000, idea: 'Electroproton', anim: true, added: '2026-11-22', desc: 'Electrons orbiting a glowing nucleus on three tilted paths' },
+    { id: 'garden', name: 'Garden', emoji: '🌷', price: 15000, idea: 'ivanthecreator', anim: true, added: '2026-11-22', desc: 'A peaceful garden: a fountain, flowers, two frogs and little bugs flying around' },
   ];
-  const bannerById = new Map(BANNERS.map(b => [b.id, b]));
+  // Fonds d'écran en bannière de profil (Sacha, 2026-11-18) : chaque fond possédé (walls:<id>) peut aussi servir de
+  // bannière, sans rien payer de plus. Id « wp-<fond> » ; wall : le fond qu'il faut posséder (vérifié par api/_style.js).
+  const WALL_BANNERS = WALLPAPERS.filter(w => !w.hidden && !w.supporter).map(w => ({ id: `wp-${w.id}`, wall: w.id, name: w.name, emoji: w.emoji, desc: w.desc, price: 0 }));
+  const bannerById = new Map([...BANNERS, ...WALL_BANNERS].map(b => [b.id, b]));
   // Curseurs (idée de MarkusL4VR, 2026-11-18 : « custom cursors for computers ») : seulement sur un ordinateur (souris),
   // pour soi seul. Dessinés en SVG par le site (js/app.js CURSOR_ART), aucun fichier. Une image fixe : un curseur animé
   // gênerait pour viser. Prix d'une couleur de pseudo unie, ou un peu moins (personne d'autre ne le voit).
@@ -1084,8 +1223,19 @@
     { id: 'orbit', name: 'Orbit', emoji: '🪐', price: 9000, idea: 'Stah', anim: true, desc: 'A little moon circles your picture' },
     { id: 'galaxy', name: 'Galaxy Swirl', emoji: '🌌', price: 12000, idea: 'Stah', anim: true, desc: 'Violet and teal light swirling around' },
     { id: 'frost', name: 'Frost Sparkle', emoji: '❄️', price: 15000, idea: 'Stah', anim: true, desc: 'An icy ring with twinkling sparkles' },
+    // Plus de choix (Sacha, 2026-11-18) : un anneau dont on choisit la couleur, et quatre cadres de plus.
+    { id: 'ring', name: 'Color Ring', emoji: '🎨', price: 6000, pick: true, desc: 'A plain ring in the colour you pick, change it any time' },
+    { id: 'pixel', name: 'Pixel Ring', emoji: '👾', price: 8000, anim: true, desc: 'A chunky 8-bit ring with lights running around it' },
+    { id: 'vine', name: 'Leafy Vine', emoji: '🌱', price: 10000, anim: true, desc: 'A green vine with leaves that sway' },
+    { id: 'comet', name: 'Comet', emoji: '☄️', price: 14000, anim: true, desc: 'A violet ring with a comet racing around it' },
+    { id: 'neon', name: 'Neon Tube', emoji: '💡', price: 18000, anim: true, desc: 'A cyan and pink neon tube that hums and flickers' },
   ];
-  const frameById = new Map(FRAMES.map(f => [f.id, f]));
+  // Couleurs de l'anneau « ring » : jamais les teintes du personnel (staffLike, vérifié au chargement plus bas). Porter
+  // « ring-<couleur> » demande seulement d'avoir acheté « ring » (of) ; ces variantes ne sont jamais vendues à part.
+  const RING_COLORS = [['lime', 'Lime', '#a3e635'], ['mint', 'Mint', '#34d399'], ['jade', 'Jade', '#059669'], ['teal', 'Teal', '#14b8a6'], ['cyan', 'Cyan', '#22d3ee'], ['sky', 'Sky', '#38bdf8'],
+    ['violet', 'Violet', '#8b5cf6'], ['purple', 'Purple', '#a855f7'], ['fuchsia', 'Fuchsia', '#d946ef'], ['white', 'White', '#fafafa'], ['silver', 'Silver', '#a1a1aa'], ['onyx', 'Onyx', '#27272a']]
+    .filter(([, , hex]) => !staffLike(hex)).map(([c, name, hex]) => ({ id: `ring-${c}`, of: 'ring', name: `Color Ring (${name})`, color: name, hex, emoji: '🎨', price: 0 }));
+  const frameById = new Map([...FRAMES, ...RING_COLORS].map(f => [f.id, f]));
   // Genres pour l'API (action « buystyle » / « style ») : la carte du catalogue et le préfixe du membre dans pf:<id>.
   // list : le nom du champ dans l'état de la boutique (api/_style.js stateView).
   const STYLE_KINDS = { color: { map: nameColorById, tag: 'c', owners: 'ncol', list: 'colors' }, banner: { map: bannerById, tag: 'b', owners: 'banner', list: 'banners' },
@@ -1093,7 +1243,7 @@
   const styleItem = (kind, id) => (STYLE_KINDS[kind] && STYLE_KINDS[kind].map.get(String(id || ''))) || null;
   const KIND_MAPS = { skins: byId, walls: wallById, buttons: buttonById, sounds: soundById, emotes: emoteById };
   const kindItem = (kind, id) => (KIND_MAPS[kind] && KIND_MAPS[kind].get(id)) || null;
-  const api = { CURSORS, cursorById, FRAMES, frameById, NAME_COLORS: NAME_COLOR_LIST, nameColorById, BANNERS, bannerById, STYLE_KINDS, styleItem, STAFF_HUES, staffLike, hexHsl, WINTER_ITEMS, exclusive, kindItem, FINISHES, SHOPAHOLIC_SPEED, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
+  const api = { CURSORS, cursorById, FRAMES, frameById, RING_COLORS, WALL_BANNERS, NAME_COLORS: NAME_COLOR_LIST, nameColorById, BANNERS, bannerById, STYLE_KINDS, styleItem, STAFF_HUES, staffLike, hexHsl, WINTER_ITEMS, exclusive, kindItem, FINISHES, SHOPAHOLIC_SPEED, EVENTS, eventById, ROLL_TIERS, ROLL_FULL, rollRate, rollPayAt, rollPay, RENAME_PRICE, AVATAR_PRICE, PRESTIGE, prestigeById, IDEA_SHARE, KEY_OPENS, collectible, collectibleSets, WALLPAPERS, wallById, COLLAB_LIVE, FISHER, SUPPORTER, FUND_GOAL, GOOGLE_BONUS, SPEED, speedLevel, speedFactor, COINS, HARD_COINS, DUEL_WIN_COINS, SKINS, OWNER, byId, resolve, earned, balance, rankedWins, CASES, caseById, casePool, caseOdds, caseItem, caseRarity, MIX_CASES, MYSTERY_KINDS, MIX_KINDS, mixPool, mixItem, mixRarity, splitKey, caseOpen, eventOf, STYLE_RARITIES, WALL_RARITIES, BTN_RARITIES, SND_RARITIES, EMO_RARITIES, drawCase, DUPLICATE_REFUND, duplicateRefund, STAKES, RARITIES, rarityOf, BUTTONS, buttonById, MATCH, buttonLook, SOUNDS, soundById, soundPack, BASE_EMOTES, EMOTES, emoteById };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGShop = api;
 })(typeof window !== 'undefined' ? window : globalThis);

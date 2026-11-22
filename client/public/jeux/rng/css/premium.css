@@ -750,7 +750,7 @@
 .emote-grid { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
 .emote-tile .emote { width: 84px; height: 84px; }
 .emote-tile.owned { border-color: color-mix(in srgb, var(--success) 45%, var(--outline)); }
-.room-reacts { flex-wrap: wrap; }
+/* .room-reacts : une seule ligne qui défile de côté, plus de retour à la ligne (Paul, 2026-11-19, voir css/style.css). */
 .react-btn.special { border-color: rgba(234, 179, 8, .55); }
 @media (max-width: 560px) { .emote-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .emote-tile .emote { width: 64px; height: 64px; } }
 /* 320 px en français : « Contribuer pour l'obtenir » débordait sur la tuile voisine (audit, Sacha, 2026-11-18). */
@@ -2192,3 +2192,66 @@ html.perf :is(.num-card[data-tier="mythic"], .num-card[data-tier="celestial"], .
 .side-sapphire::after { animation: sapphire-twinkle 2.4s 1.2s ease-in-out infinite; }
 @keyframes sapphire-twinkle { 0%, 100% { opacity: .45; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
 .room-stage.many .side-sapphire::before, .room-stage.many .side-sapphire::after { animation: none; }
+
+/* ==================================================================== Vague de skins du 2026-11-22, lot A
+   ------------------------------------------------------------------ 🌑 Solar Eclipse (idées de Gray alt, 2026-11-02 ;
+   Idkwhatnamemyself et casmicgraything, 2026-11-08). La matière : de la lumière et de l'ombre. Un ciel noir étoilé, un
+   soleil d'or derrière le nombre (dessiné par js/skinfx.js, SCENES.solareclipse, avec la lune qui le couvre chiffre après
+   chiffre). Les chiffres sont en lumière de soleil, liseré sombre pour se lire même devant le disque. Pendant le tirage,
+   chaque chiffre passe par les phases de la lune (le terminateur balaie le chiffre, de croissant à plein). Un chiffre qui
+   se pose : la totalité (le chiffre noir, cerclé de couronne), l'anneau de diamant (un point aveuglant sur le bord), puis
+   l'or. De la lumière : pas d'écrasement, un éclat et un léger dépassement. */
+.num-card.skin-solareclipse {
+  background:
+    radial-gradient(circle at 12% 22%, #fff 0 .02em, transparent .035em), radial-gradient(circle at 86% 18%, #fde68a 0 .02em, transparent .04em),
+    radial-gradient(circle at 93% 78%, #fff 0 .015em, transparent .03em), radial-gradient(circle at 6% 74%, #e0e7ff 0 .015em, transparent .03em),
+    radial-gradient(circle at 30% 88%, #fff 0 .012em, transparent .025em), radial-gradient(circle at 70% 8%, #fff 0 .012em, transparent .025em),
+    radial-gradient(circle at 50% 50%, #07060d 0 .52em, rgba(255, 251, 230, .9) .54em, rgba(251, 191, 36, .6) .58em, rgba(245, 158, 11, .2) .78em, transparent 1.15em),
+    radial-gradient(ellipse 120% 90% at 50% 120%, rgba(88, 28, 135, .45), transparent 70%),
+    linear-gradient(180deg, #05040c, #0d0a1f 55%, #160d26);
+  border: 2px solid #d4a017; border-radius: 1rem; color: #fff7d6;
+  box-shadow: inset 0 0 0 1px rgba(253, 230, 138, .3), inset 0 0 1.2em rgba(0, 0, 0, .7), 0 0 0 3px rgba(212, 160, 23, .22), 0 0 26px rgba(251, 191, 36, .4), 0 10px 20px rgba(5, 4, 12, .55);
+}
+/* avec la scène (.has-fx), l'éclipse dessinée remplace l'anneau du fond */
+.num-card.skin-solareclipse.has-fx { background-image: radial-gradient(circle at 12% 22%, #fff 0 .02em, transparent .035em), radial-gradient(circle at 86% 18%, #fde68a 0 .02em, transparent .04em),
+  radial-gradient(circle at 93% 78%, #fff 0 .015em, transparent .03em), radial-gradient(circle at 6% 74%, #e0e7ff 0 .015em, transparent .03em),
+  radial-gradient(ellipse 120% 90% at 50% 120%, rgba(88, 28, 135, .45), transparent 70%), linear-gradient(180deg, #05040c, #0d0a1f 55%, #160d26); }
+.skin-solareclipse .slot {
+  position: relative; color: #fff7d6; font-weight: 700; font-family: 'Optima', 'Avenir Next', 'Candara', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: lining-nums tabular-nums;
+  text-shadow: 0 0 .03em #fff, 0 .035em .02em #1c0f02, 0 0 .06em #1c0f02, 0 0 .22em rgba(251, 191, 36, .9), 0 0 .55em rgba(245, 158, 11, .45);
+}
+.skin-solareclipse .slot.ghost { opacity: .18; }
+.skin-solareclipse .slot.collapsed { width: 0; height: 0; margin: 0; box-shadow: none; background: none; }
+/* les phases : un dégradé or → ombre découpé dans le chiffre, qui glisse ; chaque case a sa phase */
+.skin-solareclipse .slot.spinning {
+  opacity: .9; color: transparent; text-shadow: none; filter: drop-shadow(0 0 .07em rgba(251, 191, 36, .55));
+  background: linear-gradient(90deg, #2a2140 0 30%, #fde68a 46% 54%, #2a2140 70% 100%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text;
+  animation: ecl-phase .62s linear infinite;
+}
+.skin-solareclipse .slot.spinning:nth-of-type(2n) { animation-delay: -.21s; }
+.skin-solareclipse .slot.spinning:nth-of-type(3n) { animation-delay: -.41s; }
+@keyframes ecl-phase { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.skin-solareclipse .slot.revealed { animation: ecl-total .78s backwards; }
+@keyframes ecl-total {
+  0% { color: #07060d; text-shadow: 0 0 .03em #fff, 0 0 .12em #fde68a, 0 0 .3em rgba(251, 191, 36, .8); transform: scale(.97); animation-timing-function: steps(1); }
+  22% { color: #07060d; text-shadow: 0 0 .03em #fff, .16em -.2em .06em #fff, .16em -.2em .2em #fde68a, 0 0 .3em rgba(251, 191, 36, .9); transform: scale(.97); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  38% { color: #fffef5; filter: brightness(1.9); transform: scale(1.07); }
+  64% { filter: brightness(1.15); transform: scale(.99); }
+  100% { transform: none; filter: none; }
+}
+/* Dès Mythic (.ecl-flare, posée par la scène quand la lune éclate) : les chiffres flamboient. */
+.num-card.skin-solareclipse.ecl-flare .slot:not(.ghost) { animation: ecl-blaze 2.6s ease-in-out infinite alternate; }
+@keyframes ecl-blaze { from { filter: none; } to { filter: brightness(1.25) drop-shadow(0 0 .12em rgba(253, 224, 71, .8)); } }
+.room-stage.many .num-card.skin-solareclipse.ecl-flare .slot { animation: none; }
+@media (prefers-reduced-motion: reduce) { .skin-solareclipse .slot { animation: none !important; } }
+.side-solareclipse { --side-border: #d4a017; --side-glow: 0 0 20px rgba(251, 191, 36, .4); --side-ink: #b45309; --side-ink-glow: 0 0 8px rgba(253, 224, 71, .6);
+  --side-bg: radial-gradient(circle at 84% 22%, rgba(10, 8, 20, .9) 0 18px, rgba(253, 230, 138, .9) 19px 20px, rgba(251, 191, 36, .35) 22px, transparent 40px),
+    radial-gradient(circle at 12% 70%, rgba(255, 255, 255, .5) 0 1px, transparent 2px), radial-gradient(circle at 40% 18%, rgba(255, 255, 255, .45) 0 1px, transparent 2px),
+    radial-gradient(circle at 64% 82%, rgba(253, 230, 138, .5) 0 1px, transparent 2px), linear-gradient(180deg, rgba(13, 10, 31, .35), rgba(88, 28, 135, .14));
+  --deco-a: '🌒'; --deco-b: '✦'; }
+.side-solareclipse::before { animation: ecl-moonphase 3.2s steps(4) infinite; }
+.side-solareclipse::after { animation: ecl-twinkle 1.9s ease-in-out infinite; }
+@keyframes ecl-moonphase { 0% { content: '🌒'; } 25% { content: '🌓'; } 50% { content: '🌔'; } 75% { content: '🌕'; } }
+@keyframes ecl-twinkle { 0%, 100% { opacity: .3; transform: scale(.8) rotate(0deg); } 50% { opacity: .95; transform: scale(1.2) rotate(45deg); } }
+.room-stage.many .side-solareclipse::before, .room-stage.many .side-solareclipse::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .side-solareclipse::before, .side-solareclipse::after { animation: none; } }
