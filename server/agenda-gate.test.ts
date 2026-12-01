@@ -60,7 +60,7 @@ describe("agenda escape-game gate", () => {
   it("contains the Monday puzzle and the PolyTrack unlock condition", () => {
     expect(html).toContain("Agenda personnel");
     expect(html).not.toContain("Café avec Marie");
-    expect(html).toContain('data-date="2026-11-02"');
+    expect(html).toContain('data-date="2026-12-07"');
     expect(html).toContain("id=\"editor-backdrop\"");
     expect(html).toContain("localStorage.setItem(labelFor(activeDay), value)");
     expect(html).toContain("keyword === 'polytrack'");
@@ -89,13 +89,13 @@ describe("agenda escape-game gate", () => {
   });
 
   it("labels calendar cells and keeps the official PolyTrack service links", () => {
-    expect(html).toContain("5");
-    expect(html).toContain("31");
-    expect(html).toContain("Novembre 2026");
-    expect(html).toContain("1 dimanche");
-    expect(html).toContain("2 lundi");
-    expect(html).toContain("30 lundi");
-    expect(html).toContain("6 dimanche");
+    expect(html).toContain("31 jeudi");
+    expect(html).toContain("2026-12-31");
+    expect(html).toContain("Décembre 2026");
+    expect(html).toContain("1 mardi");
+    expect(html).toContain("2 mercredi");
+    expect(html).toContain("30 mercredi");
+    expect(html).toContain("3 dimanche");
     expect(html).toContain("Espace personnel · vue mensuelle");
     expect(html).not.toContain("Classements · temps · map de la semaine");
     expect(polytrackBundle).toContain("location.origin+\"/\"");
@@ -140,6 +140,7 @@ describe("agenda escape-game gate", () => {
     expect(rngApp).not.toContain("action: 'version'");
     expect(rngApp).not.toContain("Updater.check(); Updater.apply();");
     expect(rngApp).toContain("Date.now() - this.at < 30000");
+    expect(rngApp).toContain("const AGENDA_INTEGRATION");
     expect(rngApp).toContain("Avatars.load(true)");
     expect(rngProxy).toContain('const RNG_API_ORIGIN = "https://db.rng-infinite.com"');
     expect(rngProxy).toContain('app.use("/rng-api"');
