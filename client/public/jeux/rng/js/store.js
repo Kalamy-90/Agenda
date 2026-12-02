@@ -432,10 +432,12 @@
     // bl (sa longueur), hit (tirages de base aussi dans extra), fresh (tirages ajoutés), changed.
     // expect : l'historique vu par l'appelant au départ (s'il a été remplacé depuis, rien n'est fusionné).
     async union(mode, extra, scoreOf, expect) {
-      const base = this.rollsOf(mode);
+      let base = this.rollsOf(mode);
       if (!base || (expect && base !== expect)) return null;
       let changed = false;
-      if (!isSorted(base)) { base.sort(byTime); this.touch(mode); changed = true; }
+      // Trié dans un nouveau tableau, jamais sur place (haarrison, 2026-11-24) : la collection du site garde des index
+      // dans l'historique et se recompte quand le tableau change (Collection.arr dans js/app.js).
+      if (!isSorted(base)) { base = base.slice().sort(byTime); this.setRolls(mode, base); changed = true; }
       if (!isSorted(extra)) extra = extra.slice().sort(byTime);
       const bl = base.length, m = matcher(base, bl, extra);
       await sliced(end => m.step(end));

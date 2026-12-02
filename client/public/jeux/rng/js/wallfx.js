@@ -1369,11 +1369,18 @@
     }
     const st = stage(layer, 'wwm', {
       layout(S) {
-        const portrait = S.H > S.W;
-        G = { mh: S.H * (portrait ? .62 : .94), u: clamp(Math.min(S.W, S.H) / 100, 3.6, 11) };
-        G.mw = G.mh * 360 / 168; G.my = (S.H - G.mh) * (portrait ? .62 : .5);
+        // La carte couvre tout l'écran en hauteur (signalé par Electroproton, 2026-11-19 : sur téléphone, en portrait, elle
+        // n'en prenait que 62 % et s'arrêtait net en haut et en bas, quadrillage et Antarctique coupés). Elle est zoomée un
+        // peu au-delà de l'écran (4 %) pour que ses bords haut et bas restent dehors ; elle défile de toute façon, donc la
+        // largeur en trop ne se perd pas. Le tour du monde dure toujours 4 minutes (update).
+        G = { mh: S.H * 1.04, u: clamp(Math.min(S.W, S.H) / 100, 3.6, 11) };
+        G.mw = G.mh * 360 / 168;
         // la carte doit couvrir l'écran en largeur pour boucler sans trou
-        if (G.mw < S.W) { G.mw = S.W; G.mh = G.mw * 168 / 360; G.my = (S.H - G.mh) / 2; }
+        if (G.mw < S.W) { G.mw = S.W; G.mh = G.mw * 168 / 360; }
+        G.my = (S.H - G.mh) / 2;
+        // au premier dessin, les Amériques au milieu de l'écran si l'écran est étroit (zoomée, la carte d'un téléphone en
+        // portrait commençait sur le Pacifique vide) ; sur un écran large, rien ne change (départ à 180° O)
+        if (!map) off = Math.max(0, xy(-75, 0)[0] - S.W / 2);
         map = paintMap(S);
         calmEl(layer, S, S.dark ? '4,13,26' : '249,252,252', S.dark ? .6 : .9, 1.3);
       },
@@ -1884,9 +1891,13 @@
     const blob = rgb => { const c = doc.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(.45, `rgba(${rgb},.55)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); return c; };
     const WHITE = blob('255,255,255'), BLACK = blob('0,0,0');
     // le taiji peint une fois, avec son halo et de la fumée dans chaque moitié
-    function taiji(r, D) {
-      const pad = r * .45, n = Math.ceil((r + pad) * 2), c = doc.createElement('canvas'); c.width = c.height = n;
+    // signalé par Electroproton (2026-11-20) : « a little crusty; you can see the individual pixels ». L'image était peinte
+    // en pixels CSS puis agrandie par la densité de l'écran (×2 sur Retina) : elle est peinte à cette densité (k, au plus 2)
+    // et dessinée à sa taille CSS (n / k).
+    function taiji(r, D, k = 1) {
+      const pad = r * .45, n = Math.ceil((r + pad) * 2), c = doc.createElement('canvas'); c.width = c.height = Math.ceil(n * k);
       const g = c.getContext('2d'), o = n / 2, W = '#f4f4f5', K = '#060607', rs = seeded(13);
+      g.scale(c.width / n, c.width / n);
       const halo = g.createRadialGradient(o, o, r * .9, o, o, r + pad); halo.addColorStop(0, D ? 'rgba(255,255,255,.55)' : 'rgba(10,10,12,.35)'); halo.addColorStop(.25, D ? 'rgba(226,232,240,.18)' : 'rgba(10,10,12,.12)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = halo; g.fillRect(0, 0, n, n);
       // le disque clair, puis la moitié sombre par-dessus (à droite, sa tête en haut)
@@ -1933,7 +1944,8 @@
         const wide = S.W > S.H * 1.1, u = clamp(Math.min(S.W, S.H) / 100, 3.6, 11);
         // le taiji à droite en paysage (le site est au milieu), en bas en portrait
         G = wide ? { u, wide, cx: S.W * .8, cy: S.H * .56, r: Math.min(S.W * .15, S.H * .3), ex: 1.35, arms: 8 } : { u, wide, cx: S.W * .5, cy: S.H * .9, r: Math.min(S.W * .4, S.H * .17), ex: 1.1, arms: 6 };
-        const t0 = taiji(G.r, S.dark); spr = [t0, turned(t0)]; G.fades = new Map();
+        G.k = Math.min(root.devicePixelRatio || 1, 2);
+        const t0 = taiji(G.r, S.dark, G.k); spr = [t0, turned(t0)]; G.fades = new Map();
         const n = Math.round(clamp(S.W * S.H / 16000, 40, 75));
         if (smoke.length !== n) smoke = Array.from({ length: n }, () => ({ a: R() * TAU, r0: 1.1 + Math.pow(R(), .8) * 4.2, ph: R() * TAU, sz: rnd(.35, .8), v: rnd(.7, 1.3), front: R() < .3 }));
         calmEl(layer, S, S.dark ? '5,5,7' : '246,246,244', S.dark ? .62 : .94);
@@ -1984,8 +1996,8 @@
         g.globalAlpha = 1;
         // le taiji : il tourne, et l'échange le fait tourner d'un demi-tour de plus ; à la fin, sa version inversée sans
         // ce demi-tour est la même image
-        const n = spr[0].width;
-        g.save(); g.translate(cx, cy); g.rotate(rot + k * Math.PI); g.drawImage(spr[inv ? 1 : 0], -n / 2, -n / 2); g.restore();
+        const n = spr[0].width / G.k; // taille CSS de l'image (peinte à la densité de l'écran)
+        g.save(); g.translate(cx, cy); g.rotate(rot + k * Math.PI); g.drawImage(spr[inv ? 1 : 0], -n / 2, -n / 2, n, n); g.restore();
         vol(true);
         // les anneaux des tirages (Rare+), de la couleur de la rareté ; Infinite en arc-en-ciel
         for (const w of rings) {
@@ -3839,8 +3851,16 @@
    */
   SCENES.nighthighway = layer => {
     const R = Math.random;
-    let G = {}, cars = [], lamps = [], pulses = [], waves = [], flick = null, hue = 0;
+    let G = {}, cars = [], lamps = [], pulses = [], waves = [], flick = null, hue = 0, sirens = [], alarm = 0;
     const SODIUM = halo('255,176,92'), HEAD = halo('255,244,226'), TAIL = halo('255,52,52'), WHITE = halo('255,255,255');
+    // Idée de deadshot44474 (2026-11-13) : « if you roll 911 in a number, ambulances, fire trucks or cop cars rush to the
+    // city, and if you roll exactly 911 there will be multiple of each ». Un tirage qui contient 911 envoie trois véhicules
+    // d'urgence (police, pompiers, ambulance) vers la ville, gyrophares allumés, sur les voies qui s'éloignent ; 911 tout
+    // juste (le badge EMERGENCY_EXACT) envoie un convoi de neuf. Ils roulent deux fois plus vite que la circulation, et la
+    // ville clignote rouge et bleu quand ils arrivent. Gyrophares : deux halos qui alternent à ~3 Hz (pas plus vite : le
+    // fond reste derrière le jeu, et rien de stroboscopique).
+    const RED = halo('255,40,48'), BLUE = halo('60,120,255'), AMBER = halo('255,170,40');
+    const SIREN_LOOK = [[RED, BLUE], [RED, RED], [RED, WHITE]]; // police, pompiers, ambulance
     // la projection : la caméra est sur la colline, à la hauteur 1 ; un point du sol à la profondeur z et au décalage L
     // (en px à z = 1, depuis le milieu de la route) se voit en (X, Y) ; h : la hauteur au-dessus du sol
     const X = (L, z) => G.vx + (G.L0 + L) / z + G.bend * z;
@@ -3989,6 +4009,9 @@
           // sorti à son tour : la traînée glisse hors de l'écran, à toutes les tailles (G.zOut, voir layout).
           if (c.dir < 0 && c.z + c.trail < G.zOut) Object.assign(c, newCar(-1, G.zMax + rnd(0, 12)));
         }
+        for (const v of sirens) { v.t += dt; if (v.t > 0) v.z += v.v * dt * (1 + v.z / 30); if (v.z > 34 && !v.hit) { v.hit = true; alarm = Math.max(alarm, 3.2); } }
+        sirens = sirens.filter(v => v.z < G.zMax);
+        alarm = Math.max(0, alarm - dt);
         for (const p of pulses) p.t += dt;
         pulses = pulses.filter(p => p.frozen || p.t < 4.5);
         for (const w of waves) {
@@ -4068,6 +4091,29 @@
           for (const o of offs) g.drawImage(inc ? HEAD : TAIL, X(L + o, c.z) - s, Y(c.z, .02) - s, s * 2, s * 2);
           g.globalAlpha = 1;
         }
+        // 4b. les véhicules d'urgence (911, deadshot44474) : feux arrière, gyrophares qui alternent, un reflet sur la route
+        for (const v of sirens) {
+          if (v.t < 0 || v.z < G.z0 * .95) continue;
+          const L = G.lanes[v.lane], fade = clamp(1.3 - v.z / 60, .25, 1), s = clamp(lw * .3 / v.z, 1.6, 11), on = Math.sin((T + v.ph) * Math.PI * 6) > 0;
+          const [A, B] = SIREN_LOOK[v.kind], x = X(L, v.z), yb = Y(v.z, .02), yt = Y(v.z, v.kind === 1 ? .085 : .06), w = lw * .2 / v.z;
+          // la lumière qui déborde autour du véhicule (c'est elle qui se lit de loin) et son reflet sur l'asphalte
+          g.globalAlpha = fade * (D ? .5 : .4); g.drawImage(on ? A : B, x - s * 6, yt - s * 4, s * 12, s * 7);
+          g.globalAlpha = fade * .6; g.drawImage(on ? A : B, x - s * 4, yb - s * .8, s * 8, s * 1.6);
+          g.globalAlpha = fade;
+          for (const o of [-1, 1]) g.drawImage(TAIL, x + o * w - s * .7, yb - s * .7, s * 1.4, s * 1.4);
+          g.drawImage(on ? A : B, x - w - s * 2, yt - s * 2, s * 4, s * 4);
+          g.drawImage(on ? B : A, x + w - s * 1.2, yt - s * 1.2, s * 2.4, s * 2.4);
+          if (on) { g.globalAlpha = fade * .9; g.drawImage(WHITE, x - w - s * .8, yt - s * .8, s * 1.6, s * 1.6); }
+          if (v.kind === 1) { g.globalAlpha = fade * .8; g.drawImage(AMBER, x - s * .6, yt - s * 1.6, s * 1.2, s * 1.2); }
+          g.globalAlpha = 1;
+        }
+        // la ville prévenue : un halo rouge puis bleu au-dessus d'elle pendant que le convoi arrive
+        if (alarm > 0) {
+          const C2 = G.city, gx = (C2.x0 + C2.x1) / 2, rx = (C2.x1 - C2.x0) * .5, a = Math.min(1, alarm / .6) * (D ? .5 : .4);
+          const gr = g.createRadialGradient(gx, G.hz, 0, gx, G.hz, rx), rgb = Math.sin(T * Math.PI * 3) > 0 ? '255,40,48' : '60,120,255';
+          gr.addColorStop(0, `rgba(${rgb},${a.toFixed(3)})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+          g.save(); g.translate(0, G.hz); g.scale(1, .6); g.translate(0, -G.hz); g.fillStyle = gr; g.fillRect(gx - rx, G.hz - rx, rx * 2, rx); g.restore();
+        }
         // 5. la vague de lumière (Mythic+) : une barre de la couleur en travers de la route, les lignes allumées derrière
         waves.forEach((w, j) => {
           if (w.t < 0) return;
@@ -4090,6 +4136,11 @@
       },
       roll(S, tier, n, rank) {
         rank = rank == null ? 1 : rank;
+        // 911 (deadshot44474) : trois véhicules, un de chaque ; 911 tout juste : un convoi de neuf (trois de chaque)
+        if (!S.still && /911/.test(String(n))) {
+          const many = Number(n) === 911;
+          for (let i = 0; i < (many ? 9 : 3); i++) sirens.push({ t: -.5 - i * (many ? .32 : .55), z: rnd(.75, .9), v: rnd(4.2, 4.8), lane: 3 + (i % 3), kind: i % 3, ph: R() * 2 });
+        }
         const D = S.dark, inf = tier === 'infinite', rgb = wrTone(tierRGB(tier, hue), D);
         const mask = () => tinted(G.city.mask, inf ? (g, c) => { const gr = g.createLinearGradient(0, 0, c.width, 0); for (let i = 0; i <= 6; i++) gr.addColorStop(i / 6, `rgb(${hslRGB(i * 60, 90, D ? 65 : 45)})`); return gr; } : `rgb(${rgb})`);
         // image fixe (mouvement réduit, mode performance) : la ville garde simplement la couleur du dernier tirage, sans animation
@@ -4105,6 +4156,7 @@
       stop() { const c = layer.querySelector(':scope > .wcalm'); if (c) c.remove(); },
       debug(S, what) {
         if (what in TIER_N) st.roll(what, 1, TIER_N[what]);
+        if (what === '911' || what === 'n911') st.roll('rare', what === '911' ? 911 : 109113, 3); // film du convoi
         // 'cars' : les voitures qui viennent vers nous, avec le haut de leur traînée à l'écran (film de vérification)
         if (what === 'cars') return { H: S.H, W: S.W, zOut: G.zOut, inc: cars.map((c, i) => ({ i, z: c.z, tailY: Y(Math.min(c.z + c.trail, G.zMax), .02), tailX: X(G.lanes[c.lane], Math.min(c.z + c.trail, G.zMax)) })).filter((c, i) => cars[i].dir < 0) };
         return { cars: cars.length, pulses: pulses.length, waves: waves.length, flick: !!flick };
@@ -5235,6 +5287,42 @@
       leaves.push({ x: c.x + rnd(-.3, .3) * c.s, y: c.y + rnd(-.3, .3) * c.s, vy: G.u * rnd(3, 5.2), vx: burst ? -G.u * rnd(4, 12) : 0, ph: R() * 7, fs: rnd(1.6, 3.2), sw: G.u * rnd(2.5, 5), rot: R() * 6.3, vr: rnd(-2.5, 2.5), sz, spr: leafSpr[Math.floor(R() * leafSpr.length)], t: 0, land: -1 });
     }
     const newFlake = (S, y) => { const z = Math.pow(R(), 1.6); return { x: R() * (S.W + G.u * 20) - G.u * 4, y: y == null ? -G.u * 2 : y, z, r: G.u * (.16 + .5 * z * z), vy: G.u * (1.5 + 4.2 * z), ph: R() * 7, sw: G.u * (.5 + 1.6 * z), fs: rnd(.4, 1.1) }; };
+    // Neige en plaques (Spooky Lukie, 2026-11-25 : « à mi-chemin, la neige légère fait du brouillard ») : la neige des
+    // collines, du sol et des branches ne monte plus en opacité (un voile blanc transparent sur tout le décor) ; elle
+    // apparaît par plaques nettes, de plus en plus nombreuses, qui finissent par tout couvrir. Chaque calque garde son
+    // dessin complet (full) et un masque basse définition : un bruit doux dont chaque case a son rang (0 à 1), si bien
+    // qu'une couverture k montre exactement k du calque. Le navigateur agrandit le masque : bords des plaques adoucis.
+    // sx, sy : la taille d'une plaque (plus large que haute au sol, petite sur les branches) ; cell : la case du masque.
+    function patchy(L, S, cell, sx, sy, seed) {
+      const k = Math.min(root.devicePixelRatio || 1, 1.25), W = S.W, r = seeded(seed), N = 48, T = Array.from({ length: N * N }, r);
+      const at = (i, j) => T[(((j % N) + N) % N) * N + (((i % N) + N) % N)];
+      const vn = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), a = at(i, j) + (at(i + 1, j) - at(i, j)) * ux, b = at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * ux; return a + (b - a) * uy; };
+      const gw = Math.max(2, Math.ceil(W / cell) + 1), gh = Math.max(2, Math.ceil(L.h / cell) + 1), n = gw * gh, v = new Float32Array(n);
+      for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = i * cell, y = L.top + j * cell; v[j * gw + i] = .62 * vn(x / sx, y / sy) + .38 * vn(x / sx * 2.7 + 11, y / sy * 2.7 + 7); }
+      // les valeurs triées : le seuil d'une couverture k est la valeur au rang k (le bruit brut se tasse autour de 0,5)
+      const vs = Float32Array.from(v).sort();
+      const full = sprite(L.c.width, L.c.height); full.getContext('2d').drawImage(L.c, 0, 0);
+      const m = sprite(gw, gh), mg = m.getContext('2d'), img = mg.createImageData(gw, gh);
+      for (let i = 0; i < n; i++) { img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255; }
+      Object.assign(L, { full, m, mg, img, v, vs, span: vs[n - 1] - vs[0] || 1, cov: -1, at: -9, gw, gh, cell, dpr: k });
+      L.g.save(); L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.clearRect(0, 0, L.c.width, L.c.height); L.g.restore();
+    }
+    // la couverture d'un calque à plaques : repeint par paliers (1/50), au plus deux fois par seconde (la saison avance en minutes)
+    function reveal(L, cov, S) {
+      cov = Math.round(clamp(cov, 0, 1) * 50) / 50;
+      if (cov === L.cov || (!S.still && L.cov >= 0 && S.T - L.at < .5)) return;
+      L.cov = cov; L.at = S.T;
+      setSt(L.c, 'opacity', cov > 0 ? '1' : '0');
+      const g = L.g, c = L.c, d = L.img.data, v = L.v, n = v.length, t = L.vs[Math.min(n - 1, Math.floor(cov * n))], soft = L.span * .05;
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+      if (cov > 0) {
+        for (let i = 0; i < n; i++) d[i * 4 + 3] = Math.round(255 * clamp((t - v[i]) / soft + .5, 0, 1));
+        L.mg.putImageData(L.img, 0, 0);
+        g.drawImage(L.full, 0, 0);
+        if (cov < 1) { g.globalCompositeOperation = 'destination-in'; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.filter = `blur(${(L.cell * L.dpr * .55).toFixed(1)}px)`; g.drawImage(L.m, 0, 0, L.gw * L.cell * L.dpr, L.gh * L.cell * L.dpr); } // le flou arrondit les marches des cases (sans filtre, Safari ancien : bords un peu plus nets)
+      }
+      g.restore();
+    }
     // un paquet de neige qui glisse d'une branche (la fonte au soleil, ou un coup de vent)
     function dropChunk(S) {
       const segs = G.tree.segs.filter(s => s.depth >= 2 && s.depth <= 4 && Math.abs(Math.cos(s.ang)) > .45);
@@ -5284,7 +5372,7 @@
         G.skyC = lay(S, 'wmp-sky', 0, gy + u * 4, .25); paintSky(G.skyC.g, S, 'c');
         G.landA = lay(S, 'wmp-land', landTop, H - landTop); paintLand(G.landA.g, S, false); G.landA.c.style.opacity = '1';
         G.litter = lay(S, 'wmp-land', gy - u * 4, H - gy + u * 4); paintLitter(G.litter.g, S);
-        G.landW = lay(S, 'wmp-land', landTop, H - landTop); paintLand(G.landW.g, S, true);
+        G.landW = lay(S, 'wmp-land', landTop, H - landTop); paintLand(G.landW.g, S, true); patchy(G.landW, S, u * .5, u * 10, u * 3.2, 11);
         const treeTop = Math.max(0, Math.min(cy - ry - cs, ...G.clusters.map(c => c.y - c.s * .6), ...G.tree.segs.map(q => q.y1 - q.wd)));
         // les branches aussi s'effacent derrière le texte (sur un téléphone en thème clair, une branche brune passait
         // derrière « Watch the trailer », gris)
@@ -5302,9 +5390,9 @@
           // le feuillage du soir est éclairé par la lune rousse, celui du jour par le soleil (en haut à gauche)
           G.canopyLight = D ? 'rgba(255,140,90,.18)' : 'rgba(255,230,160,.22)'; }
         shown = -1;
-        G.snow = lay(S, 'wmp-tree', treeTop, H - treeTop); paintStructSnow(G.snow.g, S); veil(G.snow.g);
+        G.snow = lay(S, 'wmp-tree', treeTop, H - treeTop); paintStructSnow(G.snow.g, S); veil(G.snow.g); patchy(G.snow, S, u * .45, u * 2.2, u * 1.6, 23);
         const bTop = gy - G.snowH * 4 - u * 4;
-        G.blanket = lay(S, 'wmp-snow', bTop, H - bTop); paintBlanket(G.blanket.g, S);
+        G.blanket = lay(S, 'wmp-snow', bTop, H - bTop); paintBlanket(G.blanket.g, S); patchy(G.blanket, S, u * .5, u * 9, u * 2.6, 11);
         // quelques étincelles sur la neige au soleil : des points du bord des congères et du pré
         G.glints = Array.from({ length: portrait ? 14 : 26 }, () => { const x = R() * W; return { x, dy: R() * (H - gy) * .9, ph: R() * 7, sp: rnd(.7, 1.6) }; });
         G.stars = twinklers(portrait ? 30 : 46, .55);
@@ -5361,11 +5449,12 @@
         // celle des branches, la couche au sol qui monte
         setSt(G.skyW.c, 'opacity', (w * (1 - s)).toFixed(3));
         setSt(G.skyC.c, 'opacity', s.toFixed(3));
-        setSt(G.litter.c, 'opacity', (smooth01((1 - a) * 1.3) * (1 - smooth01(d / .35))).toFixed(3));
-        setSt(G.landW.c, 'opacity', smooth01(d / .3).toFixed(3));
-        setSt(G.snow.c, 'opacity', (smooth01((d - .15) / .5) * (1 - .3 * s)).toFixed(3));
+        // les feuilles mortes restent nettes entre les plaques de neige, et ne s'effacent que sous la couche pleine
+        setSt(G.litter.c, 'opacity', (smooth01((1 - a) * 1.3) * (1 - smooth01((d - .12) / .25))).toFixed(3));
+        reveal(G.landW, smooth01(d / .3), S);
+        reveal(G.snow, smooth01((d - .15) / .5) * (1 - .3 * s), S);
         const dd = smooth01((d - .1) / .9);
-        setSt(G.blanket.c, 'opacity', smooth01(d / .2).toFixed(3));
+        reveal(G.blanket, smooth01(d / .2), S);
         setSt(G.blanket.c, 'transform', `translateY(${((1 - dd) * G.snowH * 1.05).toFixed(1)}px)`);
         // 2. le feuillage : repeint quand une grappe tombe (au plus deux fois par seconde) ; elle lâche ses feuilles
         const n = Math.round(a * 200) / 200;
@@ -5813,6 +5902,663 @@
       },
       stop() { for (const e of els) e.remove(); const c = layer.querySelector(':scope > .wcalm'); if (c) c.remove(); },
       debug(S, what) { if (what in TIER_N) st.roll(what, 1, TIER_N[what]); return { pulses: pulses.length, crowns: crowns.length, fades: fades.length, windows: G.windows.length, chimneys: G.chimneys.length }; },
+    });
+    return st;
+  };
+
+  /* ===============================================================================================================
+   * Première vague de skins de joueurs (Sacha, 2026-11-22), trois fonds légendaires : ils réagissent aux tirages.
+   *   volcano      Volcano (idée de perry pinkleton, avec BL4Z3ING_alt2)
+   *   penguinfloe  Penguin Floe (idée de Jacksonw)
+   *   ascent       Ascent (idée de G8_floppa)
+   */
+
+  /* ---------------------------------------------------------------------------------------------------------------
+   * 🌋 Volcano (idée de perry pinkleton, 2026-11-13 : « a volcano background that explodes more based of the rarity of the
+   * roll and have the lava rocks be the colour of the roll » ; BL4Z3ING_alt2, 2026-11-15 : un feu dont l'éclat et la
+   * couleur suivent la rareté). Une île volcanique au milieu de la mer, la nuit (au crépuscule en thème clair) : le
+   * cratère rougeoie, un panache de fumée part avec le vent, des coulées descendent les flancs et la lueur se reflète dans
+   * l'eau. Chaque tirage le réveille : un grondement (le cratère s'allume, la montagne tremble un peu), puis l'éruption,
+   * d'autant plus forte que la rareté est haute : des bombes de lave de la couleur de la rareté qui retombent sur les
+   * flancs ou dans la mer (vapeur), une colonne de cendres éclairée par en dessous, le ciel qui s'embrase (Mythic+), des
+   * éclairs dans les cendres (Divine+). Trash et pire : une bouffée de fumée grise, et le cratère faiblit un moment.
+   * Différent d'Avernus (une dimension de lave qui crache au hasard, sans tirage).
+   */
+  SCENES.volcano = layer => {
+    const c01 = v => clamp(v, 0, 1), R = Math.random, LAVA = '255,138,40';
+    let G = {}, puffs = [], drops = [], bombs = [], spots = [], bolts = [], embers = [], erupt = null, heat = .55, dim = 0, flash = null, shake = 0, glowRGB = LAVA;
+    const SPR = new Map(), spr = rgb => { let s = SPR.get(rgb); if (!s) { s = halo(rgb); SPR.set(rgb, s); } return s; };
+    // la surface du cône à l'abscisse x (les bombes s'y écrasent) ; au-delà de sa base, la mer
+    const surf = x => { const d = Math.abs(x - G.vx) - G.cw; if (d < 0) return G.top + G.u * .6; const s = d / (G.bw - G.cw); return s >= 1 ? G.hz : G.top + (G.hz - G.top) * Math.pow(s, .55); };
+    const smoke = (x, y, o) => puffs.push(Object.assign({ x, y, vx: -G.u * rnd(.6, 1.4), vy: -G.u * rnd(2.2, 3.4), r: G.u * rnd(1.4, 2.2), gr: G.u * rnd(1.1, 1.8), t: 0, life: rnd(6, 9), a: 1, lit: 0, rgb: LAVA }, o));
+    // un pas de la simulation (aussi appelé pour préchauffer le panache, et en image fixe)
+    function step(S, dt) {
+      const u = G.u, T = S.T;
+      heat += ((erupt ? 1.4 : .55 + .08 * Math.sin(T * 1.7) + .05 * Math.sin(T * 4.3)) - heat) * Math.min(1, dt * (erupt ? 6 : 1.5));
+      dim = Math.max(0, dim - dt * .35);
+      shake = Math.max(0, shake - dt * 2.2);
+      // le panache au repos : une bouffée toutes les ~0,4 s
+      if (R() < dt * 2.6) smoke(G.vx + rnd(-1, 1) * G.cw * .5, G.top, { a: .8 });
+      if (R() < dt * 3) embers.push({ x: G.vx + rnd(-1, 1) * G.cw, y: G.top, vx: rnd(-1, 1) * u * 2, vy: -u * rnd(4, 9), t: 0, life: rnd(1, 2.2) });
+      if (erupt) {
+        const e = erupt; e.t += dt;
+        if (e.t < 0) { shake = Math.max(shake, e.k * .9); if (R() < dt * 8) smoke(G.vx + rnd(-1, 1) * G.bw * .4, G.top + (G.hz - G.top) * rnd(.3, .9), { r: u * .8, vy: -u * 1.4, life: 1.6, a: .5 }); }
+        else {
+          if (!e.blown) { e.blown = true; flash = { t: 0, k: e.k, rgb: e.rgb }; shake = e.k * 2; for (let i = 0; i < 8 + e.rank * 4; i++) smoke(G.vx + rnd(-1, 1) * G.cw, G.top, { vy: -u * rnd(8, 16) * (.5 + e.k), vx: rnd(-1, 1) * u * 3.5, r: u * rnd(2, 3.4) * (.7 + e.k * .5), gr: u * rnd(2.5, 4.5) * (.7 + e.k * .6), life: rnd(3.5, 6), lit: 1, rgb: e.rgb, a: 1 }); }
+          if (e.t < e.dur) {
+            e.acc += dt * e.n / e.dur;
+            for (; e.acc >= 1; e.acc--) {
+              const a = -Math.PI / 2 + rnd(-.5, .5) * (.5 + e.k * .5), v = Math.sqrt(2 * G.g * G.hmax * e.k * rnd(.45, 1));
+              const rgb = e.inf ? hslRGB(e.hue + rnd(0, 360), 90, 62) : e.rgb;
+              bombs.push({ x: G.vx + rnd(-1, 1) * G.cw * .6, y: G.top, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: u * rnd(.45, .9) * (.8 + e.k * .6), rgb, t: 0 });
+              for (let j = 0; j < 7; j++) { const b = -Math.PI / 2 + rnd(-.3, .3), w = v * rnd(.3, .8); drops.push({ x: G.vx + rnd(-1, 1) * G.cw * .4, y: G.top, vx: Math.cos(b) * w, vy: Math.sin(b) * w, rgb, t: 0, life: rnd(.6, 1.1) }); }
+              if (R() < .35) smoke(G.vx + rnd(-1, 1) * G.cw, G.top, { vy: -u * rnd(7, 11) * (.6 + e.k), vx: rnd(-1, 1) * u * 2.5, r: u * rnd(1.6, 2.6), gr: u * rnd(2, 3.4), life: rnd(3, 5), lit: 1, rgb: e.rgb });
+            }
+            if (e.rank >= 8 && R() < dt * 2.6) bolts.push({ t: 0, life: rnd(.18, .3), pts: boltPts(G.vx + rnd(-1, 1) * G.cw * 3, G.top - G.hmax * rnd(.4, .9)) });
+          } else if (e.t > e.dur + 1.5) erupt = null;
+        }
+      }
+      for (const p of puffs) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= Math.exp(-dt * .45); p.vx += -u * .5 * dt; p.r += p.gr * dt * Math.exp(-p.t * .25); p.lit = Math.max(0, p.lit - dt * .3); }
+      puffs = puffs.filter(p => p.t < p.life && p.y > -p.r * 2);
+      for (const b of bombs) {
+        b.t += dt; b.vy += G.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        const y0 = surf(b.x);
+        if (b.vy > 0 && b.y >= y0) {
+          b.dead = true;
+          if (y0 >= G.hz - 1) { for (let j = 0; j < 5; j++) drops.push({ x: b.x, y: G.hz, vx: rnd(-1, 1) * u * 6, vy: -u * rnd(5, 12), rgb: '235,240,255', t: 0, life: rnd(.4, .7), sea: true }); smoke(b.x, G.hz, { r: u * .7, gr: u * .9, vy: -u * 2, vx: -u * .5, life: 2.2, a: .55, steam: true }); }
+          else { spots.push({ x: b.x, y: y0, rgb: b.rgb, t: 0, life: rnd(1.6, 2.6), r: b.r * 1.6 }); for (let j = 0; j < 3; j++) drops.push({ x: b.x, y: y0, vx: rnd(-1, 1) * u * 5, vy: -u * rnd(3, 7), rgb: b.rgb, t: 0, life: rnd(.3, .6) }); }
+        }
+      }
+      bombs = bombs.filter(b => !b.dead && b.y < S.H + 20);
+      for (const d of drops) { d.t += dt; d.vy += G.g * dt; d.x += d.vx * dt; d.y += d.vy * dt; }
+      drops = drops.filter(d => d.t < d.life);
+      for (const s of spots) s.t += dt;
+      spots = spots.filter(s => s.t < s.life);
+      for (const b of bolts) b.t += dt;
+      bolts = bolts.filter(b => b.t < b.life);
+      for (const e of embers) { e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vx -= u * .8 * dt; }
+      embers = embers.filter(e => e.t < e.life);
+      if (flash) { flash.t += dt; if (flash.t > 4) flash = null; }
+    }
+    // un éclair dans la colonne de cendres : une ligne brisée qui descend en zigzag
+    const boltPts = (x, y) => { const pts = [[x, y]]; let px = x, py = y; for (let i = 0; i < 7; i++) { px += rnd(-1, 1) * G.u * 2.2; py += G.u * rnd(1.6, 2.8); pts.push([px, py]); } return pts; };
+    const st = stage(layer, 'wvo', {
+      layout(S) {
+        const { W, H } = S, wide = W > H * 1.1, u = clamp(Math.min(W, H) / 100, 3.6, 11);
+        const hz = H * (wide ? .76 : .86);
+        G = { u, wide, hz, vx: W * (wide ? .72 : .66), top: wide ? H * .4 : H * .66, bw: wide ? Math.max(W * .26, H * .5) : W * .62, cw: u * (wide ? 4 : 3.4) };
+        G.g = H * 1.1; G.hmax = (G.top - H * .04);
+        // trois coulées du cratère jusqu'au pied, sur la face du cône (une fraction de sa demi-largeur à chaque hauteur)
+        const half = y => G.cw + (G.bw - G.cw) * Math.pow(c01((y - G.top) / (G.hz - G.top)), 1 / .55);
+        G.flows = [[-.5, 0], [.12, 2], [.6, 4]].map(([f, ph]) => { const pts = []; for (let k = 0; k <= 18; k++) { const s = k / 18, y = G.top + u * .4 + (G.hz - G.top - u * .8) * s * .92, w = half(y); pts.push([G.vx + (k ? f * w : f * G.cw * .5) + Math.sin(s * 7 + ph) * u * .5 * s, y]); } return pts; });
+      },
+      paint(S, g) {
+        const D = S.dark, { W, H } = S, { u, hz, vx, top, bw, cw } = G, r = seeded(31);
+        if (D) starfield(g, W, hz * .8, Math.round(W * hz / 2600), 7, '255,236,220', .7);
+        calm(g, S, D ? '12,6,10' : '255,240,228', D ? .45 : .7);
+        // les îles lointaines à l'horizon
+        g.fillStyle = D ? '#140b10' : '#8f8aa6';
+        for (const [x0, w0, h0] of [[.08, .16, .025], [.3, .1, .015], [1.02, .14, .02]]) { g.beginPath(); g.moveTo(W * x0 - W * w0, hz); g.quadraticCurveTo(W * x0, hz - H * h0 * 2, W * x0 + W * w0, hz); g.fill(); }
+        // la mer, et le reflet du cône
+        const sea = g.createLinearGradient(0, hz, 0, H); sea.addColorStop(0, D ? '#1c0f16' : '#9bb3cb'); sea.addColorStop(1, D ? '#04060c' : '#4c6f8e');
+        g.fillStyle = sea; g.fillRect(0, hz, W, H - hz);
+        const cone = () => { g.beginPath(); g.moveTo(vx - bw - u * 4, hz); for (let k = 0; k <= 24; k++) { const s = 1 - k / 24, x = vx - cw - (bw - cw) * s; g.lineTo(x, top + (hz - top) * Math.pow(s, .55) + (k % 3 ? 0 : u * .25 * (r() - .5))); } g.lineTo(vx - cw * .55, top - u * .35); g.lineTo(vx - cw * .1, top + u * .3); g.lineTo(vx + cw * .4, top - u * .2); g.lineTo(vx + cw, top); for (let k = 0; k <= 24; k++) { const s = k / 24, x = vx + cw + (bw - cw) * s; g.lineTo(x, top + (hz - top) * Math.pow(s, .55) + (k % 3 ? 0 : u * .25 * (r() - .5))); } g.lineTo(vx + bw + u * 4, hz); g.closePath(); };
+        g.save(); g.beginPath(); g.rect(0, hz, W, H - hz); g.clip(); g.translate(0, hz * 2); g.scale(1, -1); g.globalAlpha = D ? .55 : .35; g.fillStyle = D ? '#0a0507' : '#3e4a5e'; cone(); g.fill(); g.restore();
+        // le cône : basalte sombre, le flanc droit un peu éclairé par la lune (le soleil couchant en clair)
+        const cg = g.createLinearGradient(0, top, 0, hz); cg.addColorStop(0, D ? '#2a1a1c' : '#6e5b57'); cg.addColorStop(1, D ? '#0f0809' : '#463a3a');
+        g.fillStyle = cg; cone(); g.fill();
+        // le bord du cône, éclairé par le cratère vers le haut (sa silhouette se lit sur le ciel de nuit)
+        { const rg = g.createLinearGradient(0, top, 0, hz); rg.addColorStop(0, D ? 'rgba(251,146,60,.75)' : 'rgba(255,220,190,.9)'); rg.addColorStop(.5, D ? 'rgba(190,90,120,.25)' : 'rgba(255,220,190,.35)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.strokeStyle = rg; g.lineWidth = Math.max(1, u * .28); cone(); g.stroke(); }
+        // la chaleur du cratère sur le haut du cône
+        g.save(); cone(); g.clip(); { const hg = g.createRadialGradient(vx, top, 0, vx, top, (hz - top) * .7); hg.addColorStop(0, D ? 'rgba(234,88,12,.35)' : 'rgba(234,88,12,.25)'); hg.addColorStop(1, 'rgba(234,88,12,0)'); g.fillStyle = hg; g.fillRect(vx - bw, top - u, bw * 2, hz - top + u); } g.restore();
+        g.save(); cone(); g.clip();
+        g.fillStyle = D ? 'rgba(150,120,150,.07)' : 'rgba(255,214,170,.16)'; g.beginPath(); g.moveTo(vx + cw * .2, top); g.lineTo(vx + bw * 1.1, hz); g.lineTo(vx + bw * .25, hz); g.closePath(); g.fill();
+        // les ravines : des traits plus sombres du sommet au pied
+        g.strokeStyle = D ? 'rgba(0,0,0,.45)' : 'rgba(40,28,28,.35)'; g.lineWidth = Math.max(1, u * .22); g.lineCap = 'round';
+        for (let i = 0; i < 16; i++) { const side = i % 2 ? 1 : -1, s0 = r() * .2, s1 = .45 + r() * .5, k = .15 + r() * .85; g.beginPath(); for (let s = s0; s <= s1 + 1e-6; s += .05) { const x = vx + side * (cw + (bw - cw) * s * k) + Math.sin(s * 9 + i) * u * .3; g[s === s0 ? 'moveTo' : 'lineTo'](x, surf(x) + u * (.3 + 2.5 * s * (1 - k))); } g.stroke(); }
+        // la forêt au pied du volcan
+        g.fillStyle = D ? '#06090a' : '#3f5a45';
+        g.beginPath(); g.moveTo(vx - bw - u * 4, hz + 1); for (let x = vx - bw - u * 4; x <= vx + bw + u * 4; x += u * .9) { const s = Math.abs(x - vx) / bw; g.lineTo(x, hz - u * (.6 + r() * 1.2) * clamp((s - .55) * 3, 0, 1)); } g.lineTo(vx + bw + u * 4, hz + 1); g.closePath(); g.fill();
+        g.restore();
+        // les lits des coulées (la lave qui coule est dessinée à chaque image)
+        g.lineJoin = 'round'; g.strokeStyle = D ? '#3a0f0a' : '#5a2a1e'; g.lineWidth = u * .9;
+        for (const f of G.flows) { g.beginPath(); f.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+        // le cratère
+        ell(g, vx, top + u * .15, cw * .8, u * .55); g.fillStyle = D ? '#1a0806' : '#3a1a12'; g.fill();
+        // la plage et deux palmiers au premier plan, à gauche
+        g.fillStyle = D ? '#0b0709' : '#c9a77c'; g.beginPath(); g.moveTo(0, H); g.lineTo(0, H - u * 7); g.quadraticCurveTo(W * .2, H - u * 6.5, W * (G.wide ? .34 : .5), H); g.closePath(); g.fill();
+        const palm = (x, y, h, lean) => {
+          g.strokeStyle = D ? '#050304' : '#3d3226'; g.lineWidth = u * .7; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + lean * .4, y - h * .6, x + lean, y - h); g.stroke();
+          g.fillStyle = D ? '#050304' : '#2f4a33';
+          for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * .5, len = h * rnd(.4, .55); g.beginPath(); g.moveTo(x + lean, y - h); g.quadraticCurveTo(x + lean + Math.cos(a) * len * .6, y - h + Math.sin(a) * len * .6 - u, x + lean + Math.cos(a) * len, y - h + Math.sin(a) * len * .4 + len * .3); g.quadraticCurveTo(x + lean + Math.cos(a) * len * .5, y - h + Math.sin(a) * len * .5 + u * .6, x + lean, y - h); g.fill(); }
+        };
+        palm(W * .05, H - u * 3, Math.min(H * .3, u * 26), u * 4);
+        palm(W * (G.wide ? .14 : .2), H - u * 2, Math.min(H * .22, u * 19), -u * 3);
+      },
+      update(S, dt) {
+        step(S, dt);
+        if (shake > .02) { const k = shake, x = (R() - .5) * 2 * k, y = (R() - .5) * 2 * k; for (const c of layer.querySelectorAll(':scope > .wvo-bg, :scope > .wvo-fg')) c.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; G.shook = true; }
+        else if (G.shook) { G.shook = false; for (const c of layer.querySelectorAll(':scope > .wvo-bg, :scope > .wvo-fg')) c.style.transform = ''; }
+      },
+      draw(S, g) {
+        const D = S.dark, T = S.T, { u, vx, top, hz } = G, add = D ? 'lighter' : 'source-over';
+        const glowK = heat * (1 - .7 * dim), crater = glowRGB;
+        // le ciel qui s'embrase (Mythic+ surtout) : un grand halo de la couleur de la rareté
+        if (flash) { const k = flash.k * Math.exp(-flash.t * .8) * Math.min(1, flash.t / .12); if (k > .01) { g.globalCompositeOperation = add; g.globalAlpha = Math.min(1, k * (D ? .75 : .42)); const s = Math.max(S.W, S.H) * (.5 + flash.k * .9); g.drawImage(spr(flash.rgb), vx - s, top - s * .8, s * 2, s * 1.6); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; } }
+        // la fontaine de lave pendant l'éruption : un jet lumineux qui monte du cratère, plus haut selon la rareté
+        if (erupt && erupt.t > 0 && erupt.t < erupt.dur + .4) { const e = erupt, k = Math.min(1, e.t / .15) * Math.min(1, (e.dur + .4 - e.t) / .4), h = G.hmax * (.25 + .45 * e.k) * (.85 + .15 * Math.sin(T * 23)), w = G.cw * (.7 + .5 * e.k); g.globalCompositeOperation = add; g.globalAlpha = k * .9; g.drawImage(spr(e.rgb), vx - w, top - h, w * 2, h * 1.15); g.globalAlpha = k * (D ? .5 : .45); g.drawImage(spr(e.rgb), vx - w * .5, top - h * .55, w, h * .62); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+        // la lueur du cratère, dans le ciel
+        g.globalCompositeOperation = add; g.globalAlpha = Math.min(1, (D ? .55 : .35) * glowK); const cs = u * (9 + 6 * glowK); g.drawImage(spr(crater), vx - cs, top - cs * .75, cs * 2, cs * 1.3); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        // le panache et la colonne de cendres (éclairée par en dessous pendant l'éruption)
+        for (const p of puffs) {
+          const k = p.t / p.life, a = p.a * Math.min(1, p.t / .4) * (1 - k) * (1 - (D ? .55 : .85) * quiet(S, p.x, p.y));
+          if (a < .01) continue;
+          const sm = p.steam ? (D ? '200,205,215' : '245,248,255') : D ? '78,66,70' : '190,184,184';
+          g.globalAlpha = Math.min(1, a * (D ? .75 : .6)); g.drawImage(spr(sm), p.x - p.r * 2, p.y - p.r * 2, p.r * 4, p.r * 4);
+          const lit = Math.max(p.lit, c01(1 - (top - p.y) / (u * 14)) * .5 * glowK);
+          if (lit > .03 && !p.steam) { g.globalCompositeOperation = add; g.globalAlpha = Math.min(1, a * lit * (p.lit > .05 ? (D ? 1.1 : .6) : (D ? .6 : .35))); g.drawImage(spr(p.lit > .05 ? p.rgb : crater), p.x - p.r * 1.8, p.y - p.r * 1.4, p.r * 3.6, p.r * 3.6); g.globalCompositeOperation = 'source-over'; }
+        }
+        g.globalAlpha = 1;
+        // les éclairs dans les cendres (Divine+)
+        if (bolts.length) { g.globalCompositeOperation = add; g.lineJoin = 'round'; for (const b of bolts) { const a = 1 - b.t / b.life; for (const [w, c, k] of [[u * .9, D ? '196,181,253' : '124,58,237', .35], [u * .25, '255,255,255', 1]]) { g.globalAlpha = a * k; g.strokeStyle = `rgb(${c})`; g.lineWidth = w; g.beginPath(); b.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); } } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+        // les coulées : une rivière de lave continue (lueur large, cœur clair) où des plaques de croûte sombre descendent
+        g.lineCap = 'round'; g.lineJoin = 'round';
+        const flowA = c01(.22 + .55 * (glowK - .4)), path = (f, i0, i1) => { g.beginPath(); for (let i = i0; i <= i1; i++) (i > i0 ? g.lineTo(...f[i]) : g.moveTo(...f[i])); };
+        for (const f of G.flows) for (const [i0, i1, fade] of [[0, 9, 1], [9, 14, .6], [14, 18, .3]]) {
+          const A = flowA * fade;
+          g.globalCompositeOperation = add;
+          g.strokeStyle = `rgba(${crater},${(.3 * A).toFixed(3)})`; g.lineWidth = u * 1.6; path(f, i0, i1); g.stroke();
+          g.strokeStyle = `rgba(${crater},${(.75 * A).toFixed(3)})`; g.lineWidth = u * .55; path(f, i0, i1); g.stroke();
+          g.strokeStyle = `rgba(255,232,170,${(.45 * A).toFixed(3)})`; g.lineWidth = u * .16; path(f, i0, i1); g.stroke();
+          g.globalCompositeOperation = 'source-over';
+          g.strokeStyle = D ? 'rgba(30,10,8,.4)' : 'rgba(60,25,15,.3)'; g.lineWidth = u * .6; g.setLineDash([u * 1.1, u * 2.6]); g.lineDashOffset = -T * u * 1.2; path(f, i0, i1); g.stroke(); g.setLineDash([]);
+        }
+        // le bord du cratère, chauffé
+        g.globalCompositeOperation = add; ell(g, vx, top + u * .1, G.cw * .7, u * .32); g.fillStyle = `rgba(${crater},${c01(.5 + .5 * glowK).toFixed(3)})`; g.fill();
+        ell(g, vx, top + u * .05, G.cw * .4, u * .14); g.fillStyle = `rgba(255,240,190,${c01(.3 + .6 * (glowK - .5)).toFixed(3)})`; g.fill(); g.globalCompositeOperation = 'source-over';
+        // les taches de lave fraîche où les bombes sont tombées
+        g.globalCompositeOperation = add;
+        for (const s of spots) { const k = 1 - s.t / s.life; g.globalAlpha = k * .9; g.drawImage(spr(s.rgb), s.x - s.r * 2, s.y - s.r * 1.2, s.r * 4, s.r * 2.4); }
+        // les gouttes et les bombes de lave (la couleur de la rareté), avec leur traînée
+        for (const d of drops) { const k = 1 - d.t / d.life; g.globalAlpha = k; g.fillStyle = `rgb(${d.sea ? d.rgb : d.rgb})`; g.fillRect(d.x - u * .12, d.y - u * .12, u * .24, u * .24); }
+        for (const b of bombs) {
+          const q = 1 - .45 * quiet(S, b.x, b.y), tl = .07;
+          for (let j = 1; j <= 4; j++) { const f = j / 4; g.globalAlpha = .5 * q * (1 - f); g.drawImage(spr(b.rgb), b.x - b.vx * tl * f * 1.6 - b.r * (1.6 - f), b.y - b.vy * tl * f * 1.6 - b.r * (1.6 - f), b.r * (3.2 - 2 * f), b.r * (3.2 - 2 * f)); }
+          g.globalAlpha = .85 * q; g.drawImage(spr(b.rgb), b.x - b.r * 3, b.y - b.r * 3, b.r * 6, b.r * 6);
+          g.globalAlpha = q; g.fillStyle = D ? '#fff7e0' : `rgb(${b.rgb})`; ell(g, b.x, b.y, b.r * .55, b.r * .55); g.fill();
+        }
+        // les braises qui montent du cratère
+        for (const e of embers) { const k = e.t / e.life; g.globalAlpha = (1 - k) * .9 * (1 - .6 * quiet(S, e.x, e.y)); g.fillStyle = D ? '#ffcf7a' : '#ea580c'; g.fillRect(e.x - .9, e.y - .9, 1.8, 1.8); }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        // le reflet de la lueur dans la mer : une colonne de lumière douce, et quelques reflets qui ondulent
+        g.globalCompositeOperation = add;
+        { const h = (S.H - hz), w = u * (6 + 4 * glowK); g.globalAlpha = c01((D ? .45 : .3) * glowK); g.drawImage(spr(crater), vx - w, hz - h * .1, w * 2, h * 1.3); }
+        for (let i = 0; i < 7; i++) {
+          const y = hz + u * (1.2 + i * 2.2 + i * i * .25), w = u * (2 + i * .9) * (.5 + .5 * Math.sin(T * 1.1 + i * 1.9)), x = vx + Math.sin(T * .7 + i * 2.3) * u * (1 + i * .4);
+          if (y > S.H) break;
+          g.globalAlpha = c01((D ? .55 : .4) * glowK * (1 - i / 9)); g.fillStyle = 'rgb(255,226,170)'; g.fillRect(x - w / 2, y, w, Math.max(1, u * .14));
+        }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+      },
+      roll(S, tier, n, rank) {
+        rank = rank == null ? 1 : rank;
+        const hue = (S.T * 90) % 360, rgb = tierRGB(tier, hue), k = PULSE_K[clamp(rank, 0, 10)];
+        // la lueur du cratère et des coulées garde la couleur du dernier bon tirage un moment
+        glowRGB = rank >= 2 ? (S.dark ? rgb : wrTone(rgb, false)) : LAVA;
+        if (rank <= 0) {
+          // un raté : une bouffée de fumée grise, le cratère faiblit
+          dim = rank < 0 ? 1 : .8;
+          for (let i = 0; i < (rank < 0 ? 3 : 5); i++) smoke(G.vx + rnd(-1, 1) * G.cw * .5, G.top, { vy: -G.u * rnd(3, 5), vx: rnd(-1, 1) * G.u, r: G.u * rnd(1, 1.6), gr: G.u * 1.4, life: rnd(2.5, 3.5), a: .9 });
+        } else if (rank === 1) {
+          for (let i = 0; i < 6; i++) drops.push({ x: G.vx + rnd(-1, 1) * G.cw * .3, y: G.top, vx: rnd(-1, 1) * G.u * 3, vy: -G.u * rnd(8, 14), rgb: LAVA, t: 0, life: rnd(.5, .9) });
+          smoke(G.vx, G.top, { vy: -G.u * 4, r: G.u * 1.6, life: 3, a: .9 });
+        } else {
+          const nb = [0, 0, 5, 8, 14, 20, 34, 44, 60, 70, 80][rank] * (S.W < 600 ? .7 : 1);
+          erupt = { t: -(rank >= 6 ? .6 : .4), rank, k, rgb: S.dark ? rgb : wrTone(rgb, false), inf: tier === 'infinite', hue, n: Math.round(nb), dur: .5 + rank * .2, acc: 0, blown: false };
+        }
+        if (S.still) {
+          // image fixe : on fige l'éruption à son plus fort (quelques pas de simulation), sans tremblement
+          for (let i = 0; i < 40; i++) step(S, 1 / 30);
+          shake = 0;
+        }
+      },
+      stop() { const c = layer.querySelector(':scope > .wcalm'); if (c) c.remove(); },
+      debug(S, what) { if (what in TIER_N) st.roll(what, 1, TIER_N[what]); return { puffs: puffs.length, bombs: bombs.length, drops: drops.length, erupt: !!erupt }; },
+    });
+    // le panache existe dès l'arrivée (quelques secondes de fumée simulées d'avance)
+    for (let i = 0; i < 240; i++) { st.S.T += 1 / 30; step(st.S, 1 / 30); }
+    st.redraw();
+    return st;
+  };
+
+  /* ---------------------------------------------------------------------------------------------------------------
+   * 🐧 Penguin Floe (idée de Jacksonw, 2026-11-17 : « an arctic themed wallpaper with big icebergs and penguins sliding
+   * down them and playing around having fun ; you could also add the northern lights »). Deux grands icebergs de part et
+   * d'autre de l'écran (le milieu reste calme pour le texte), une mer froide, une petite banquise qui dérive, l'aurore
+   * boréale (pâle au crépuscule en thème clair). Chaque manchot fait sa boucle : il monte la pente douce de l'arrière en
+   * se dandinant, s'arrête au sommet, se jette à plat ventre sur la glissade, décolle au bas du tremplin, plonge, nage
+   * jusqu'à l'arrière et saute sur le rebord. Tirages : Rare+ lance un manchot sur la glissade à toute vitesse, avec une
+   * traînée de la couleur de la rareté ; Mythic+ fait sauter un manchot du sommet en grand plongeon (l'aurore s'embrase
+   * de la couleur de la rareté), Divine+ avec une vrille ; un mauvais tirage fait glisser un manchot qui tombe à plat
+   * ventre, les pattes en l'air, puis se relève. Différent d'Ice Caps (aucun animal).
+   */
+  SCENES.penguinfloe = layer => {
+    const c01 = v => clamp(v, 0, 1), R = Math.random, TAU = Math.PI * 2;
+    let G = {}, pens = [], drops = [], rings = [], sparks = [], flare = null;
+    const SPR = new Map(), spr = rgb => { let s = SPR.get(rgb); if (!s) { s = halo(rgb); SPR.set(rgb, s); } return s; };
+    // un rayon d'aurore : un trait vertical vert en bas, violet au-dessus, qui s'efface vers le haut (peint une fois)
+    const RAY = (() => { const c = sprite(8, 128), g = c.getContext('2d'), gr = g.createLinearGradient(0, 128, 0, 0); gr.addColorStop(0, 'rgba(180,255,210,0)'); gr.addColorStop(.06, 'rgba(160,255,200,.95)'); gr.addColorStop(.3, 'rgba(60,230,150,.55)'); gr.addColorStop(.65, 'rgba(130,90,220,.22)'); gr.addColorStop(1, 'rgba(170,80,220,0)'); g.fillStyle = gr; g.fillRect(0, 0, 8, 128); return c; })();
+    const quad = (a, c, b, t) => [(1 - t) * (1 - t) * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1]];
+    // un iceberg : un plateau au sommet, une pente douce à l'arrière (on la monte), une glissade à l'avant (on la descend)
+    function berg(xa, w, h, dir) {
+      const { hz, u } = G, X = l => (dir > 0 ? xa + l * w : xa + w - l * w);
+      const B = { dir, xa, w, h, L0: [X(.1), hz - u * .9], T0: [X(.3), hz - h], T1: [X(.6), hz - h], F: [X(.95), hz - u * 1.6], back: X(.02) };
+      B.C = [X(.66), hz - u * 1.2];
+      B.X = X;
+      return B;
+    }
+    const add = (S, b, phase) => { const p = { b, st: 'climb', k: 0, x: b.L0[0], y: b.L0[1], ang: 0, flap: 0, wait: 0, v: 0, t: 0, ph: R() * 7, next: null }; pens.push(p); if (phase > .55) { p.st = 'swim'; p.x = b.F[0] + b.dir * G.u * 6 * (phase - .5); p.y = G.hz; } else if (phase > .3) { p.st = 'top'; p.k = (phase - .3) / .25; p.wait = rnd(.5, 3); } else p.k = phase / .3; };
+    const splash = (x, k, rgb) => {
+      const u = G.u;
+      for (let i = 0; i < Math.round(8 + 26 * k); i++) drops.push({ x: x + rnd(-1, 1) * u, y: G.hz, vx: rnd(-1, 1) * u * (4 + 8 * k), vy: -u * rnd(5, 10 + 14 * k), t: 0, life: rnd(.5, .9 + .5 * k), rgb: rgb && R() < .5 ? rgb : null });
+      rings.push({ x, t: 0, life: 1.2 + k, r: u * (2 + 5 * k) });
+    };
+    const st = stage(layer, 'wpf', {
+      layout(S) {
+        const { W, H } = S, wide = W > H * 1.1, u = clamp(Math.min(W, H) / 100, 3.6, 11);
+        G = { u, wide, hz: H * (wide ? .76 : .86), s: u * (wide ? 1.75 : 1.6) };
+        G.bergs = wide ? [berg(-W * .04, W * .32, H * .21, 1), berg(W * .75, W * .28, H * .16, -1)] : [berg(-W * .12, W * .52, H * .13, 1), berg(W * .64, W * .46, H * .1, -1)];
+        G.floe = { x: W * (wide ? .52 : .5), w: u * (wide ? 9 : 7) };
+        // l'aurore : deux voiles, chacun une courbe qui ondule
+        G.cur = [{ y: H * (wide ? .3 : .22), a: H * .06, f: 2.2, sp: .13, len: H * (wide ? .26 : .2), ph: 0, k: 1 }, { y: H * (wide ? .2 : .14), a: H * .05, f: 3.1, sp: -.09, len: H * .18, ph: 2, k: .6 }];
+        if (!pens.length) G.bergs.forEach((b, i) => { const n = wide ? 3 : 2; for (let j = 0; j < n; j++) add(S, b, (j + .3 * i) / n); });
+        else for (const p of pens) { p.b = G.bergs[G.bergs.indexOf(p.b)] || G.bergs[0]; }
+        G.floeP = [0, 1].map(i => ({ dx: (i ? .35 : -.3), flap: 0, ph: i * 3 }));
+      },
+      paint(S, g) {
+        const D = S.dark, { W, H } = S, { u, hz } = G;
+        if (D) starfield(g, W, hz * .9, Math.round(W * hz / 2400), 19, '235,245,255', .75);
+        calm(g, S, D ? '6,12,28' : '236,244,252', D ? .4 : .75);
+        // la mer : froide, plus sombre au loin
+        const sea = g.createLinearGradient(0, hz, 0, H); sea.addColorStop(0, D ? '#0c2238' : '#6fa3c8'); sea.addColorStop(1, D ? '#020814' : '#2f6690'); g.fillStyle = sea; g.fillRect(0, hz, W, H - hz);
+        g.fillStyle = D ? 'rgba(180,220,255,.12)' : 'rgba(255,255,255,.35)'; g.fillRect(0, hz, W, Math.max(1, u * .15));
+        // les icebergs : la partie immergée (turquoise pâle), les faces au soleil et à l'ombre, le sommet enneigé
+        for (const b of G.bergs) {
+          const { L0, T0, T1, F, C, xa, w, dir } = b, X = b.X;
+          g.fillStyle = D ? 'rgba(80,170,200,.22)' : 'rgba(170,230,245,.55)';
+          g.beginPath(); g.moveTo(X(-.05), hz); g.lineTo(X(1.05), hz); g.lineTo(X(.86), hz + G.u * 9); g.lineTo(X(.12), hz + G.u * 11); g.closePath(); g.fill();
+          const body = () => { g.beginPath(); g.moveTo(b.back, hz); g.lineTo(b.back, hz - u * .9); g.lineTo(...L0); g.lineTo(...T0); g.lineTo(...T1); for (let t = .05; t <= 1.001; t += .05) g.lineTo(...quad(T1, C, F, t)); g.lineTo(X(1), hz - u * 1); g.lineTo(X(1), hz); g.closePath(); };
+          const gr = g.createLinearGradient(0, T0[1], 0, hz); gr.addColorStop(0, D ? '#cfe3f3' : '#ffffff'); gr.addColorStop(1, D ? '#6f93b3' : '#b9dcf0');
+          g.fillStyle = gr; body(); g.fill();
+          // les faces à l'ombre (côté glissade), en facettes bleues
+          g.save(); body(); g.clip();
+          g.fillStyle = D ? 'rgba(30,70,120,.45)' : 'rgba(90,160,210,.35)';
+          g.beginPath(); g.moveTo(...T1); g.lineTo(X(.7), hz); g.lineTo(X(1.1), hz); g.lineTo(X(1.1), T1[1]); g.closePath(); g.fill();
+          g.fillStyle = D ? 'rgba(20,50,95,.3)' : 'rgba(70,140,200,.22)';
+          g.beginPath(); g.moveTo(...T0); g.lineTo(X(.22), hz); g.lineTo(X(.45), hz); g.closePath(); g.fill();
+          g.strokeStyle = D ? 'rgba(255,255,255,.25)' : 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(1, u * .15);
+          for (let i = 0; i < 5; i++) { const l = .2 + i * .15; g.beginPath(); g.moveTo(X(l), T0[1] + (hz - T0[1]) * (.25 + .1 * i)); g.lineTo(X(l + .06), hz); g.stroke(); }
+          g.restore();
+          // la glissade : une piste lisse et brillante, le sommet enneigé
+          g.strokeStyle = D ? 'rgba(220,240,255,.6)' : 'rgba(255,255,255,.95)'; g.lineWidth = u * .5; g.lineCap = 'round';
+          g.beginPath(); g.moveTo(...T1); for (let t = .05; t <= 1.001; t += .05) g.lineTo(...quad(T1, C, F, t)); g.stroke();
+          g.fillStyle = D ? '#eef6ff' : '#ffffff'; g.beginPath(); g.moveTo(T0[0] - dir * u * .6, T0[1] + u * .5); g.quadraticCurveTo((T0[0] + T1[0]) / 2, T0[1] - u * .9, T1[0] + dir * u * .6, T1[1] + u * .5); g.closePath(); g.fill();
+          void xa; void w;
+        }
+        // la petite banquise qui dérive (dessinée à chaque image : elle bouge)
+      },
+      update(S, dt) {
+        const u = G.u, T = S.T;
+        for (const p of pens) {
+          const b = p.b, d = b.dir;
+          p.t += dt; p.flap = Math.max(0, p.flap - dt * 2);
+          if (p.st === 'climb') {
+            const len = Math.hypot(b.T0[0] - b.L0[0], b.T0[1] - b.L0[1]); p.k += dt * u * (p.rush ? 9 : 2.3) / len;
+            p.x = b.L0[0] + (b.T0[0] - b.L0[0]) * Math.min(1, p.k); p.y = b.L0[1] + (b.T0[1] - b.L0[1]) * Math.min(1, p.k); p.ang = Math.sin(T * 9 + p.ph) * .14;
+            if (p.k >= 1) { p.st = 'top'; p.k = 0; p.wait = p.rush ? 0 : rnd(.6, 3.5); }
+          } else if (p.st === 'top') {
+            const len = Math.abs(b.T1[0] - b.T0[0]);
+            if (p.k < 1) { p.k += dt * u * (p.rush ? 9 : 2) / len; p.ang = Math.sin(T * 9 + p.ph) * .12; } else { p.ang *= .8; p.wait -= dt; if (R() < dt * .6) p.flap = 1; }
+            p.x = b.T0[0] + (b.T1[0] - b.T0[0]) * Math.min(1, p.k); p.y = b.T0[1];
+            // une autre glisse devant ? on attend son tour
+            const busy = pens.some(o => o !== p && o.b === b && o.st === 'slide' && o.k < .35);
+            if (p.k >= 1 && (p.wait <= 0 || p.next) && !busy) {
+              if (p.next === 'dive') { p.st = 'dive'; p.t = 0; p.x0 = p.x; p.y0 = p.y; }
+              else { p.st = 'slide'; p.k = 0; p.v = .25; p.fast = p.next === 'race'; p.rgb = p.nrgb; }
+              p.next = null; p.rush = false;
+            }
+          } else if (p.st === 'slide') {
+            p.v += dt * (p.fast ? 2.4 : 1.1); p.k += dt * p.v;
+            const [x, y] = quad(b.T1, b.C, b.F, Math.min(1, p.k)), [x2, y2] = quad(b.T1, b.C, b.F, Math.min(1, p.k + .02));
+            p.x = x; p.y = y; p.slope = Math.atan2(y2 - y, (x2 - x) || .001 * d);
+            if (p.fast && R() < .8) sparks.push({ x, y, vx: -d * u * rnd(1, 4), vy: -u * rnd(1, 4), t: 0, life: rnd(.4, .8), rgb: p.rgb });
+            if (p.k >= 1) { p.st = 'fly'; p.vx = d * u * (p.fast ? 24 : 13); p.vy = -u * (p.fast ? 9 : 5); p.t = 0; }
+          } else if (p.st === 'fly' || p.st === 'dive') {
+            if (p.st === 'dive') {
+              // le grand plongeon : un saut en cloche depuis le sommet, la tête bascule vers l'eau (et une vrille dès Divine)
+              const D1 = 1.25, k = Math.min(1, p.t / D1), tx = b.F[0] + d * b.w * .45, hgt = G.hz - b.T1[1] + S.H * (.1 + .04 * p.asc);
+              p.x = p.x0 + (tx - p.x0) * k; p.y = p.y0 + (G.hz - p.y0) * k * k - hgt * 4 * k * (1 - k) * .55;
+              p.spin = d * (Math.PI * .95 * easeOut(c01((k - .25) / .7)) + (p.asc >= 2 ? TAU * easeOut(c01((k - .2) / .6)) : 0));
+              if (R() < .9) sparks.push({ x: p.x, y: p.y, vx: rnd(-1, 1) * u * 2, vy: rnd(-1, 1) * u * 2, t: 0, life: rnd(.5, 1), rgb: p.rgb });
+              if (k >= 1) { splash(p.x, 1 + .3 * p.asc, p.rgb); p.st = 'swim'; p.y = G.hz; p.spin = 0; for (const o of pens) if (o !== p && o.st !== 'fly' && o.st !== 'dive') o.flap = 1.5; }
+            } else {
+              p.vy += S.H * .9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.slope = Math.atan2(p.vy, p.vx);
+              if (p.y >= G.hz) { splash(p.x, p.fast ? .7 : .35, p.fast ? p.rgb : null); p.st = 'swim'; p.y = G.hz; p.fast = false; }
+            }
+          } else if (p.st === 'swim') {
+            // retour à la nage vers le rebord de l'arrière (en passant sous l'iceberg : on plonge un moment)
+            const tx = b.L0[0] - d * u * 2.5, dx = tx - p.x;
+            p.x += Math.sign(dx) * Math.min(Math.abs(dx), u * 5 * dt); p.under = Math.abs(p.x - (b.xa + b.w / 2)) < b.w * .42;
+            if (Math.abs(dx) < 1) { p.st = 'hop'; p.t = 0; p.x0 = p.x; }
+          } else if (p.st === 'hop') {
+            const k = Math.min(1, p.t / .45); p.x = p.x0 + (b.L0[0] - p.x0) * k; p.y = G.hz + (b.L0[1] - G.hz) * k - u * 4 * 4 * k * (1 - k);
+            if (k >= 1) { p.st = 'climb'; p.k = 0; }
+          } else if (p.st === 'slip') {
+            // à plat ventre : il glisse un peu, les pattes s'agitent, puis il se relève
+            p.k += dt; if (p.k > 2.2) { p.st = p.back; p.k = p.backK; }
+          }
+        }
+        for (const q of drops) { q.t += dt; q.vy += S.H * .9 * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
+        drops = drops.filter(q => q.t < q.life && q.y < G.hz + u);
+        for (const r of rings) r.t += dt; rings = rings.filter(r => r.t < r.life);
+        for (const s of sparks) { s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; } sparks = sparks.filter(s => s.t < s.life);
+        if (flare) { flare.t += dt; if (flare.t > 5) flare = null; }
+        for (const f of G.floeP) { f.flap = Math.max(0, f.flap - dt * 2); if (R() < dt * .25) f.flap = 1; }
+      },
+      draw(S, g) {
+        const D = S.dark, T = S.T, { u, hz, s } = G;
+        // l'aurore : des rayons le long de deux courbes qui ondulent ; une flambée de la couleur de la rareté sur Mythic+
+        const fk = flare ? Math.min(1, flare.t / .3) * Math.exp(-Math.max(0, flare.t - .4) / 1.6) * flare.k : 0;
+        g.globalCompositeOperation = D ? 'lighter' : 'source-over';
+        const step = Math.max(4, S.W / 120);
+        for (const c of G.cur) for (let x = -step; x < S.W + step; x += step) {
+          const fx = x / S.W, y = c.y + Math.sin(fx * c.f * Math.PI + T * c.sp * 3 + c.ph) * c.a + Math.sin(fx * 9 + T * .4) * c.a * .25;
+          const I = (.55 + .45 * Math.sin(fx * 11 + T * .7 + c.ph)) * (.5 + .5 * Math.sin(fx * 5.3 - T * .3)) * c.k * (1 - .85 * quiet(S, x, y - c.len * .4));
+          const L = c.len * (.7 + .3 * Math.sin(fx * 7 + T * .5)) * (1 + .4 * fk);
+          g.globalAlpha = Math.min(1, I * (D ? .32 : .16) * (1 + 1.2 * fk)); g.drawImage(RAY, x - step * .6, y - L, step * 2.4, L);
+          if (fk > .02) { g.globalAlpha = Math.min(1, I * fk * (D ? .6 : .3)); g.drawImage(spr(flare.rgb), x - step * 2, y - L * .7, step * 5, L * .9); }
+        }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        // la banquise qui dérive, et ses deux manchots
+        const fl = G.floe, fx = fl.x + Math.sin(T * .15) * u * 6, fy = hz + u * 1.2 + Math.sin(T * 1.3) * u * .15;
+        g.fillStyle = D ? 'rgba(90,170,200,.25)' : 'rgba(180,230,245,.6)'; ell(g, fx, fy + u * .6, fl.w * 1.15, u * 1.2); g.fill();
+        g.fillStyle = D ? '#d4e6f5' : '#ffffff'; g.beginPath(); g.moveTo(fx - fl.w, fy); g.lineTo(fx - fl.w * .8, fy - u * .9); g.lineTo(fx + fl.w * .9, fy - u * .8); g.lineTo(fx + fl.w, fy); g.closePath(); g.fill();
+        G.floeP.forEach((f, i) => peng(g, fx + fl.w * f.dx, fy - u * .8, s * .85, i ? -1 : 1, Math.sin(T * 2 + f.ph) * .05, f.flap, 'stand', D));
+        // les manchots des icebergs
+        for (const p of pens) {
+          const d = p.b.dir;
+          if (p.st === 'swim') { if (p.under) continue; swim(g, p.x, hz, s, -d, T + p.ph, D); continue; }
+          if (p.st === 'slide' || p.st === 'fly') { peng(g, p.x, p.y, s, d, (p.slope || 0) - d * 0 , 0, 'belly', D); continue; }
+          if (p.st === 'dive') { peng(g, p.x, p.y, s, d, p.spin || 0, 1, 'dive', D); continue; }
+          if (p.st === 'slip') { const room = p.back === 'top' ? Math.max(0, Math.abs(p.b.T1[0] - p.x) - s) : u * 1.5; peng(g, p.x + d * Math.min(1, p.k) * Math.min(u * 1.5, room), p.y, s, d, p.back === 'climb' ? Math.atan2(p.b.T0[1] - p.b.L0[1], Math.abs(p.b.T0[0] - p.b.L0[0])) * d : 0, 0, 'flat', D, T * 14); continue; }
+          peng(g, p.x, p.y, s, p.st === 'hop' ? -d : d, p.ang, p.flap, 'stand', D);
+        }
+        // éclaboussures, anneaux sur l'eau, étincelles de la rareté
+        for (const r of rings) { const k = r.t / r.life; g.globalAlpha = (1 - k) * .7; g.strokeStyle = D ? '#cfe9ff' : '#ffffff'; g.lineWidth = Math.max(1, u * .2); ell(g, r.x, hz + u * .3, r.r * (.3 + k), r.r * (.3 + k) * .22); g.stroke(); }
+        for (const q of drops) { g.globalAlpha = 1 - q.t / q.life; g.fillStyle = q.rgb ? `rgb(${q.rgb})` : D ? '#dff2ff' : '#ffffff'; ell(g, q.x, q.y, u * .22, u * .22); g.fill(); }
+        g.globalCompositeOperation = D ? 'lighter' : 'source-over';
+        for (const sp of sparks) { g.globalAlpha = (1 - sp.t / sp.life) * .9; const r = u * .9; g.drawImage(spr(sp.rgb || '200,230,255'), sp.x - r, sp.y - r, r * 2, r * 2); }
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        // reflets sur l'eau
+        g.fillStyle = D ? 'rgba(190,230,255,.18)' : 'rgba(255,255,255,.45)';
+        for (let i = 0; i < 14; i++) { const x = ((i * 137.5 + T * u * (i % 2 ? 1.4 : -1)) % (S.W + 40) + S.W + 40) % (S.W + 40) - 20, y = hz + u * (1.5 + (i * 3.7) % 12); if (y < S.H) g.fillRect(x, y, u * (1.5 + i % 3), Math.max(1, u * .12)); }
+      },
+      roll(S, tier, n, rank) {
+        rank = rank == null ? 1 : rank;
+        const rgb = tierRGB(tier, (S.T * 90) % 360), col = S.dark ? rgb : wrTone(rgb, false);
+        const onBerg = pens.filter(p => p.st === 'top' || p.st === 'climb');
+        const pickTop = () => onBerg.sort((a, b) => (b.st === 'top') - (a.st === 'top') || b.k - a.k)[0];
+        if (rank <= 0) {
+          // il glisse et tombe à plat ventre, puis se relève
+          const p = pickTop(); if (!p) return;
+          p.back = p.st; p.backK = p.k; p.st = 'slip'; p.k = 0;
+          return;
+        }
+        if (rank >= 6) {
+          const p = pickTop(); if (!p) return;
+          p.next = 'dive'; p.rush = true; p.rgb = col; p.asc = rank >= 8 ? 2 : rank >= 7 ? 1 : 0;
+          flare = { t: S.still ? .4 : 0, rgb: col, k: rank >= 8 ? 1 : .8 };
+          if (p.st === 'top' && p.k >= 1) { p.st = 'dive'; p.t = 0; p.x0 = p.x; p.y0 = p.y; p.next = null; p.rush = false; }
+          return;
+        }
+        if (rank >= 3) { const p = pickTop(); if (p) { p.next = 'race'; p.nrgb = col; p.rush = true; } return; }
+        for (const f of G.floeP) f.flap = 1.2;
+      },
+      debug(S, what) { if (what in TIER_N) st.roll(what, 1, TIER_N[what]); return pens.map(p => p.st).join(','); },
+    });
+    // Un manchot vu de profil, tourné vers d (1 : vers la droite). pose : stand (debout), belly (à plat ventre, la tête
+    // vers l'avant, angle = la pente), dive (tête la première, angle = la rotation), flat (tombé sur le ventre, pattes en l'air).
+    function peng(g, x, y, s, d, ang, flap, pose, D, wig) {
+      g.save(); g.translate(x, y);
+      if (pose === 'belly') { g.rotate(ang); g.scale(d, 1); g.rotate(Math.PI / 2); g.translate(s * .55, 0); }
+      else if (pose === 'flat') { g.rotate(ang); g.scale(d, 1); g.rotate(Math.PI / 2); g.translate(s * .55, 0); }
+      else if (pose === 'dive') { g.translate(0, -s); g.rotate(ang); g.translate(0, s); g.scale(d, 1); }
+      else { g.rotate(ang); g.scale(d, 1); }
+      const ink = D ? '#0b0f17' : '#10141c';
+      // pattes (en l'air et qui s'agitent quand il est tombé)
+      g.fillStyle = '#f59e0b';
+      if (pose === 'flat') { const w = Math.sin(wig || 0) * .3; ell(g, -s * .2, -s * .05, s * .22, s * .1, w); g.fill(); ell(g, s * .15, -s * .05, s * .22, s * .1, -w); g.fill(); }
+      else { ell(g, -s * .15, 0, s * .24, s * .09); g.fill(); ell(g, s * .2, 0, s * .24, s * .09); g.fill(); }
+      // corps, ventre blanc, nageoire
+      g.fillStyle = ink; ell(g, 0, -s * .95, s * .55, s * .95); g.fill();
+      g.fillStyle = '#f8fafc'; ell(g, s * .16, -s * .86, s * .36, s * .76); g.fill();
+      g.fillStyle = ink; g.save(); g.translate(-s * .12, -s * 1.25); g.rotate(-.25 - flap * .9 * (.6 + .4 * Math.sin(flap * 25))); ell(g, 0, s * .4, s * .14, s * .48); g.fill(); g.restore();
+      // la tête, l'œil, le bec, la touche de jaune
+      g.fillStyle = ink; ell(g, s * .05, -s * 1.78, s * .4, s * .38); g.fill();
+      g.fillStyle = '#fbbf24'; ell(g, s * .22, -s * 1.6, s * .14, s * .07, .5); g.fill();
+      g.fillStyle = '#ffffff'; ell(g, s * .2, -s * 1.86, s * .1, s * .1); g.fill();
+      g.fillStyle = '#0b0f17'; ell(g, s * .23, -s * 1.86, s * .05, s * .05); g.fill();
+      g.fillStyle = '#f97316'; g.beginPath(); g.moveTo(s * .38, -s * 1.82); g.lineTo(s * .7, -s * 1.72); g.lineTo(s * .38, -s * 1.66); g.closePath(); g.fill();
+      g.restore();
+    }
+    // un manchot qui nage : le dos et la tête qui dépassent, un sillage en V
+    function swim(g, x, y, s, d, T, D) {
+      const b = Math.sin(T * 4) * s * .06;
+      g.strokeStyle = D ? 'rgba(200,235,255,.45)' : 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(1, s * .1);
+      g.beginPath(); g.moveTo(x - d * s * .4, y + s * .05); g.lineTo(x - d * s * 1.5, y - s * .05 + s * .3); g.moveTo(x - d * s * .4, y + s * .05); g.lineTo(x - d * s * 1.5, y + s * .4); g.stroke();
+      g.fillStyle = D ? '#0b0f17' : '#10141c'; ell(g, x, y + b, s * .6, s * .2); g.fill(); ell(g, x + d * s * .5, y - s * .2 + b, s * .26, s * .24); g.fill();
+      g.fillStyle = '#f97316'; g.beginPath(); g.moveTo(x + d * s * .72, y - s * .24 + b); g.lineTo(x + d * s * .98, y - s * .16 + b); g.lineTo(x + d * s * .72, y - s * .1 + b); g.fill();
+    }
+    return st;
+  };
+
+  /* ---------------------------------------------------------------------------------------------------------------
+   * 🚀 Ascent (idée de G8_floppa, 2026-11-13 : « it starts on the ground with some houses and cars ; every roll you go a
+   * little higher ; around the 20th roll you see mountains and clouds, then the sky with airplanes or helicopters, then
+   * stars, a satellite, and the animation ends with a BIG black hole ; after 3 mins it restarts »). Un voyage en 120 marches :
+   * chaque tirage fait monter d'une marche (3 sur Mythic+, 5 sur Divine+, avec un grand coup de vitesse de la couleur de la
+   * rareté) ; un tirage raté monte quand même, mais après un petit trou d'air. En bas, une petite ville (les maisons, la
+   * route et ses voitures) dont l'horizon descend et rapetisse à mesure qu'on monte, des montagnes derrière, puis des
+   * nuages qui passent, des oiseaux, une montgolfière, un hélicoptère, des avions, le ciel qui fonce, la courbe de la Terre,
+   * les étoiles, la Lune, un satellite et enfin un grand trou noir. Arrivé en haut, le voyage recommence 3 minutes plus
+   * tard. La marche atteinte est gardée dans ce navigateur seulement (localStorage, une commodité : sans lui, on repart du
+   * sol). Thème clair : le même voyage de jour, et un espace lavande pâle pour que le texte du site reste lisible.
+   * Une jauge très discrète au bord droit montre où on en est.
+   */
+  SCENES.ascent = layer => {
+    const c01 = v => clamp(v, 0, 1), R = Math.random, N = 120, KEY = 'rnginf.ascent', HOLD = 180000;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+    let target = saved && Number.isFinite(saved.s) ? clamp(Math.round(saved.s), 0, N) : 0, endAt = saved && saved.end || 0;
+    if (endAt && Date.now() - endAt > HOLD) { target = 0; endAt = 0; }
+    let alt = target, G = {}, lines = [], dipT = 0, dipK = 0, fade = null, flareBH = null, boost = null;
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ s: target, end: endAt })); } catch (e) { /* sans stockage : le voyage repart du sol au prochain chargement */ } };
+    const SPR = new Map(), spr = rgb => { let s = SPR.get(rgb); if (!s) { s = halo(rgb); SPR.set(rgb, s); } return s; };
+    const sm = (a, b, x) => { const t = c01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+    // la couleur du ciel selon l'altitude (haut, bas) ; deux jeux : la nuit en sombre, le jour en clair
+    const SKY = {
+      d: [[0, '#0b1636', '#24385f'], [24, '#0a1532', '#1d3566'], [50, '#060d26', '#14275a'], [70, '#03061a', '#0a1236'], [90, '#010208', '#04061a'], [120, '#000004', '#020210']],
+      l: [[0, '#6aa6e6', '#d4e9fb'], [24, '#5b97e0', '#bfdcf8'], [50, '#5d7fd2', '#a9c2ee'], [70, '#7a7fcf', '#b9bde9'], [90, '#a7a6e2', '#d2cff1'], [120, '#b9b3ea', '#dcd6f4']],
+    };
+    const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const skyRGB = (D, a) => skyAt(D, a)[1].slice(4, -1);
+    const skyAt = (D, a) => { const k = SKY[D ? 'd' : 'l']; let i = 0; while (i < k.length - 2 && a > k[i + 1][0]) i++; const [a0, t0, b0] = k[i], [a1, t1, b1] = k[i + 1], f = c01((a - a0) / (a1 - a0)); const mix = (x, y) => { const p = hex(x), q = hex(y); return `rgb(${p.map((v, j) => Math.round(v + (q[j] - v) * f)).join(',')})`; }; return [mix(t0, t1), mix(b0, b1)]; };
+    // un objet du monde à l'altitude ac (en marches) : où il est à l'écran quand la caméra est à a
+    const yOf = (S, ac) => S.H * .45 + (alt - ac) * S.H * .075;
+    const st = stage(layer, 'was', {
+      layout(S) {
+        const { W, H } = S, wide = W > H * 1.1, u = clamp(Math.min(W, H) / 100, 3.6, 11), r = seeded(77);
+        G = { u, wide };
+        // la ville : des maisons (toits colorés, fenêtres), des arbres ; les voitures roulent sur la route
+        G.houses = []; for (let x = -.02; x < 1.02;) { const w = .025 + r() * .035; if (r() < .78) G.houses.push({ x, w, h: .025 + r() * .04, tall: r() < .18, c: ['#c2410c', '#b91c1c', '#1d4ed8', '#047857', '#7c3aed', '#92400e'][Math.floor(r() * 6)], wall: ['#f5e6d3', '#e7d5c0', '#dbe4ee', '#f3e8d0'][Math.floor(r() * 4)], lit: r() }); else G.houses.push({ x, w: w * .5, tree: true }); x += w + .004; }
+        if (!G.cars) G.cars = Array.from({ length: wide ? 6 : 4 }, (_, i) => ({ x: r(), v: (.03 + r() * .05) * (i % 2 ? 1 : -1), c: ['#ef4444', '#3b82f6', '#facc15', '#f8fafc', '#22c55e', '#f97316'][i % 6] }));
+        G.peaks = Array.from({ length: 9 }, (_, i) => ({ x: (i + r() * .6) / 8 - .08, h: .5 + r() * .5, w: .12 + r() * .1 }));
+        G.clouds = Array.from({ length: 30 }, () => ({ ac: 14 + r() * 40, x: r(), w: .12 + r() * .22, sp: (r() - .5) * .006, puffs: 4 + Math.floor(r() * 4), seed: r() * 100 }));
+        G.stars = Array.from({ length: Math.round(W * H / 5000) }, () => ({ x: r(), y: r(), r: .5 + r() * 1.3, ph: r() * 7 }));
+        G.birds = Array.from({ length: 7 }, (_, i) => ({ ac: 7 + (i % 3) * .8, dx: (i - 3) * .025, dy: Math.abs(i - 3) * .012 }));
+        G.bh = wide ? { x: W * .84, y: H * .5 } : { x: W * .5, y: H * .84 };
+      },
+      paint(S, g) { void g; },
+      update(S, dt) {
+        const T = S.T;
+        dipT = Math.max(0, dipT - dt);
+        const want = target - (dipT > 0 ? dipK : 0);
+        const prev = alt; alt += (want - alt) * Math.min(1, dt * (boost ? 2.6 : 1.8));
+        if (Math.abs(want - alt) < .002) alt = want;
+        const v = (alt - prev) / Math.max(dt, .001);
+        // le vent de la montée : des traits qui filent vers le bas, plus serrés et colorés sur un grand tirage
+        if (v > .2) for (let i = Math.round(Math.min(6, v * (boost ? 2.5 : 1.2)) * dt * 30); i > 0; i--) lines.push({ x: R() * S.W, y: -S.H * .1 * R(), len: S.H * (.05 + .1 * R()) * (boost ? 1.8 : 1), v: S.H * (1.4 + R()) * (boost ? 1.6 : 1), t: 0, rgb: boost && R() < .6 ? boost.rgb : null });
+        for (const l of lines) { l.t += dt; l.y += l.v * dt; }
+        lines = lines.filter(l => l.y - l.len < S.H && l.t < 2);
+        if (boost && alt >= target - .05) boost = null;
+        for (const c of G.cars) { c.x += c.v * dt; if (c.x > 1.05) c.x = -.05; if (c.x < -.05) c.x = 1.05; }
+        for (const c of G.clouds) c.x = ((c.x + c.sp * dt) % 1.4 + 1.4) % 1.4;
+        if (flareBH) { flareBH.t += dt; if (flareBH.t > 4) flareBH = null; }
+        // arrivé en haut : 3 minutes devant le trou noir, puis un fondu et on repart du sol
+        if (endAt && !fade && Date.now() - endAt > HOLD) fade = { t: 0 };
+        if (fade) { fade.t += dt; if (fade.t > 1.2 && !fade.done) { fade.done = true; target = 0; alt = 0; endAt = 0; save(); } if (fade.t > 2.6) fade = null; }
+        void T;
+      },
+      draw(S, g) {
+        const D = S.dark, T = S.T, { W, H } = S, { u } = G, a = alt;
+        // le ciel
+        const [top, bot] = skyAt(D, a), sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, top); sky.addColorStop(1, bot);
+        g.fillStyle = sky; g.fillRect(0, 0, W, H);
+        // les étoiles (dès le haut de l'atmosphère ; la nuit en bas aussi, un peu)
+        const sa = D ? Math.max(.35 * (1 - sm(20, 40, a)), sm(45, 75, a)) : sm(60, 85, a) * .9;
+        if (sa > .01) for (const s of G.stars) { const k = .55 + .45 * Math.sin(T * 1.3 + s.ph); g.globalAlpha = sa * k * (1 - .6 * quiet(S, s.x * W, s.y * H)); g.fillStyle = D ? '#ffffff' : '#ffffff'; g.fillRect(s.x * W, s.y * H, s.r, s.r); }
+        g.globalAlpha = 1;
+        // la Lune, loin, dans l'espace
+        const ma = sm(66, 80, a) * (1 - sm(104, 114, a));
+        if (ma > .01) { const mx = W * (G.wide ? .16 : .82), my = H * (.2 + .1 * c01((a - 70) / 40)), mr = u * (G.wide ? 5 : 4.2); g.globalAlpha = ma; g.fillStyle = D ? '#e5e7eb' : '#f8fafc'; ell(g, mx, my, mr, mr); g.fill(); g.fillStyle = D ? 'rgba(120,120,140,.45)' : 'rgba(150,150,190,.4)'; for (const [dx, dy, k] of [[-.3, -.2, .25], [.25, .15, .18], [-.05, .4, .14], [.4, -.35, .1]]) { ell(g, mx + dx * mr, my + dy * mr, mr * k, mr * k); g.fill(); } g.globalAlpha = 1; }
+        // la courbe de la Terre, en bas, avec sa fine couche d'atmosphère bleue
+        const ea = sm(46, 60, a);
+        if (ea > .01) {
+          const Rr = Math.max(W, H) * 2.2, ey = H * (1.12 - .34 * ea) + Math.max(0, a - 90) * H * .012 + Rr;
+          g.globalAlpha = Math.min(1, ea * (1 - sm(100, 118, a) * .6));
+          const lg = g.createRadialGradient(W / 2, ey, Rr * .985, W / 2, ey, Rr * 1.03); lg.addColorStop(0, 'rgba(125,211,252,.9)'); lg.addColorStop(.45, 'rgba(96,165,250,.45)'); lg.addColorStop(1, 'rgba(96,165,250,0)');
+          g.fillStyle = lg; g.beginPath(); g.arc(W / 2, ey, Rr * 1.03, 0, Math.PI * 2); g.fill();
+          const eg = g.createLinearGradient(0, ey - Rr, 0, ey - Rr + H * .4); eg.addColorStop(0, D ? '#1e4f8a' : '#5b9bd8'); eg.addColorStop(.4, D ? '#173d6b' : '#4c86c4'); eg.addColorStop(1, D ? '#0b2342' : '#3b6ea6');
+          g.fillStyle = eg; g.beginPath(); g.arc(W / 2, ey, Rr, 0, Math.PI * 2); g.fill();
+          // quelques nuages vus d'en haut sur la Terre
+          g.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 9; i++) { const x = ((i * .137 + T * .002) % 1) * W, y = ey - Rr + H * (.015 + (i % 3) * .02); ell(g, x, y, u * (4 + i % 4 * 2), u * .5); g.fill(); }
+          g.globalAlpha = 1;
+        }
+        // les montagnes, puis la ville : l'horizon descend et tout rapetisse à mesure qu'on monte
+        const hz = H * ((G.wide ? .74 : .84) + (G.wide ? .34 : .24) * sm(0, 26, a));
+        if (hz < H + u * 2) {
+          const sM = 1 / (1 + a * .03), mh = H * (G.wide ? .24 : .12) * sM;
+          const mc = D ? ['#1e2a48', '#2c3b60'] : ['#7f93b8', '#a5b6d3'];
+          for (const [k, p] of G.peaks.entries()) {
+            const x = p.x * W, w = p.w * W * (1.1 + sM * .3), h = mh * p.h;
+            g.fillStyle = mc[k % 2]; g.beginPath(); g.moveTo(x - w, hz); g.lineTo(x, hz - h); g.lineTo(x + w, hz); g.closePath(); g.fill();
+            g.fillStyle = D ? '#cbd5e1' : '#f8fafc'; g.beginPath(); g.moveTo(x - w * .22, hz - h * .78); g.lineTo(x, hz - h); g.lineTo(x + w * .22, hz - h * .78); g.lineTo(x + w * .08, hz - h * .82); g.lineTo(x - w * .05, hz - h * .74); g.closePath(); g.fill();
+          }
+          // le sol, la route, les maisons et les arbres (de plus en plus petits)
+          const sT = 1 / (1 + a * .22), gh = H * .045 * sT;
+          g.fillStyle = D ? '#0f2a1e' : '#6fae6a'; g.fillRect(0, hz, W, H - hz + 2);
+          g.fillStyle = D ? '#1f2937' : '#4b5563'; g.fillRect(0, hz + gh * .25, W, gh * .45);
+          g.fillStyle = D ? 'rgba(253,224,71,.5)' : 'rgba(255,255,255,.8)'; for (let x = (T * u * 2) % (u * 4) - u * 4; x < W; x += u * 4) g.fillRect(x, hz + gh * .46, u * 2 * sT + 1, Math.max(.5, gh * .04));
+          for (const hs of G.houses) {
+            const x = W / 2 + (hs.x - .5) * W * (.55 + .45 * sT), w = hs.w * W * sT;
+            if (hs.tree) { g.fillStyle = D ? '#0b3d2a' : '#2f7d4a'; ell(g, x + w / 2, hz - w * .8, w * .55, w * .8); g.fill(); continue; }
+            const h = hs.h * H * sT * (hs.tall ? 2.2 : 1);
+            g.fillStyle = D ? '#3b3f52' : hs.wall; g.fillRect(x, hz - h, w, h);
+            g.fillStyle = hs.c; g.beginPath(); g.moveTo(x - w * .08, hz - h); g.lineTo(x + w / 2, hz - h - w * .45); g.lineTo(x + w * 1.08, hz - h); g.closePath(); g.fill();
+            if (w > 6) { g.fillStyle = D ? (hs.lit > .4 ? 'rgba(253,224,71,.85)' : 'rgba(30,41,59,.9)') : 'rgba(96,165,250,.8)'; const ww = w * .18; for (let wy = hz - h + h * .2; wy < hz - ww * 1.5; wy += ww * 2.2) { g.fillRect(x + w * .2, wy, ww, ww); g.fillRect(x + w * .62, wy, ww, ww); } }
+          }
+          for (const c of G.cars) { const x = c.x * W, cw = u * 2.2 * sT + 1, ch = cw * .42, y = hz + gh * (c.v > 0 ? .5 : .32); g.fillStyle = c.c; g.fillRect(x - cw / 2, y - ch, cw, ch); g.fillStyle = D ? '#fde68a' : '#111827'; g.fillRect(x + (c.v > 0 ? cw / 2 - 1.5 : -cw / 2), y - ch * .7, 1.5, ch * .35); }
+        }
+        // les oiseaux en V, la montgolfière, l'hélicoptère
+        for (const b of G.birds) { const y = yOf(S, b.ac) + b.dy * H, x = ((.2 + T * .015) % 1.3 - .15 + b.dx) * W; if (y < -20 || y > H + 20) continue; const f = Math.sin(T * 8 + b.dx * 50) * u * .35; g.strokeStyle = D ? '#cbd5e1' : '#1f2937'; g.lineWidth = Math.max(1, u * .18); g.beginPath(); g.moveTo(x - u * .8, y - f); g.lineTo(x, y); g.lineTo(x + u * .8, y - f); g.stroke(); }
+        { const y = yOf(S, 13), x = W * (G.wide ? .14 : .16) + Math.sin(T * .2) * u * 2; if (y > -u * 10 && y < H + u * 10) { const r = u * 2.6; g.fillStyle = '#ef4444'; ell(g, x, y, r, r * 1.15); g.fill(); g.fillStyle = '#facc15'; g.beginPath(); g.moveTo(x - r * .35, y - r * 1.1); g.quadraticCurveTo(x - r * .5, y, x - r * .2, y + r * 1.05); g.lineTo(x + r * .2, y + r * 1.05); g.quadraticCurveTo(x + r * .5, y, x + r * .35, y - r * 1.1); g.closePath(); g.fill(); g.strokeStyle = D ? '#e5e7eb' : '#374151'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - r * .5, y + r * .9); g.lineTo(x - r * .3, y + r * 1.6); g.moveTo(x + r * .5, y + r * .9); g.lineTo(x + r * .3, y + r * 1.6); g.stroke(); g.fillStyle = '#92400e'; g.fillRect(x - r * .32, y + r * 1.55, r * .64, r * .45); } }
+        { const y = yOf(S, 22), x = W * (G.wide ? .86 : .8) + Math.sin(T * .3) * u * 4; if (y > -u * 10 && y < H + u * 10) { const s = u * 1.6; g.fillStyle = D ? '#94a3b8' : '#1f2937'; ell(g, x, y, s * 1.3, s * .75); g.fill(); g.fillRect(x + s * .8, y - s * .2, s * 2.2, s * .3); g.fillRect(x + s * 2.8, y - s * .7, s * .25, s * .9); g.fillStyle = D ? '#7dd3fc' : '#93c5fd'; ell(g, x - s * .45, y - s * .1, s * .5, s * .4); g.fill(); g.strokeStyle = D ? '#cbd5e1' : '#111827'; g.lineWidth = Math.max(1, u * .2); const rw = s * 2.2 * Math.abs(Math.cos(T * 30)); g.beginPath(); g.moveTo(x - rw, y - s * .95); g.lineTo(x + rw, y - s * .95); g.moveTo(x, y - s * .95); g.lineTo(x, y - s * .7); g.stroke(); } }
+        // les nuages (on les traverse de bas en haut : ils descendent quand on monte)
+        g.fillStyle = D ? 'rgb(124,140,172)' : 'rgba(255,255,255,1)';
+        for (const c of G.clouds) {
+          const y = yOf(S, c.ac); if (y < -H * .2 || y > H * 1.2) continue;
+          const x = (c.x - .2) * W, w = c.w * W, al = (D ? .5 : .85) * (1 - .55 * quiet(S, x + w / 2, y));
+          g.globalAlpha = al;
+          // un seul tracé pour tout le nuage : les bouffées ne se superposent pas en cercles plus foncés
+          g.beginPath();
+          for (let i = 0; i < c.puffs; i++) { const px = x + w * (i + .5) / c.puffs, py = y - Math.sin(i / (c.puffs - 1 || 1) * Math.PI) * w * .12, pr = w * (.16 + .06 * Math.sin(c.seed + i * 2.1)); g.moveTo(px + pr, py); g.ellipse(px, py, pr, pr * .75, 0, 0, Math.PI * 2); }
+          g.moveTo(x + w / 2 + w * .52, y + w * .04); g.ellipse(x + w / 2, y + w * .04, w * .52, w * .1, 0, 0, Math.PI * 2);
+          g.fill('nonzero');
+        }
+        g.globalAlpha = 1;
+        // des avions qui traversent, chacun à son altitude (feux clignotants)
+        for (let i = 0; i < 4; i++) {
+          const ac = 30 + i * 6, y = yOf(S, ac); if (y < -20 || y > H + 20) continue;
+          const dir = i % 2 ? -1 : 1, per = 14 + i * 3, k = ((T + i * 5) % per) / per, x = dir > 0 ? -W * .1 + k * W * 1.2 : W * 1.1 - k * W * 1.2, s = u * (1.3 + (i % 2) * .4);
+          g.fillStyle = D ? '#cbd5e1' : '#f8fafc'; g.strokeStyle = D ? '#64748b' : '#475569'; g.lineWidth = 1;
+          g.beginPath(); g.moveTo(x - dir * s * 2, y); g.lineTo(x + dir * s * 2, y); g.lineTo(x + dir * s * 2.4, y - s * .15); g.lineTo(x - dir * s * 2, y - s * .3); g.closePath(); g.fill(); g.stroke();
+          g.beginPath(); g.moveTo(x, y - s * .1); g.lineTo(x - dir * s * .8, y + s * 1); g.lineTo(x - dir * s * .4, y + s * 1); g.lineTo(x + dir * s * .5, y - s * .05); g.closePath(); g.fill(); g.stroke();
+          g.beginPath(); g.moveTo(x - dir * s * 1.6, y - s * .2); g.lineTo(x - dir * s * 2.1, y - s * .9); g.lineTo(x - dir * s * 1.85, y - s * .9); g.lineTo(x - dir * s * 1.3, y - s * .2); g.fill();
+          if (Math.sin(T * 6 + i) > .6) { g.fillStyle = '#ef4444'; ell(g, x - dir * s * .6, y + s * .9, 1.6, 1.6); g.fill(); }
+          if (D) { g.strokeStyle = 'rgba(203,213,225,.25)'; g.lineWidth = Math.max(1, s * .2); g.beginPath(); g.moveTo(x - dir * s * 2.2, y - s * .1); g.lineTo(x - dir * s * 12, y - s * .1); g.stroke(); }
+        }
+        // le satellite : ses panneaux, son clignotant ; il passe lentement
+        { const y = yOf(S, 94) * .6 + H * .12; const vis = sm(84, 92, a) * (1 - sm(104, 110, a)); if (vis > .01) { const k = (T % 26) / 26, x = -W * .1 + k * W * 1.2, s = u * 1.4; g.globalAlpha = vis; g.save(); g.translate(x, y); g.rotate(Math.sin(T * .2) * .2); g.fillStyle = D ? '#cbd5e1' : '#64748b'; g.fillRect(-s * .6, -s * .5, s * 1.2, s); g.fillStyle = D ? '#2563eb' : '#1d4ed8'; g.fillRect(-s * 3.2, -s * .35, s * 2.3, s * .7); g.fillRect(s * .9, -s * .35, s * 2.3, s * .7); g.strokeStyle = D ? '#94a3b8' : '#334155'; g.lineWidth = 1; g.beginPath(); g.moveTo(-s * .9, 0); g.lineTo(s * .9, 0); g.moveTo(0, -s * .5); g.lineTo(0, -s * 1.2); g.stroke(); if (Math.sin(T * 4) > .7) { g.fillStyle = '#ef4444'; ell(g, 0, -s * 1.25, 1.6, 1.6); g.fill(); } g.restore(); g.globalAlpha = 1; } }
+        // le trou noir : un disque d'accrétion qui tourne, l'anneau de lumière, le noir absolu au centre
+        const bk = sm(100, 120, a);
+        if (bk > .01) {
+          const { x, y } = G.bh, r = Math.min(W, H) * (G.wide ? .15 : .17) * (.25 + .75 * bk), fl = flareBH ? Math.exp(-flareBH.t * .9) * Math.min(1, flareBH.t / .2) : 0;
+          const hot = flareBH ? flareBH.rgb : '253,186,116';
+          g.globalCompositeOperation = D ? 'lighter' : 'source-over';
+          g.globalAlpha = (D ? .55 : .35) * bk * (1 + fl); g.drawImage(spr(hot), x - r * 3, y - r * 2.2, r * 6, r * 4.4);
+          g.globalCompositeOperation = 'source-over';
+          // la moitié arrière du disque (déviée au-dessus du trou), puis le trou, puis la moitié avant
+          const disk = (front) => {
+            for (let i = 0; i < 3; i++) {
+              const rx = r * (1.55 + i * .35), ry = rx * .26, w = r * (.22 - i * .05);
+              g.strokeStyle = i === 0 ? `rgba(255,240,210,${(.9 * bk).toFixed(3)})` : `rgba(${hot},${((.75 - i * .2) * bk).toFixed(3)})`; g.lineWidth = w;
+              g.beginPath(); g.ellipse(x, y, rx, ry, -.12, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); g.stroke();
+            }
+            g.setLineDash([r * .2, r * .35]); g.lineDashOffset = -T * r * .8; g.strokeStyle = `rgba(255,255,255,${(.35 * bk).toFixed(3)})`; g.lineWidth = r * .06;
+            g.beginPath(); g.ellipse(x, y, r * 1.7, r * .44, -.12, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2); g.stroke(); g.setLineDash([]);
+          };
+          disk(false);
+          g.strokeStyle = `rgba(${hot},${(.8 * bk).toFixed(3)})`; g.lineWidth = r * .14; g.beginPath(); g.arc(x, y - r * .05, r * 1.05, Math.PI * 1.05, Math.PI * 1.95); g.stroke();
+          g.fillStyle = '#000000'; g.globalAlpha = bk; ell(g, x, y, r, r); g.fill();
+          g.strokeStyle = `rgba(255,236,200,${(.9 * bk).toFixed(3)})`; g.lineWidth = Math.max(1, r * .03); ell(g, x, y, r * 1.02, r * 1.02); g.stroke();
+          g.globalAlpha = 1;
+          disk(true);
+        }
+        // la zone calme derrière le texte du site : un voile de la couleur du ciel par-dessus le décor
+        calm(g, S, skyRGB(D, a), D ? .55 : .72);
+        // le vent de la montée
+        g.lineCap = 'round';
+        for (const l of lines) { const al = (D ? .35 : .55) * (1 - .6 * quiet(S, l.x, l.y)); g.strokeStyle = l.rgb ? `rgba(${l.rgb},${al})` : `rgba(255,255,255,${al})`; g.lineWidth = Math.max(1, u * .14); g.beginPath(); g.moveTo(l.x, l.y - l.len); g.lineTo(l.x, l.y); g.stroke(); }
+        // la jauge du voyage, très discrète, au bord droit
+        { const x = W - Math.max(4, u * .8), y0 = H * .22, y1 = H * .62, p = c01(alt / N); g.strokeStyle = D ? 'rgba(255,255,255,.14)' : 'rgba(30,41,59,.14)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke(); g.strokeStyle = D ? 'rgba(255,255,255,.4)' : 'rgba(30,41,59,.35)'; g.beginPath(); g.moveTo(x, y1); g.lineTo(x, y1 - (y1 - y0) * p); g.stroke(); g.fillStyle = D ? 'rgba(255,255,255,.7)' : 'rgba(30,41,59,.55)'; ell(g, x, y1 - (y1 - y0) * p, 2.6, 2.6); g.fill(); }
+        // le fondu du recommencement
+        if (fade) { const k = fade.t < 1.2 ? fade.t / 1.2 : Math.max(0, 1 - (fade.t - 1.2) / 1.4); g.fillStyle = D ? `rgba(0,0,0,${k.toFixed(3)})` : `rgba(255,255,255,${k.toFixed(3)})`; g.fillRect(0, 0, W, H); }
+      },
+      roll(S, tier, n, rank) {
+        rank = rank == null ? 1 : rank;
+        const rgb = tierRGB(tier, (S.T * 90) % 360), col = S.dark ? rgb : wrTone(rgb, false);
+        if (target >= N) { flareBH = { t: S.still ? .3 : 0, rgb: col }; return; } // tout en haut : le trou noir s'illumine
+        const step = rank >= 8 ? 5 : rank >= 6 ? 3 : 1;
+        target = Math.min(N, target + step);
+        if (target >= N && !endAt) endAt = Date.now();
+        save();
+        if (rank >= 6) boost = { rgb: col };
+        // un raté : un petit trou d'air avant de remonter ; sinon, un léger élan vers le bas (l'anticipation)
+        dipT = rank <= 0 ? .55 : .2; dipK = rank <= 0 ? .9 : .25;
+        if (S.still) alt = target;
+      },
+      debug(S, what) { const m = /^alt(\d+)$/.exec(what || ''); if (m) { target = alt = Math.min(N, +m[1]); } else if (what in TIER_N) st.roll(what, 1, TIER_N[what]); return { alt: +alt.toFixed(2), target, endAt }; },
     });
     return st;
   };

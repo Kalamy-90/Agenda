@@ -17,6 +17,11 @@
     apiBase: 'https://rng-infinite.com',
     // Copie de secours (les fonctions hébergées avec le site), utilisée si apiBase ne répond pas.
     apiFallback: 'https://rng-infinite.com',
+    // Clé de site Cloudflare Turnstile (Sacha, 2026-11-24 : « people are making more bots ») : publique par nature, comme
+    // googleClientId. Vérification anti-bot à la création d'un nouveau joueur seulement (api/_turnstile.js, BotCheck dans
+    // js/app.js). Vide = rien n'est chargé ; le serveur ne vérifie rien tant que son secret (/etc/rng-relay/turnstile) est absent.
+    // Les deux vont ensemble : un secret posé sans clé ici refuserait tous les nouveaux joueurs.
+    turnstileSiteKey: '',
   };
 
   if (typeof module === 'object' && module.exports) module.exports = config;

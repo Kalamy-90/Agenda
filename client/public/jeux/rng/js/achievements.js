@@ -8,6 +8,10 @@
 
   const TIERS = ['landwaste', 'garbage', 'trash', 'common', 'uncommon', 'rare', 'epic', 'anomaly', 'mythic', 'celestial', 'divine', 'godlike', 'infinite'];
   const num = v => Number(v) || 0;
+  // Crédits du journal des mises à jour (Sacha, 2026-11-25 : « did everyone get their title? ») : bugsLog / ideasLog,
+  // posés par tools/credit-titles.js d'après les « (reported by X) » / « (idea by X) » de UPDATES. Le titre suit le plus
+  // grand des deux compteurs, pour qu'un signalement crédité dans le journal sans être passé à « Fixed » compte aussi.
+  const bugsDone = st => Math.max(num(st.bugsFixed), num(st.bugsLog)), ideasDone = st => Math.max(num(st.ideasAdded), num(st.ideasLog));
   // Victoires de duel qui comptent pour les succès : sans celles « sans enjeu » (anti-farm, champ duelUnpaid).
   const ranked = st => Math.max(0, num(st.duelWins) - num(st.duelUnpaid));
   // Mode difficile (Sacha, 2026-11-02 : succès partagés entre les deux modes) : ses tirages comptent aussi, rangés à part
@@ -19,6 +23,7 @@
   const atLeast = (st, tier) => TIERS.slice(TIERS.indexOf(tier)).reduce((x, t) => x + tierOf(st, t), 0);
   // Titres du mode difficile seul (idées de PRISMA123 et Liam123456, 2026-11-02/03) : ses tirages et ses raretés à lui.
   const hardRolls = st => num(st['h:rolls']);
+  const droughtOf = st => Math.max(num(st.dryBest), num(st.dryHist)); // plus longue suite sans Rare ou mieux (Dhm, 2026-12-01)
   const hardAtLeast = (st, tier) => TIERS.slice(TIERS.indexOf(tier)).reduce((x, t) => x + num(st[`h:t:${t}`]), 0);
   // Pièces gagnées en jouant (idée de logannn, 2026-10-27) : tirages (après rendements décroissants) + victoires de duel
   // (Shop.earned) + Weekend Rush. Ni cadeaux, ni casino, ni crypto, ni pots de mise : ils ne font que déplacer des pièces,
@@ -201,17 +206,17 @@
     { id: 'epitech', emoji: '🖥️', title: 'Epitech > 42', desc: 'Redeemed the EPITECH>42 code', hidden: true, ...step(st => num(st.epitech), 1) },
     { id: 'spooky', emoji: '🎃', title: 'Spooky', desc: 'Redeemed the Halloween 2026 code', hidden: true, ...step(st => num(st.spooky), 1) },
     // Visible verrouillé (2026-10-16) : les joueurs savent qu'il y a 3 codes à chercher.
-    { id: 'bughunter', emoji: '🐛', title: 'Bug Hunter', desc: 'Report a bug that gets fixed', ...step(st => num(st.bugsFixed), 1) },
+    { id: 'bughunter', emoji: '🐛', title: 'Bug Hunter', desc: 'Report a bug that gets fixed', ...step(bugsDone, 1) },
     // idée de We luv u bee, Jacksonw et NeospartanOnYT (2026-11-14) : 5 et 10 bugs corrigés, comme les paliers d'idées.
     // Même compteur (stats.bugsFixed, posé quand le signalement passe à « Fixed ») : les bugs déjà corrigés comptent.
     // « Exterminator » est le nom de Jacksonw ; « Bug God » (We luv u bee) laissé de côté pour rester sobre.
-    { id: 'bugs5', emoji: '🪲', title: 'Bug Squasher', desc: 'Report 5 bugs that get fixed', ...step(st => num(st.bugsFixed), 5) },
-    { id: 'bugs10', emoji: '🪤', title: 'Exterminator', desc: 'Report 10 bugs that get fixed', ...step(st => num(st.bugsFixed), 10) },
-    { id: 'contributor', emoji: '💡', title: 'Contributor', desc: 'Send an idea that gets added to the game', ...step(st => num(st.ideasAdded), 1) },
+    { id: 'bugs5', emoji: '🪲', title: 'Bug Squasher', desc: 'Report 5 bugs that get fixed', ...step(bugsDone, 5) },
+    { id: 'bugs10', emoji: '🪤', title: 'Exterminator', desc: 'Report 10 bugs that get fixed', ...step(bugsDone, 10) },
+    { id: 'contributor', emoji: '💡', title: 'Contributor', desc: 'Send an idea that gets added to the game', ...step(ideasDone, 1) },
     // Idée de Jacksonw (2026-11-11) : 5 et 10 idées ajoutées, même compteur (stats.ideasAdded, posé quand l'idée passe à
     // « Added »). Il proposait « Einstein » : pas de nom de vraie personne, donc des titres dans le même esprit.
-    { id: 'ideas5', emoji: '⚙️', title: 'Idea Machine', desc: 'Send 5 ideas that get added to the game', ...step(st => num(st.ideasAdded), 5) },
-    { id: 'ideas10', emoji: '🧠', title: 'Mastermind', desc: 'Send 10 ideas that get added to the game', ...step(st => num(st.ideasAdded), 10) },
+    { id: 'ideas5', emoji: '⚙️', title: 'Idea Machine', desc: 'Send 5 ideas that get added to the game', ...step(ideasDone, 5) },
+    { id: 'ideas10', emoji: '🧠', title: 'Mastermind', desc: 'Send 10 ideas that get added to the game', ...step(ideasDone, 10) },
     // Idée d'Angelicide9 (2026-10-18) : des titres pour les pires raretés, et le pire tirage du mois.
     { id: 'garbageman', emoji: '🗑️', title: 'Garbage Collector', desc: 'Roll a Garbage (bottom 0.05%)', ...step(st => tierOf(st, 'garbage'), 1) },
     { id: 'landwaster', emoji: '☣️', title: 'Land Waster', desc: 'Roll a Land waste, the worst score there is', ...step(st => tierOf(st, 'landwaste'), 1) },
@@ -225,6 +230,15 @@
     { id: 'landtoxic', emoji: '🛢️', title: 'The Toxic', desc: 'Roll 15 Land wastes', ...step(st => tierOf(st, 'landwaste'), 15) },
     { id: 'landlucky', emoji: '🎰', title: 'Lucky?', desc: 'Roll 20 Land wastes', ...step(st => tierOf(st, 'landwaste'), 20) },
     { id: 'landking', emoji: '🚛', title: 'King of the Dumps', desc: 'Roll 30 Land wastes', ...step(st => tierOf(st, 'landwaste'), 30) },
+    // Sécheresse (idée de Dhm, 2026-12-01) : la plus longue suite de tirages du mode normal sans Rare ou mieux. dryBest est
+    // tenu à chaque tirage (api/_lib.js recordRoll, compteur dry) ; dryHist est la plus longue suite trouvée dans
+    // l'historique du serveur (api/profile.js, au calcul complet du profil), pour les suites d'avant ce succès. Seul le
+    // profil écrit dryHist, seul le tirage écrit dryBest : aucun des deux n'efface l'autre. Rare ou mieux = 249 994
+    // nombres sur 1 000 001 (p ≈ 0,25) ; une suite de k tirages sans eux arrive en moyenne au bout de (1 − q^k) / (p q^k)
+    // tirages (q = 1 − p) : ~5 300 pour 25, ~94 000 pour 35, ~1,7 million pour 45 (50 en voudrait ~7 millions).
+    { id: 'dry25', emoji: '🏜️', title: 'Dry Spell', desc: 'Make 25 rolls in a row without a Rare or better (Normal mode)', ...step(st => droughtOf(st), 25) },
+    { id: 'dry35', emoji: '🌵', title: 'Bone Dry', desc: 'Make 35 rolls in a row without a Rare or better (Normal mode)', ...step(st => droughtOf(st), 35) },
+    { id: 'dry45', emoji: '☀️', title: 'The Great Drought', desc: 'Make 45 rolls in a row without a Rare or better (Normal mode)', ...step(st => droughtOf(st), 45) },
     // Clans (idée de BIGBOIJONER69 et KMC, 2026-10-25) : membre du clan n°1 d'une semaine (XP gagnée cette semaine-là).
     { id: 'clanchamp', emoji: '🏯', title: 'Clan Champion', desc: 'Earn XP for the #1 clan of a week', ...step(st => num(st.clanWeekWins), 1) },
     // Donateur de clan (idée de PRISMA123, 2026-10-26) : 10 000 pièces versées au coffre d'un clan, au total (stats.clanDonated).
@@ -312,7 +326,8 @@
     // egghunter posé au dernier. Seulement pendant la chasse : jamais vendu.
     { id: 'egghunter', emoji: '🥚', title: 'Egg Hunter', desc: 'Find every egg hidden on the site during the Easter egg hunt', ...step(st => (num(st.egghunter) ? 8 : Math.min(8, num(st.eggs))), 8) },
     { id: 'codehunter', emoji: '🔑', title: 'Code Hunter', desc: 'Find the 3 secret codes hidden on the site', ...step(st => (num(st.codehunter) ? 3 : Math.min(3, num(st.hunt))), 3) },
-    { id: 'owner', emoji: '🛠️', title: 'Owner', desc: 'Made RNG∞', hidden: true, ...step(st => num(st.owner), 1) },
+    // À l'impératif comme les autres descriptions (signalé par Bejs, 2026-11-26 : « Made RNG∞ » détonnait).
+    { id: 'owner', emoji: '🛠️', title: 'Owner', desc: 'Make RNG∞', hidden: true, ...step(st => num(st.owner), 1) },
     // Réservé aux comptes que le créateur a invités à suivre le jeu avec lui (marqués à leur connexion Google : le
     // marqueur d'invité suffit, pour ceux qui se sont connectés avant que ce titre existe).
     // Donné à la main par le créateur à un joueur qui l'aide à trier les idées de la boîte à idées (2026-10-14).
@@ -335,7 +350,7 @@
   // manque et qu'aucun n'est en double. L'ordre de LIST ne compte plus pour l'affichage.
   const CATEGORIES = [
     { id: 'rolls', emoji: '🎲', name: 'Rolling', desc: 'How many rolls you make', ids: ['rookie', 'regular', 'addict', 'nolife', 'legend', 'unemployking', 'unemploygod', 'year2026', 'dejavu', 'brokenrecord', 'dups100', 'dups500', 'dups2000', 'same3', 'same5', 'same10'] },
-    { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'truespectrum', 'millionaire', 'drastix', 'cursed', 'garbageman', 'landwaster', 'landworker', 'landmanager', 'landtoxic', 'landlucky', 'landking'] },
+    { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'truespectrum', 'millionaire', 'drastix', 'cursed', 'garbageman', 'landwaster', 'landworker', 'landmanager', 'landtoxic', 'landlucky', 'landking', 'dry25', 'dry35', 'dry45'] },
     { id: 'hard', emoji: '🔥', name: 'Hard mode', desc: 'Rolls and rarities in Hard mode', ids: ['hard5k', 'hard10k', 'hard50k', 'hard100k', 'hardmythic', 'hardinfinite', 'harddup', 'harddup3'] },
     { id: 'collection', emoji: '📚', name: 'Collection', desc: 'Badges and different numbers you find', ids: ['collector', 'hoarder', 'completionist', 'colcommon', 'coluncommon', 'colrare', 'colepic', 'colanomaly', 'colmythic', 'colcelestial', 'colall', 'uniq100', 'uniq500', 'uniq1k', 'uniq5k', 'uniq10k', 'uniq50k', 'uniq100k', 'uniq250k', 'uniq500k', 'uniq632k', 'uniqall'] },
     { id: 'level', emoji: '⭐', name: 'Level & XP', desc: 'Your level, lifetime XP and rebirths', ids: ['lvl10', 'lvl25', 'lvl50', 'lvl100', 'lvl250', 'centimillionaire', 'billionaire', 'decabillionaire', 'centibillionaire', 'reborn1', 'reborn3', 'reborn5'] },
@@ -358,13 +373,21 @@
   // Titres du 2026-11-18 (liste E) : ajoutés après les titres de maîtrise, même raison (rien de gagné n'est repris).
   const MASTERY_SKIP = new Set(['year2026', 'supporter', 'perfecttie', 'clanteam', 'seasonpodium', 'seasonchamp',
     'gladiator25', 'arenaking', 'landmanager', 'landtoxic', 'landlucky', 'landking', 'gift2500', 'gift5000', 'dups100', 'dups500', 'dups2000',
-    'same3', 'same5', 'same10', 'harddup', 'harddup3', 'names5', 'allnames', 'allbanners']);
+    'same3', 'same5', 'same10', 'harddup', 'harddup3', 'names5', 'allnames', 'allbanners',
+    'dry25', 'dry35', 'dry45']); // sécheresses (Dhm, 2026-12-01) : ajoutées après Fortune Master, même raison
   const MASTERY = [['rolls', '🎲', 'Master Roller'], ['luck', '🍀', 'Fortune Master'], ['hard', '🔥', 'Hard Mode Master'], ['collection', '📚', 'Master Collector'], ['level', '⭐', 'XP Master'], ['compete', '⚔️', 'Grand Champion'], ['coins', '🪙', 'Coin Baron'], ['clan', '🏯', 'Clan Hero'], ['time', '⏱️', 'Ever Present'], ['community', '💬', 'Community Hero']];
+  // Signalé par Electroproton (2026-11-21) : « the achievement amount requirements for some mastery achievements are
+  // inaccurate ». La règle n'a pas changé (les succès ajoutés après le titre ne sont pas exigés : sinon le titre serait
+  // retiré à qui l'a déjà) ; c'est le texte « Unlock every achievement » qui mentait (Master Roller : 9 sur 16). Le texte
+  // donne le nombre exigé, et MASTERY_NEED dit lesquels : la page des succès marque les autres « Bonus ».
+  const MASTERY_NEED = {};
   {
     const base = new Map(LIST.map(a => [a.id, a]));
     for (const [cid, emoji, title] of MASTERY) {
       const c = CATEGORIES.find(x => x.id === cid), need = c.ids.filter(id => base.has(id) && !base.get(id).hidden && !MASTERY_SKIP.has(id)).map(id => base.get(id));
-      LIST.push({ id: `cat${cid}`, emoji, title, desc: `Unlock every achievement in ${c.name}`, ...step(st => need.filter(a => a.test(st)).length, need.length) });
+      const all = c.ids.filter(id => base.has(id) && !base.get(id).hidden).length;
+      MASTERY_NEED[cid] = new Set(need.map(a => a.id));
+      LIST.push({ id: `cat${cid}`, emoji, title, desc: need.length === all ? `Unlock every achievement in ${c.name}` : `Unlock the ${need.length} achievements in ${c.name} not marked Bonus`, ...step(st => need.filter(a => a.test(st)).length, need.length) });
     }
     CATEGORIES.push({ id: 'mastery', emoji: '🏅', name: 'Mastery', desc: 'One title for each category you complete', ids: MASTERY.map(([cid]) => `cat${cid}`) });
   }
@@ -396,7 +419,7 @@
   // Tirages attendus pour u nombres différents (inverse de la formule ci-dessus) ; Infinity pour tous.
   const dexRolls = u => (u >= DEX_TOTAL ? Infinity : -DEX_TOTAL * Math.log(1 - u / DEX_TOTAL));
 
-  const api = { DEX_TOTAL, DEX_STEPS, dexRolls, LIST, byId, unlocked, progress, CATEGORIES, categoryOf, COLLECT, collectionSets, completeCollections, coinsEarned, LEVEL_TITLES, SPECTRUM, TRUE_SPECTRUM, INFINITES, MASTERY };
+  const api = { DEX_TOTAL, DEX_STEPS, dexRolls, LIST, byId, unlocked, progress, CATEGORIES, categoryOf, COLLECT, collectionSets, completeCollections, coinsEarned, LEVEL_TITLES, SPECTRUM, TRUE_SPECTRUM, INFINITES, MASTERY, MASTERY_NEED };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGAchievements = api;
 })(typeof window !== 'undefined' ? window : globalThis);

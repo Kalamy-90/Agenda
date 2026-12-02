@@ -486,6 +486,43 @@
   const fwDud = () => S.sum(S.gain(fwWhistle(300, 520, .34), .9),
     S.delayed(S.gain(S.shape(S.filter(S.noise(.3, 301), 'lp', 900), t => Math.min(1, t / .01) * Math.exp(-t / .07)), .6), .3),
     S.delayed(S.gain(fwCrackle(302, 5, .5, 0, 1500), .35), .45));
+  // ---- Liste F3 du 2026-11-22 : trois packs de joueurs, tout calculé ici (aucun enregistrement).
+  // Creamy (idée d'ann joe, 2026-10-29 : « creamy clicks… it sounds better than normal clicks ») : le « thock » feutré
+  // d'un clavier lubrifié, l'opposé de Clicky. Pas de « tic » de ressort ni d'aigu : un choc grave et rond de la touche en
+  // fond de course (la coque résonne bas, accordée sur le chiffre), un souffle de plastique très filtré, et la remontée,
+  // plus douce encore. up = 0 : la touche reste enfoncée (un raté).
+  const creamThock = (f, seed, up = 1) => {
+    const body = S.osc(.09, t => f * (1 + .25 * Math.exp(-t / .004)), S.expo(.022, .0012), ph => Math.sin(ph) + .15 * Math.sin(2 * ph));
+    const knock = S.osc(.07, t => 120 + 70 * Math.exp(-t / .005), S.expo(.016, .0008));
+    const felt = S.shape(S.filter(S.filter(S.noise(.04, seed), 'lp', 1300), 'lp', 1300), S.expo(.006, .0006));
+    const back = S.sum(S.gain(S.osc(.05, () => f * 1.5, S.expo(.01, .001)), .35), S.gain(S.shape(S.filter(S.noise(.02, seed + 1), 'lp', 1600), S.expo(.004, .0005)), .5));
+    return S.sum(S.gain(body, .7), S.gain(knock, .55), S.gain(felt, .9), S.delayed(S.gain(back, .4 * up), .07 + .006 * (seed % 3)));
+  };
+  // Une note crémeuse pour la rareté : ronde comme une goutte de marimba feutrée, sans attaque dure.
+  const cream = (f, len = .4) => S.filter(S.osc(len, () => f, t => Math.min(1, t / .006) * Math.exp(-t / (len * .28)), ph => Math.sin(ph) + .12 * Math.sin(2 * ph) + .05 * Math.sin(3 * ph)), 'lp', 1800);
+  // Roar (idée de 67lord, 2026-11-15 : « add a lion sound ») : une gorge de grand félin. Une voix en dent de scie très
+  // grave, rendue rauque par une modulation lente et irrégulière (le râle), passée dans deux formants qui s'ouvrent du
+  // « o » au « a » puis se referment, et un souffle rugueux. f : la hauteur (la montée de la gamme reste) ; len : un
+  // grognement court ou un vrai rugissement ; big : plus de souffle et de corps.
+  const roarV = (f, len = .3, seed = 3, big = 0) => {
+    const amp = t => Math.min(1, t / (.02 + .06 * big)) * Math.pow(Math.max(0, 1 - t / len), 1.2);
+    const u = t => t / len, swell = t => Math.sin(Math.PI * Math.min(1, u(t) * 1.6)) * Math.exp(-u(t) * .8);
+    const v = S.shape(S.osc(len, t => f * (.75 + .45 * swell(t) - .2 * u(t)), amp, saw), t => .5 + .5 * Math.abs(Math.sin(2 * Math.PI * (22 + 9 * Math.sin(t * 11 + seed)) * t)));
+    const breath = S.shape(S.filter(S.noise(len, seed), 'bp', t => 500 + 700 * swell(t), 1.1), t => amp(t) * (.5 + .5 * swell(t)));
+    return S.sum(S.gain(S.filter(v, 'bp', t => 300 + 420 * swell(t), 1.8), 1.3), S.gain(S.filter(v, 'bp', t => 800 + 600 * swell(t), 2.6), .5),
+      S.gain(S.filter(v, 'lp', 260), .5 + .3 * big), S.gain(breath, .35 + .25 * big));
+  };
+  // Singularity (idée de 123, 2026-11-05 : « whooshing or sucking sound that increases in volume for every number and
+  // an explosion sound after the last number », assorti au skin Singularity) : chaque chiffre est aspiré (un souffle
+  // dont la bande descend, comme une chose avalée) de plus en plus fort ; le dernier tombe dans le trou, et après un
+  // silence d'un battement, l'explosion (un coup sourd très grave, un souffle large qui se referme).
+  const suck = (seed, len = .32, big = 0) => S.sum(
+    S.gain(S.shape(S.filter(S.noise(len, seed), 'bp', t => 2600 * Math.pow(.18, t / len) + 260, 1.6 + big), t => Math.pow(Math.min(1, t / (len * .8)), 2) * Math.min(1, (len - t) / .03)), 1),
+    S.gain(S.osc(len, t => 90 + 160 * Math.pow(1 - t / len, 2), t => Math.pow(t / len, 2) * Math.min(1, (len - t) / .03)), .35 + .3 * big));
+  const blast = (seed, big = 0) => S.sum(
+    S.gain(S.osc(.9 + .6 * big, t => 34 + 70 * Math.exp(-t / (.05 + .04 * big)), S.expo(.22 + .2 * big, .003)), 1),
+    S.gain(S.shape(S.filter(S.noise(.8 + .6 * big, seed), 'lp', t => 260 + 2600 * Math.exp(-t / (.05 + .05 * big))), S.expo(.12 + .14 * big, .002)), .9),
+    S.gain(S.shape(S.filter(S.noise(1.2 + .8 * big, seed + 1), 'bp', 700, .6), t => Math.min(1, t / .05) * Math.exp(-t / (.3 + .3 * big))), .18));
   const PACKS = {
     // Meow : un petit « mew » par chiffre, un vrai « meow » au dernier ; la rareté monte en miaous ; un raté, un « mrrrow »
     // grognon qui descend et un ronron vexé.
@@ -649,6 +686,31 @@
       level: .55, tierGain: .9, gapK: 1.9, // des bombes plus espacées qu'une gerbe de notes : on entend chacune éclater
       note: n => fwBurst(n, 500 + n),
       miss: fwDud, missLevel: .3,
+    },
+    // Creamy (ann joe) : un thock par chiffre ; au dernier, deux touches ensemble (la barre d'espace) ; la rareté en notes
+    // crémeuses qui montent ; un raté, une touche qui reste enfoncée, plus grave.
+    creamy: {
+      lock: (i, final) => final ? S.sum(creamThock(S.note(i + 3), 500 + i), S.delayed(S.gain(creamThock(S.note(i + 1), 520 + i), .8), .018)) : creamThock(S.note(i + 4), 500 + i * 7),
+      level: .38, tierGain: .6, // mesuré contre Clicky et Soft Taps (énergie par chiffre, crête)
+      note: (n, len) => cream(S.note(n + 5), Math.max(.3, len * 4)),
+      miss: () => S.sum(creamThock(S.note(-1), 9, 0), S.delayed(S.gain(creamThock(S.note(-3), 19, 0), .8), .16)), missLevel: .3,
+    },
+    // Roar (67lord) : un grognement par chiffre, de plus en plus haut ; au dernier, un vrai rugissement ; la rareté en
+    // grognements qui montent, et les plus hautes en un grand rugissement ; un raté, un bâillement qui retombe.
+    roar: {
+      lock: (i, final) => final ? roarV(S.note(i - 6), .75, 30 + i, 1) : roarV(S.note(i - 4), .2, 20 + i),
+      level: .5, tierGain: .8, // mesuré contre Woof et Meow
+      note: (n, len) => n >= 12 ? roarV(S.note(n - 12), Math.max(1, len * 14), 60 + n, 1) : roarV(S.note(n - 3), Math.max(.18, len * 2.4), 50 + n),
+      miss: () => S.sum(roarV(S.note(-6), .9, 91, .3), S.delayed(S.gain(S.shape(S.filter(S.noise(.5, 92), 'lp', 500), t => Math.min(1, t / .05) * Math.exp(-t / .15)), .4), .8)), missLevel: .3,
+    },
+    // Singularity (123) : un souffle aspiré par chiffre, de plus en plus fort ; au dernier, l'aspiration longue puis
+    // l'explosion ; la rareté : des aspirations qui montent, l'explosion d'autant plus grosse que la rareté est haute ;
+    // un raté, une aspiration qui s'essouffle sans rien avaler.
+    singularity: {
+      lock: (i, final) => final ? S.sum(S.gain(suck(40 + i, .55, 1), 1), S.delayed(S.gain(blast(50 + i, 0), .8), .62)) : S.gain(suck(20 + i, .28), .35 + .1 * i),
+      level: .6, tierGain: 1.1, gapK: 1.6, // les premiers souffles sont doux exprès (ils montent) ; la gerbe plus haut
+      note: (n, len) => n >= 10 ? S.sum(S.gain(suck(70 + n, .3, .5), .6), S.delayed(S.gain(blast(80 + n, Math.min(1, (n - 10) / 6)), .7), .32)) : S.gain(suck(60 + n, Math.max(.2, len * 3)), .8),
+      miss: () => S.gain(S.shape(S.filter(S.noise(.7, 95), 'bp', t => 1800 * Math.pow(.4, t / .7) + 200, 1.2), t => Math.min(1, t / .2) * Math.pow(Math.max(0, 1 - t / .7), 2)), .8), missLevel: .6,
     },
   };
   // Une gerbe de notes du pack, en montant (steps : leurs places dans la gamme). gapK : un pack peut espacer ses notes

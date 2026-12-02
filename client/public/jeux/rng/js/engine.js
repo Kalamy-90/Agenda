@@ -336,6 +336,7 @@
     FOREVER_EXACT: ['224'], FOREVER_AND_EVER: ['224224'], YEAR_1987_EXACT: ['1987'], FIVE_OH_FIVE_EXACT: ['505'],
     AROUND_THE_CLOCK: ['24'], JUMBO_JET_SET: ['747747'], SUMMER_BREAK: ['104'],
     FULL_CIRCLE: ['360'], // idée de CococoC (2026-11-01) : exactement 360, un tour complet (« Nailed it! »)
+    ANGELS_HOUR: ['333'], // idée de vaccinated, acceptée par Sacha (2026-12-01) : 3:33, l'heure des anges ; Exact 82 reste
     SO_CLOSE: ['97'], // idée de MAYO (2026-10-28) : exactement 97, « si près du but » (le mème des 97 %)
     CYCLIC: ['142857'], // idée de JBearr12 (2026-10-24) : le nombre cyclique, 142857 × 2…6 n'en fait que tourner les chiffres
     EXACT_DRASTIX: ['235'], // demandé par Sacha (2026-10-20, signalé par CococoC)
@@ -785,12 +786,16 @@
     for (let i = 0; i + 4 <= s.length; i++) if (s[i] === s[i + 1] && s[i + 2] === s[i + 3] && s[i] !== s[i + 2]) return i;
     return -1;
   }
-  // Trois paires collées "aabbcc" où chaque chiffre n'apparaît que dans sa paire.
+  // Trois paires collées "aabbcc" de trois chiffres différents, lues dans la chaîne comme Contiguous Two Pair.
+  // Signalé par Electroproton (2026-11-21) : l'ancienne règle (chaque paire est un bloc de 2 exactement et son chiffre
+  // n'apparaît nulle part ailleurs dans le nombre) ne marchait qu'à 6 chiffres ; en mode difficile (10 chiffres),
+  // 9944555223 (994455 suivi d'un 5) ou 9944551239 (un 9 plus loin) la perdaient. À 6 chiffres, les deux règles
+  // donnent exactement les mêmes nombres (le mode normal ne change pas).
   function findContiguousThreePair(c) {
-    const r = c.runs;
-    const isLonePair = ([a, b]) => b - a === 2 && c.cnt[c.d[a]] === 2;
-    for (let i = 0; i + 2 < r.length; i++) {
-      if (isLonePair(r[i]) && isLonePair(r[i + 1]) && isLonePair(r[i + 2])) return [range(...r[i]), range(...r[i + 1]), range(...r[i + 2])];
+    const s = c.s;
+    for (let i = 0; i + 6 <= s.length; i++) {
+      const a = s[i], b = s[i + 2], d = s[i + 4];
+      if (a === s[i + 1] && b === s[i + 3] && d === s[i + 5] && a !== b && b !== d && a !== d) return [[i, i + 1], [i + 2, i + 3], [i + 4, i + 5]];
     }
     return null;
   }
@@ -1012,6 +1017,13 @@
       const b = byId.get(id);
       return !!b && b.check(contextOf(n));
     }
+    // Au moins un de ces badges (recherche de l'historique, Thermonuclear Bomb, 2026-12-01) : le contexte du nombre est
+    // calculé une seule fois pour tous les badges cherchés.
+    function hasAny(n, ids) {
+      let c = null;
+      for (const id of ids) { const b = byId.get(id); if (b && b.check(c || (c = contextOf(n)))) return true; }
+      return false;
+    }
 
     function highlight(id, n) {
       const c = contextOf(n);
@@ -1049,7 +1061,7 @@
       return null;
     }
 
-    return { badges, byId, analyze, has, scoreOf, highlight, percentileOf, cardTier, nextTier, prevTier, badgeTier, roll, topLabel, MAX_ROLL: MAX, hard, digits: String(MAX).length, TIER_ORDER };
+    return { badges, byId, analyze, has, hasAny, scoreOf, highlight, percentileOf, cardTier, nextTier, prevTier, badgeTier, roll, topLabel, MAX_ROLL: MAX, hard, digits: String(MAX).length, TIER_ORDER };
   }
 
   function formatPct(v) {

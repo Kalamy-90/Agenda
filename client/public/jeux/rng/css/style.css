@@ -6945,6 +6945,14 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
 /* Événement de la semaine (2026-10-17), en tête des quêtes : liseré doré et mini-podium. */
 .quest.event-quest { border: 1px solid color-mix(in srgb, #f59e0b 55%, transparent); background: linear-gradient(120deg, color-mix(in srgb, #f59e0b 12%, transparent), transparent 70%); border-radius: .7rem; padding: .55rem .6rem; margin-bottom: .35rem; }
 .quest.event-quest .quest-bar span { background: linear-gradient(90deg, #f59e0b, #fde047); }
+/* signalé par AWWWDANGIT (2026-12-01) : la carte de l'événement (Hop Week, mode difficile) devenait à moitié transparente,
+   avec un pavé doré par-dessus, un instant. Une fois l'événement réclamé, .quest.done mettait toute la carte à
+   opacity .55 : sur un fond d'écran animé, le navigateur la peint dans une surface à part (un groupe d'opacité), qu'il
+   repeint par morceaux quand les quêtes sont redessinées après chaque tirage ; on voyait le fond d'écran à travers la
+   carte et, le temps du repeint, un morceau mal composé. La carte de l'événement reste donc opaque (son propre fond) et
+   seul son contenu pâlit. */
+.quest.event-quest.done { opacity: 1; background-color: var(--surface); }
+.quest.event-quest.done > * { opacity: .55; }
 .event-top { display: flex; flex-wrap: wrap; gap: .3rem .7rem; margin-top: .25rem; font-size: .72rem; color: var(--prose-2); }
 .event-top .me { color: var(--prose); font-weight: 800; }
 
@@ -11763,6 +11771,13 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
 .gc-sys .gc-time { color: inherit; opacity: .75; }
 .gc-sys-num { border: 0; background: none; padding: 0; color: inherit; font: 800 .95rem var(--font-mono); letter-spacing: .02em; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .gc-sys .pill { font-size: .66rem; }
+/* XP et pièces du tirage annoncé (idée d'AncomFromCentricide, 2026-11-30), et Land waste (idées de DemonChasser22 et
+   AncomFromCentricide) : bord en tirets, rayures de danger par-dessus la matière Land waste, ☣️ qui tangue. */
+.gc-sys-gain { font-size: .72rem; font-weight: 700; opacity: .88; white-space: nowrap; }
+.gc-sys.gc-waste, .gc-msg.gc-sys.gc-waste:hover { border-style: dashed; background: repeating-linear-gradient(135deg, transparent 0 9px, color-mix(in srgb, var(--t-border) 16%, transparent) 9px 18px), linear-gradient(120deg, var(--t-from), var(--t-via) 55%, var(--t-to)); }
+.gc-waste .gc-sys-ic { display: inline-block; animation: gc-waste-wob 2.6s ease-in-out infinite; }
+@keyframes gc-waste-wob { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(10deg); } 60% { transform: rotate(0); } }
+.gc-waste-rip { font-size: .74rem; font-weight: 700; font-style: italic; opacity: .9; }
 /* Message épinglé : en haut de la liste ; replié sur une ligne sur téléphone (▾ pour tout lire). */
 .gc-pin { display: flex; align-items: flex-start; gap: .35rem; min-width: 0; padding: .4rem .6rem .4rem .7rem; border-bottom: 1px solid var(--outline); background: color-mix(in srgb, #f5b301 10%, var(--surface)); font-size: .8rem; }
 .gc-pin[hidden] { display: none; }
@@ -16983,6 +16998,10 @@ html.perf .shp-nav { background: color-mix(in srgb, var(--surface) 90%, transpar
 .shp-fin-try { display: grid; place-items: center; padding: 0; border: 0; border-radius: .5rem; background: none; cursor: pointer; color: inherit; font: inherit; }
 .shp-fin-try:hover { outline: 1px solid var(--outline-strong); outline-offset: 3px; }
 .shp-fin-try.on, .shp-fin-try:focus-visible { outline: 2px solid #8b7bff; outline-offset: 3px; }
+/* toute la case essaie la finition (casmicgraything, 2026-12-01) ; la case essayée garde le liseré violet */
+.shp-fin { cursor: pointer; }
+.shp-fin:hover .shp-fin-try:not(.on) { outline: 1px solid var(--outline-strong); outline-offset: 3px; }
+.shp-fin:has(.shp-fin-try.on) { border-color: #8b7bff; }
 .shp-fin-trying { margin: -.3rem 0 0; text-align: center; font-size: .8rem; color: var(--prose-2); }
 .shp-fin-trying b { color: #6d5ce0; }
 :root[data-theme="dark"] .shp-fin-trying b { color: #a99dff; }
@@ -19842,3 +19861,27 @@ html.simple :is(#card-stage, .room-side) .num-card > :not(.slot)::after { animat
 .nt-none { font-weight: 700; color: var(--success); }
 .nt-tick { display: inline-grid; place-items: center; width: 1.15rem; height: 1.15rem; margin-left: .35rem; border-radius: 50%; background: var(--success); color: #fff; font: 800 .7rem/1 var(--font-sans); vertical-align: middle; flex: none; }
 .nt-only .nt-got { display: none !important; }
+
+/* idées 2026-12-01 clans : page d'un clan en lecture seule (Johnny859), meilleur tirage du jour du clan (Pengin227),
+   pièces du profil (Johnny859, No one you know), blocs vides du Numberdex (DECimotA) */
+.cl-pk-top { margin: 0 0 .5rem; }
+.cl-pk-link { display: block; flex: 1 1 auto; min-width: 0; color: inherit; text-decoration: none; border-radius: .6rem; }
+.cl-pk-link:hover .cl-card, .cl-pk-link:focus-visible .cl-card { border-color: var(--prose-2); }
+.cl-pk-link:focus-visible { outline: 2px solid var(--chart-accent); outline-offset: 2px; }
+.cl-pk-name { color: inherit; text-decoration: none; }
+.cl-pk-name:hover b { text-decoration: underline; }
+.cl-pk-see { color: var(--prose); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.cl-pk-see:hover { text-decoration: underline; }
+.cl-pk-mine { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin: .6rem 0 0; font-size: .85rem; color: var(--prose-2); }
+#lb-list .cl-tag { cursor: pointer; }
+.cl-best .panel-head { flex-wrap: wrap; }
+.cl-best-list { list-style: none; margin: .2rem 0 0; padding: 0; }
+.cl-best-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .55rem; padding: .45rem .1rem; border-top: 1px solid var(--outline); font-size: .86rem; min-width: 0; }
+.cl-best-row:first-child { border-top: 0; }
+.cl-best-mode { flex: 0 0 4.2rem; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--prose-3); }
+.cl-best-n { font-size: 1.05rem; font-weight: 800; color: var(--t-accent, var(--prose)); letter-spacing: .02em; overflow-wrap: anywhere; }
+.cl-best-by { color: var(--prose-2); font-size: .8rem; min-width: 0; overflow-wrap: anywhere; }
+.pf-coins { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .82rem; color: var(--prose-2); margin-top: -.5rem; }
+.pf-coins b { color: var(--prose); }
+.pf-coins-bal b { font-size: .95rem; }
+.dex-empty { margin: -.3rem 0 .7rem; }

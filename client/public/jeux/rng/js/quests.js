@@ -42,8 +42,13 @@
   }
   // Les 5 quêtes d'un jour "AAAA-MM-JJ". counters : les compteurs du jour d'un joueur ; une quête relancée y est notée
   // rr:<groupe> = la quête qui la remplace (toujours du même groupe), sinon c'est celle de tout le monde.
+  // Casino coupé (idée de Westisdabest, 2026-11-24 : « if you turned the casino off in settings, don't give me the
+  // 'Bet 500 coins in the casino' quest, I'm trying to quit ») : nocas = 1 dans les compteurs du jour, posé par le serveur
+  // (api/quests.js, noCasinoDay) quand le casino est caché, verrouillé par le contrôle parental ou en pause. Le jour n'a
+  // alors que 4 quêtes, sans celle du casino (rien ne la remplace : pas de quête en plus à finir).
+  const noCasino = counters => !!counters && String(counters.nocas) === '1';
   function ofDay(day, counters) {
-    return GROUPS.map(g => {
+    return (noCasino(counters) ? GROUPS.filter(g => g !== 'casino') : GROUPS).map(g => {
       const list = POOL.filter(q => q.group === g), swap = counters && byId.get(counters[`rr:${g}`]);
       return swap && swap.group === g ? swap : list[hash(`${day}:${g}`) % list.length];
     });
@@ -94,7 +99,9 @@
   const rebirthOf = st => {
     const count = Math.min(REBIRTHS.length, Math.max(0, Math.floor(num(st.rb)))), max = count >= REBIRTHS.length;
     const need = max ? 0 : REBIRTHS[count], gained = Math.max(0, num(st.xpLife) - (count ? num(st.rbAt) : 0));
-    return { count, max: REBIRTHS.length, need, gained: max ? 0 : Math.min(gained, need), ready: !max && gained >= need };
+    // at = XP à vie où la prochaine renaissance est prête (idée de SpaceMacaw, 2026-11-27 : « X XP since last rebirth »
+    // embrouillait ; la route XP montre maintenant ce total et ce qu'il reste).
+    return { count, max: REBIRTHS.length, need, gained: max ? 0 : Math.min(gained, need), ready: !max && gained >= need, at: max ? 0 : (count ? num(st.rbAt) : 0) + need };
   };
   // XP Road (Sacha, 2026-11-11, « The Ascent ») : la route des niveaux donne aussi des objets exclusifs, qu'on ne trouve
   // nulle part ailleurs (ni boutique, ni caisse, ni code, ni cadeau). Les pièces et les clés par niveau ne changent pas.
@@ -159,7 +166,7 @@
   // Coffres prêts à ouvrir : ceux d'après les déjà ouverts dont le palier est atteint.
   const chestsReady = (days, opened) => CHESTS.slice(Math.max(0, num(opened))).filter(c => num(days) >= c.at);
 
-  const api = { ROAD_ITEMS, REBIRTH_ITEMS, roadItems, rebirthItems, isExclusive, ALL_DONE_NEED, REBIRTHS, rebirthOf, REROLLS_PER_WEEK, rerollsLeft, swapsFor, WEEK_POOL, ofWeek, CHESTS, chestsReady, POOL, byId, ofDay, progress, dailyReward, nextStreak, dayBefore, STREAK_CAP, allDoneReward, QUEST_STREAK_CAP, levelOf, xpForLevel, levelReward, LEVEL_XP, catchUp, CATCHUP };
+  const api = { noCasino, ROAD_ITEMS, REBIRTH_ITEMS, roadItems, rebirthItems, isExclusive, ALL_DONE_NEED, REBIRTHS, rebirthOf, REROLLS_PER_WEEK, rerollsLeft, swapsFor, WEEK_POOL, ofWeek, CHESTS, chestsReady, POOL, byId, ofDay, progress, dailyReward, nextStreak, dayBefore, STREAK_CAP, allDoneReward, QUEST_STREAK_CAP, levelOf, xpForLevel, levelReward, LEVEL_XP, catchUp, CATCHUP };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RNGQuests = api;
 })(typeof window !== 'undefined' ? window : globalThis);

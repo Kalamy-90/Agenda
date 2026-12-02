@@ -150,6 +150,10 @@
     }
     const n = apply(s, m);
     if (inCheck(n)) out += moves(n).length ? '+' : '#';
+    // Signalé par Rusty (2026-11-27 : « No en passant in chess ») : la prise en passant marchait, mais rien ne la
+    // distinguait dans la liste des coups (« exd6 » sur une case vide). Marquée « e.p. » comme dans la notation FIDE,
+    // pour que les deux joueurs voient ce qui s'est passé. Affichage seulement : les coups envoyés restent en « e5d6 ».
+    if (m.ep) out += ' e.p.';
     return out;
   }
 
