@@ -4259,9 +4259,13 @@
         bumps.push(big);
         for (let j = 0, m = 1 + Math.floor(r() * 3); j < m; j++) bumps.push([x + big[2] * (r() - .5) * 1.1, big[1] - big[2] * (.45 + r() * .3), big[2] * (.3 + r() * .25)]);
       }
-      const shape = (g, dy) => {
-        g.beginPath(); g.moveTo(0, hh + dy); for (let x = 0; x <= W; x += 8) g.lineTo(x, base(x) + dy); g.lineTo(W, hh + dy); g.closePath();
-        for (const [x, y, rr] of bumps) for (const dx of [-W, 0, W]) { if (x + dx + rr < 0 || x + dx - rr > W) continue; g.moveTo(x + dx + rr, y + dy); g.arc(x + dx, y + dy, rr, 0, Math.PI * 2); }
+      // signalé par EnderCat (2026-12-01, « weird texture glitches ») : de fins traits verticaux là où les deux copies de
+      // la couche se touchent. Le bord ne finissait pas en base(W) (pas de 8 px : un coin manquant à droite, le ciel
+      // passait), et le liseré à un tiers de la définition s'estompait sur ses deux bords une fois agrandi. Le bord se
+      // ferme maintenant en base(x1), et le liseré est peint plus large que l'écran (base et bosses se répètent tous les W).
+      const shape = (g, dy, x0 = 0, x1 = W) => {
+        g.beginPath(); g.moveTo(x0, hh + dy); for (let x = x0; x < x1; x += 8) g.lineTo(x, base(x) + dy); g.lineTo(x1, base(x1) + dy); g.lineTo(x1, hh + dy); g.closePath();
+        for (const [x, y, rr] of bumps) for (const dx of [-W, 0, W]) { if (x + dx + rr < x0 || x + dx - rr > x1) continue; g.moveTo(x + dx + rr, y + dy); g.arc(x + dx, y + dy, rr, 0, Math.PI * 2); }
       };
       const one = sprite(W, hh), g = one.getContext('2d');
       const col = D ? [['#f6cf98', '#a8708c', '#4a3466'], ['#de9c80', '#6c4878', '#2e2550'], ['#b07a8a', '#45325f', '#1c1736']][i] : [['#fff6e4', '#f9d8bc', '#f2c4ab'], ['#fffaf0', '#f7d2bb', '#ecbaa8'], ['#ffffff', '#f6dacb', '#e8bfb3']][i];
@@ -4269,15 +4273,15 @@
       g.fillStyle = gr; shape(g, 0); g.fill();
       // le liseré : la forme moins elle-même décalée vers le bas = une bande le long du bord du haut
       // (à un tiers de la définition : agrandi, il devient une lueur douce et non un trait de bande dessinée)
-      const rim = sprite(W / 3, hh / 3), rg = rim.getContext('2d');
-      rg.scale(1 / 3, 1 / 3);
-      rg.fillStyle = D ? 'rgb(255,226,170)' : '#fff'; shape(rg, 0); rg.fill();
-      rg.globalCompositeOperation = 'destination-out'; shape(rg, pr * .28); rg.fill();
+      const pad = 12, rim = sprite((W + 2 * pad) / 3, hh / 3), rg = rim.getContext('2d');
+      rg.scale(1 / 3, 1 / 3); rg.translate(pad, 0);
+      rg.fillStyle = D ? 'rgb(255,226,170)' : '#fff'; shape(rg, 0, -pad, W + pad); rg.fill();
+      rg.globalCompositeOperation = 'destination-out'; shape(rg, pr * .28, -pad, W + pad); rg.fill();
       rg.globalCompositeOperation = 'destination-in';
       const hg = rg.createLinearGradient(0, 0, W, 0), near = x => Math.exp(-Math.pow((x - G.sun.x) / (S.W * .3), 2));
       for (let q = 0; q <= 10; q++) hg.addColorStop(q / 10, `rgba(0,0,0,${((D ? .25 : .5) + (D ? .65 : .45) * near(q / 10 * W)) * (1 - i * .3)})`);
-      rg.fillStyle = hg; rg.fillRect(0, 0, W, hh);
-      g.drawImage(rim, 0, 0, W, hh);
+      rg.fillStyle = hg; rg.fillRect(-pad, 0, W + 2 * pad, hh);
+      g.drawImage(rim, pad / 3, 0, W / 3, hh / 3, 0, 0, W, hh);
       // la lueur chaude près du soleil, posée seulement sur le nuage
       g.globalCompositeOperation = 'source-atop';
       const sg = g.createRadialGradient(G.sun.x, G.sun.y - top, 0, G.sun.x, G.sun.y - top, S.W * .4);
@@ -4472,6 +4476,11 @@
         g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - lit * len * .25, sy + len); g.lineTo(sx + lit * len * .12, sy + len * .9); g.closePath(); g.fill();
       }
       if (far) { g.fillStyle = D ? 'rgba(93,144,203,.38)' : 'rgba(225,239,253,.5)'; path(outline); g.fill(); }
+      // signalé par 676767tungtung (2026-12-03 : « mountains don't load the lower half ») : la mer de nuages passe devant
+      // le pied des sommets et le coupait net, comme une image à moitié chargée. Le pied se fond maintenant dans la brume.
+      const mist = g.createLinearGradient(0, by - h * .5, 0, by);
+      mist.addColorStop(0, D ? 'rgba(90,116,164,0)' : 'rgba(214,227,243,0)'); mist.addColorStop(1, D ? 'rgba(90,116,164,.95)' : 'rgba(214,227,243,.95)');
+      g.fillStyle = mist; path(outline); g.fill();
     }
     // une couche de la mer de nuages, deux fois la largeur de l'écran (elle glisse puis revient sans couture) : une base
     // qui ondule et des dômes aplatis (de gros, et de petits posés dessus), éclairés par le haut et un peu par la droite

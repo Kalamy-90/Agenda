@@ -136,6 +136,9 @@
     { id: 'afk500', emoji: '🗿', title: 'Statue', desc: 'Spend 500 hours AFK with the game open', ...step(st => num(st.tAfk) / 60, 500) },
     { id: 'afk1000', emoji: '♾️', title: 'Eternal Sleeper', desc: 'Spend 1,000 hours AFK with the game open', ...step(st => num(st.tAfk) / 60, 1000) },
     { id: 'cursed', emoji: '🪦', title: 'Cursed', desc: 'Roll a Trash number (bottom 1%)', ...step(st => tierOf(st, 'trash'), 1) },
+    // Paliers suivants de Cursed (idée d'Ezi500, 2026-11-29), les deux modes comptent comme pour Cursed.
+    { id: 'jinxed', emoji: '🐈‍⬛', title: 'Jinxed', desc: 'Roll 10 Trash numbers', ...step(st => tierOf(st, 'trash'), 10) },
+    { id: 'hexed', emoji: '🧿', title: 'Hexed', desc: 'Roll 20 Trash numbers', ...step(st => tierOf(st, 'trash'), 20) },
     { id: 'lucky', emoji: '🍀', title: 'Lucky', desc: 'Roll a Rare or better', ...step(st => atLeast(st, 'rare'), 1) },
     { id: 'blessed', emoji: '✨', title: 'Blessed', desc: 'Roll an Epic or better', ...step(st => atLeast(st, 'epic'), 1) },
     { id: 'anomaly', emoji: '🌋', title: 'Anomaly', desc: 'Roll an Anomaly or better', ...step(st => atLeast(st, 'anomaly'), 1) },
@@ -183,6 +186,11 @@
     // les victoires passées comptent déjà.
     { id: 'gladiator25', emoji: '🏛️', title: 'Gladiator Champion', desc: 'Win 25 duels', ...step(st => ranked(st), 25) },
     { id: 'arenaking', emoji: '🤴', title: 'Arena King', desc: 'Win 50 duels', ...step(st => ranked(st), 50) },
+    // idée de R77 (2026-12-02) : le palier suivant, 100 victoires, même compteur.
+    { id: 'arenalegend', emoji: '🦁', title: 'Arena Legend', desc: 'Win 100 duels', ...step(st => ranked(st), 100) },
+    // idée de Lord Stalmaster (2026-12-02) : gagner un duel en manches « first to 50 » (le maximum), champ longWin posé par
+    // api/room.js à la victoire payée. Compté depuis ce jour-là.
+    { id: 'survivor', emoji: '🧗', title: 'Survivor', desc: 'Win a rounds duel of first to 50', ...step(st => num(st.longWin), 1) },
     { id: 'flawless', emoji: '💎', title: 'Flawless', desc: 'Win a rounds duel (first to 2 or more) without anyone else winning a round', ...step(st => num(st.flawless), 1) },
     { id: 'warlord', emoji: '🏰', title: 'Warlord', desc: 'Win a duel with 5 players or more', ...step(st => num(st.bigWin), 1) },
     { id: 'champion', emoji: '🏆', title: 'Champion', desc: 'Win a daily tournament', ...step(st => num(st.tourneyWins), 1) }, // idée de PRISMA123 (2026-10-20)
@@ -350,11 +358,11 @@
   // manque et qu'aucun n'est en double. L'ordre de LIST ne compte plus pour l'affichage.
   const CATEGORIES = [
     { id: 'rolls', emoji: '🎲', name: 'Rolling', desc: 'How many rolls you make', ids: ['rookie', 'regular', 'addict', 'nolife', 'legend', 'unemployking', 'unemploygod', 'year2026', 'dejavu', 'brokenrecord', 'dups100', 'dups500', 'dups2000', 'same3', 'same5', 'same10'] },
-    { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'truespectrum', 'millionaire', 'drastix', 'cursed', 'garbageman', 'landwaster', 'landworker', 'landmanager', 'landtoxic', 'landlucky', 'landking', 'dry25', 'dry35', 'dry45'] },
+    { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'truespectrum', 'millionaire', 'drastix', 'cursed', 'jinxed', 'hexed', 'garbageman', 'landwaster', 'landworker', 'landmanager', 'landtoxic', 'landlucky', 'landking', 'dry25', 'dry35', 'dry45'] },
     { id: 'hard', emoji: '🔥', name: 'Hard mode', desc: 'Rolls and rarities in Hard mode', ids: ['hard5k', 'hard10k', 'hard50k', 'hard100k', 'hardmythic', 'hardinfinite', 'harddup', 'harddup3'] },
     { id: 'collection', emoji: '📚', name: 'Collection', desc: 'Badges and different numbers you find', ids: ['collector', 'hoarder', 'completionist', 'colcommon', 'coluncommon', 'colrare', 'colepic', 'colanomaly', 'colmythic', 'colcelestial', 'colall', 'uniq100', 'uniq500', 'uniq1k', 'uniq5k', 'uniq10k', 'uniq50k', 'uniq100k', 'uniq250k', 'uniq500k', 'uniq632k', 'uniqall'] },
     { id: 'level', emoji: '⭐', name: 'Level & XP', desc: 'Your level, lifetime XP and rebirths', ids: ['lvl10', 'lvl25', 'lvl50', 'lvl100', 'lvl250', 'centimillionaire', 'billionaire', 'decabillionaire', 'centibillionaire', 'reborn1', 'reborn3', 'reborn5'] },
-    { id: 'compete', emoji: '⚔️', name: 'Duels & competition', desc: 'Duels, tournaments and leaderboards', ids: ['duelist', 'gladiator', 'gladiator25', 'arenaking', 'speedrunner', 'flawless', 'warlord', 'champion', 'champion5', 'champion10', 'hardchamp', 'daily', 'trashking', 'perfecttie'] },
+    { id: 'compete', emoji: '⚔️', name: 'Duels & competition', desc: 'Duels, tournaments and leaderboards', ids: ['duelist', 'gladiator', 'gladiator25', 'arenaking', 'arenalegend', 'survivor', 'speedrunner', 'flawless', 'warlord', 'champion', 'champion5', 'champion10', 'hardchamp', 'daily', 'trashking', 'perfecttie'] },
     { id: 'coins', emoji: '🪙', name: 'Coins & shop', desc: 'Coins you earn and what you collect in the shop', ids: ['piggybank', 'moneymaker', 'coinmachine', 'coinmillionaire', 'cardshark', 'connoisseur', 'allbuttons', 'allemotes', 'allwalls', 'allsounds', 'shopaholic', 'names5', 'allnames', 'allbanners'] },
     { id: 'clan', emoji: '🏯', name: 'Clans', desc: 'Helping your clan', ids: ['clan5k', 'clanpatron', 'clan15k', 'clan25k', 'clanbenefactor', 'clanpillar', 'clanchamp', 'clanmvp', 'clanteam', 'seasonpodium', 'seasonchamp'] },
     { id: 'time', emoji: '⏱️', name: 'Dedication', desc: 'Time played and daily bonus streaks', ids: ['time1', 'time10', 'time50', 'time100', 'time250', 'time500', 'time1000', 'afk10', 'afk100', 'afk250', 'afk500', 'afk1000', 'streak30', 'streak100', 'streak365'] },
@@ -374,7 +382,11 @@
   const MASTERY_SKIP = new Set(['year2026', 'supporter', 'perfecttie', 'clanteam', 'seasonpodium', 'seasonchamp',
     'gladiator25', 'arenaking', 'landmanager', 'landtoxic', 'landlucky', 'landking', 'gift2500', 'gift5000', 'dups100', 'dups500', 'dups2000',
     'same3', 'same5', 'same10', 'harddup', 'harddup3', 'names5', 'allnames', 'allbanners',
-    'dry25', 'dry35', 'dry45']); // sécheresses (Dhm, 2026-12-01) : ajoutées après Fortune Master, même raison
+    'dry25', 'dry35', 'dry45', // sécheresses (Dhm, 2026-12-01) : ajoutées après Fortune Master, même raison
+    'jinxed', 'hexed', 'arenalegend', 'survivor', // Ezi500 (2026-11-29), R77 et Lord Stalmaster (2026-12-02) : même raison
+    // Egg Hunter : seulement pendant la chasse aux œufs du printemps ; l'exiger bloquait Community Hero le reste de l'année
+    // (signalé par lennarttrannel et CococoChezborgor, 2026-12-03).
+    'egghunter']);
   const MASTERY = [['rolls', '🎲', 'Master Roller'], ['luck', '🍀', 'Fortune Master'], ['hard', '🔥', 'Hard Mode Master'], ['collection', '📚', 'Master Collector'], ['level', '⭐', 'XP Master'], ['compete', '⚔️', 'Grand Champion'], ['coins', '🪙', 'Coin Baron'], ['clan', '🏯', 'Clan Hero'], ['time', '⏱️', 'Ever Present'], ['community', '💬', 'Community Hero']];
   // Signalé par Electroproton (2026-11-21) : « the achievement amount requirements for some mastery achievements are
   // inaccurate ». La règle n'a pas changé (les succès ajoutés après le titre ne sont pas exigés : sinon le titre serait

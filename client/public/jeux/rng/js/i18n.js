@@ -340,6 +340,8 @@
     // accueil
     'Infinite rolls. One number at a time. What will yours be?': 'Des tirages à l\'infini. Un nombre à la fois. Quel sera le tien ?',
     'Generate': 'Générer', 'pick a name': 'choisis un pseudo', 'playing as': 'tu joues en tant que', 'press': 'appuie sur', 'Space': 'Espace',
+    // Écran de tirage rangé par sections (2026-12-02)
+    '🎉 Events now': '🎉 Événements en cours', 'Events now': 'Événements en cours', '🎁 Today': '🎁 Aujourd\'hui', '🌍 Around the game': '🌍 Dans le jeu', 'Around the game': 'Dans le jeu', '⭐ You': '⭐ Toi', '💗 Support the game': '💗 Soutenir le jeu', 'Auto-roll options': 'Options du tirage auto',
     'Watch the trailer': 'Voir la bande-annonce', ' Winter Festival trailer · 22 s': ' Bande-annonce du Winter Festival · 22 s', 'Winter Festival trailer · 22 s': 'Bande-annonce du Winter Festival · 22 s', '⚔️ Live duel with a friend': '⚔️ Duel en direct avec un ami', 'Live duel with a friend': 'Duel en direct avec un ami',
     'Create a duel': 'Créer un duel', 'Join': 'Rejoindre', 'CODE': 'CODE', 'Duel code': 'Code du duel', 'Recent rolls': 'Derniers tirages',
     'Based on': 'Inspiré de', ', without the daily limit': ', sans la limite quotidienne', 'Your best roll': 'Ton meilleur tirage', "Today's best roll": 'Meilleur tirage du jour',
@@ -827,7 +829,8 @@
     'Messages': 'Messages', 'Only you two can read this. Messages are filtered and deleted after 7 days. Never share personal details.': 'Vous seuls pouvez lire ceci. Les messages sont filtrés et supprimés au bout de 7 jours. Ne partage jamais d\'informations personnelles.', 'Write a message…': 'Écris un message…', 'Message': 'Message', 'You blocked this player': 'Tu as bloqué ce joueur', 'No message yet. Say hi!': 'Aucun message. Dis bonjour !', 'Unblock': 'Débloquer', '🚫 Block': '🚫 Bloquer', 'Blocked': 'Bloqué', 'Unblocked': 'Débloqué', 'Could not send your message, try again': 'Impossible d\'envoyer ton message, réessaie', 'You can only message your friends': 'Tu ne peux écrire qu\'à tes amis', 'This player does not accept your messages': 'Ce joueur n\'accepte pas tes messages', 'You blocked this player: unblock them to send a message': 'Tu as bloqué ce joueur : débloque-le pour lui écrire', 'Write a message first': 'Écris d\'abord un message', 'Slow down: too many messages': 'Doucement : trop de messages',
     '🎯 Match 1st card': '🎯 Match 1re carte', '🎯 Match 2nd card': '🎯 Match 2e carte', "Your card is the same card rank as the dealer's face-up card (his first card, not the hidden one): 8×. A 10 and a king do not match. Same suit too: 24×. Both your cards match: ×1.5": "Ta carte a le même rang que la carte visible du croupier (sa première carte, pas la cachée) : 8×. Un 10 et un roi ne correspondent pas. Même couleur aussi : 24×. Tes deux cartes correspondent : ×1,5",
     'Match 1st': 'Match 1re', 'Match 2nd': 'Match 2e', 'same suit!': 'même couleur !', 'no match': 'raté',
-    'Bitcoin': 'Bitcoin', 'the real price, live · 1 coin = 1 $': 'le vrai prix, en direct · 1 pièce = 1 $', 'Game coins only: this is not real Bitcoin, nothing can be bought or cashed out with real money. Buying and selling each cost 1%.': 'Pièces du jeu seulement : ce n\'est pas du vrai Bitcoin, rien ne s\'achète ni ne s\'encaisse en argent réel. Acheter et vendre coûtent chacun 1 %.', 'for 1 BTC': 'pour 1 BTC', 'You own': 'Tu as', 'Worth now': 'Vaut maintenant', 'Profit': 'Gain', 'Buy': 'Acheter', 'Sell all': 'Tout vendre', 'Coins to spend': 'Pièces à dépenser', 'The 24-hour chart fills in over the next hours.': 'La courbe sur 24 h se remplit dans les prochaines heures.', 'The Bitcoin price is unavailable right now.': 'Le prix du Bitcoin est indisponible pour le moment.', 'The Bitcoin price is unavailable right now: try again in a minute': 'Le prix du Bitcoin est indisponible : réessaie dans une minute', 'You do not have that much Bitcoin': 'Tu n\'as pas autant de Bitcoin', 'Nothing to sell': 'Rien à vendre',
+    'Split aces get one card each': 'Les as séparés reçoivent une seule carte chacun', 'split aces get one card each': 'les as séparés reçoivent une seule carte chacun',
+    'Bitcoin': 'Bitcoin', 'the real price, live · 1 coin = 1 $': 'le vrai prix, en direct · 1 pièce = 1 $', 'Game coins only: this is not real Bitcoin, nothing can be bought or cashed out with real money. Buying and selling each cost 1%.': 'Pièces du jeu seulement : ce n\'est pas du vrai Bitcoin, rien ne s\'achète ni ne s\'encaisse en argent réel. Acheter et vendre coûtent chacun 1 %.', 'for 1 BTC': 'pour 1 BTC', 'You own': 'Tu as', 'Worth now': 'Vaut maintenant', 'Profit': 'Gain', 'Average buy price:': 'Prix moyen d\'achat :', 'last buy': 'dernier achat', 'at': 'à', 'Avg buy': 'Achat moyen', 'Bought': 'Acheté', 'Buy': 'Acheter', 'Sell all': 'Tout vendre', 'Coins to spend': 'Pièces à dépenser', 'The 24-hour chart fills in over the next hours.': 'La courbe sur 24 h se remplit dans les prochaines heures.', 'The Bitcoin price is unavailable right now.': 'Le prix du Bitcoin est indisponible pour le moment.', 'The Bitcoin price is unavailable right now: try again in a minute': 'Le prix du Bitcoin est indisponible : réessaie dans une minute', 'You do not have that much Bitcoin': 'Tu n\'as pas autant de Bitcoin', 'Nothing to sell': 'Rien à vendre',
     'Crypto': 'Crypto', 'Game coins only: this is not real crypto, nothing can be bought or cashed out with real money. Buying and selling each cost 1%.': 'Pièces du jeu seulement : ce n\'est pas de la vraie crypto, rien ne s\'achète ni ne s\'encaisse en argent réel. Acheter et vendre coûtent chacun 1 %.', 'for 1': 'pour 1', 'Moving averages 20 and 50': 'Moyennes mobiles 20 et 50', 'Volume': 'Volume', 'The chart is unavailable right now.': 'Le graphique est indisponible pour le moment.', 'Unknown coin': 'Crypto inconnue',
     '⚡ Leverage': '⚡ Effet de levier', 'Margin': 'Mise', 'Entry': 'Entrée', 'Now': 'Maintenant', 'Stop loss': 'Stop loss', 'Take profit': 'Take profit', 'optional': 'facultatif', 'Close': 'Fermer', 'Save': 'Enregistrer', 'Last closed': 'Dernières fermées', 'Saved': 'Enregistré', '🎯 Take profit': '🎯 Take profit', '🛑 Stop loss': '🛑 Stop loss', '💥 Liquidated': '💥 Liquidé', 'Closed': 'Fermée', 'This position is already closed': 'Cette position est déjà fermée',
     'Squeeze bottles, piped mayonnaise, splat': 'Des flacons qu\'on presse, de la mayo à la poche, splash',
@@ -1033,10 +1036,10 @@
     'Your message is full': 'Ton message est plein', 'rolled': 'a tiré', 'See its badges': 'Voir ses badges', 'This message was posted by the game': 'Ce message a été posté par le jeu',
     '📌 Pin': '📌 Épingler', '📌 Unpin': '📌 Désépingler', 'Unpin': 'Désépingler', 'Pinned': 'Épinglé', 'Unpinned': 'Désépinglé', 'Pinned message': 'Message épinglé',
     'Show all': 'Tout afficher', 'Show less': 'Afficher moins', 'Show every badge': 'Voir tous les badges', 'Show fewer badges': 'Voir moins de badges', // « +N more » de Compare (Trial, 2026-11-25 et 11-27)
-    'About me': 'À propos de moi', 'A few words about you': 'Quelques mots sur toi', 'Shown on your profile. 80 characters, no links or personal info.': 'Affiché sur ton profil. 80 caractères, sans lien ni info personnelle.',
+    'About me': 'À propos de moi', 'A few words about you': 'Quelques mots sur toi', 'Shown on your profile. 150 characters, no links or personal info.': 'Affiché sur ton profil. 150 caractères, sans lien ni info personnelle.',
     'About me saved': '« À propos de moi » enregistré', 'About me removed': '« À propos de moi » retiré', 'No "About me" yet.': 'Pas encore de « À propos de moi ».',
     '🚩 Report About me': '🚩 Signaler « À propos »', 'Report this About me': 'Signaler ce « À propos de moi »', 'Report this About me to the creator?': 'Signaler ce « À propos de moi » au créateur ?',
-    '"About me" is 80 characters at most': '« À propos de moi » fait 80 caractères au plus', 'Wait a few seconds before changing it again': 'Attends quelques secondes avant de le changer encore',
+    '"About me" is 150 characters at most': '« À propos de moi » fait 150 caractères au plus', 'Wait a few seconds before changing it again': 'Attends quelques secondes avant de le changer encore',
     'Nothing to report': 'Rien à signaler', 'This player has no "About me"': 'Ce joueur n\'a pas de « À propos de moi »', '🗑️ Clear About me': '🗑️ Effacer « À propos »', 'About me cleared': '« À propos de moi » effacé',
     'clear the "About me" line of a player\'s profile': 'effacer la ligne « À propos de moi » du profil d\'un joueur', '🗑️ Clear': '🗑️ Effacer',
     'Nothing happens? Allow pop-ups or pause your ad blocker for this site, or use a password below.': 'Rien ne se passe ? Autorise les pop-ups ou mets ton bloqueur de pub en pause sur ce site, ou utilise un mot de passe plus bas.',
@@ -1203,7 +1206,11 @@
     'Veteran': 'Vétéran', 'Play 500 hours while active': 'Joue 500 heures en étant actif', 'Thousand Hours': 'Mille heures', 'Play 1,000 hours while active': 'Joue 1 000 heures en étant actif',
     'Night Shift': 'Équipe de nuit', 'Spend 250 hours AFK with the game open': 'Passe 250 heures AFK avec le jeu ouvert', 'Statue': 'Statue', 'Spend 500 hours AFK with the game open': 'Passe 500 heures AFK avec le jeu ouvert',
     'Eternal Sleeper': 'Dormeur éternel', 'Spend 1,000 hours AFK with the game open': 'Passe 1 000 heures AFK avec le jeu ouvert',
-    'Counted live since November 10, 2026; the time before that is an estimate from your roll history. Active: the page is open and you clicked or typed in the last 5 minutes. AFK: the page is open with no action, auto-roll included.': 'Compté en direct depuis le 10 novembre 2026 ; le temps d\'avant est une estimation tirée de ton historique de tirages. Actif : la page est ouverte et tu as cliqué ou tapé dans les 5 dernières minutes. AFK : la page est ouverte sans action, tirage auto compris.',
+    'Counted live since November 10, 2026; the time before that is an estimate from your roll history. Active: the page is open and you clicked or typed in the last 5 minutes. AFK: the page is open with no action, auto-roll included. The Time played leaderboard only counts active minutes with a roll, so it is lower.': 'Compté en direct depuis le 10 novembre 2026 ; le temps d\'avant est une estimation tirée de ton historique de tirages. Actif : la page est ouverte et tu as cliqué ou tapé dans les 5 dernières minutes. AFK : la page est ouverte sans action, tirage auto compris. Le classement Temps de jeu ne compte que les minutes actives avec un tirage : il est donc plus bas.',
+    // 2026-12-03 : bugs et idées du jour
+    'Hard XP': 'XP Hard', 'in both modes': 'dans les deux modes', 'Clan best roll today': 'Meilleur tirage du clan aujourd\'hui', 'expected': 'attendus',
+    '⏱️ Only active minutes with a roll count here. Your profile\'s 🟢 Active time also counts chatting, the casino and menus, so it is higher.': '⏱️ Seules les minutes actives avec un tirage comptent ici. Le temps 🟢 Actif de ton profil compte aussi le chat, le casino et les menus : il est donc plus haut.',
+    'Different numbers you rolled in Hard mode:': 'Nombres différents tirés en mode difficile :', 'Your clan:': 'Ton clan :', 'no XP yet this week': 'pas encore d\'XP cette semaine',
     'Caught by the filter': 'Attrapé par le filtre', 'refused messages, newest first · 5 in 10 minutes = automatic 10-minute mute': 'messages refusés, les plus récents d\'abord · 5 en 10 minutes = silence automatique de 10 minutes', 'Nothing refused yet.': 'Rien de refusé pour l\'instant.',
     'Images in private messages are turned off for now': 'Les images en message privé sont désactivées pour le moment',
     // Images en privé rouvertes avec garde-fous (2026-11-13, demandé par Sacha)
@@ -1633,7 +1640,7 @@
     'Also showcased': 'Aussi en vitrine', 'Showcase slot': 'Place dans la vitrine', '#1 · Main': '#1 · Principal', 'Remove #2': 'Retirer le #2', 'Remove #3': 'Retirer le #3',
     'You can showcase up to 3 rolls: #1 is the big one, #2 and #3 show smaller below it. Choose a slot, then a number.': 'Tu peux mettre jusqu\'à 3 tirages en vitrine : le #1 est le grand, le #2 et le #3 s\'affichent en plus petit dessous. Choisis une place, puis un nombre.',
     'Removed from your showcase': 'Retiré de ta vitrine', 'Invalid slot': 'Place invalide',
-    'Great rolls from every player as they land: Celestial or better in Normal, Anomaly or better in 🔥 Hard · shown 15 s after the roll': 'Les grands tirages de tous les joueurs, dès qu\'ils tombent : Celestial ou mieux en Normal, Anomaly ou mieux en 🔥 Difficile · affichés 15 s après le tirage',
+    'Great rolls from every player as they land: Celestial or better in Normal, Anomaly or better in 🔥 Hard, and every ☣️ Land waste · shown 15 s after the roll': 'Les grands tirages de tous les joueurs, dès qu\'ils tombent : Celestial ou mieux en Normal, Anomaly ou mieux en 🔥 Difficile, et chaque ☣️ Land waste · affichés 15 s après le tirage',
     // Lot du 2026-11-15 (n15-ui) : réglage Animations (qwertyuiophardmode), Most rolled (DemonChasser22), fenêtre d'un badge
     // (CococoCUsingHardMode), nombres différents (We luv u bee)
     'Animations': 'Animations', 'Follow my device': 'Comme mon appareil', 'Always on': 'Toujours',
@@ -2098,6 +2105,14 @@
     'Make 25 rolls in a row without a Rare or better (Normal mode)': 'Fais 25 tirages d\'affilée sans Rare ou mieux (mode normal)',
     'Make 35 rolls in a row without a Rare or better (Normal mode)': 'Fais 35 tirages d\'affilée sans Rare ou mieux (mode normal)',
     'Make 45 rolls in a row without a Rare or better (Normal mode)': 'Fais 45 tirages d\'affilée sans Rare ou mieux (mode normal)',
+    // idées du 2026-12-02 : tri « Closest to… » (Dhm), Arena Legend (R77) et Survivor (Lord Stalmaster), Jinxed / Hexed
+    // (Ezi500), Most Land wastes (Sohlar)
+    'Closest to…': 'Le plus proche de…',
+    'Arena Legend': 'Légende de l\'arène', 'Win 100 duels': 'Gagne 100 duels', 'Survivor': 'Survivant', 'Win a rounds duel of first to 50': 'Gagne un duel en manches au premier à 50',
+    'Jinxed': 'Chat noir', 'Roll 10 Trash numbers': 'Tire 10 nombres Trash', 'Hexed': 'Ensorcelé', 'Roll 20 Trash numbers': 'Tire 20 nombres Trash',
+    '☣️ Most Land wastes': '☣️ Le plus de Land wastes', 'Land waste rolls': 'Tirages Land waste',
+    'Land waste rolls each player has made, the rarest Trash of all · refreshed every minute': 'Tirages Land waste de chaque joueur, la Poubelle la plus rare · mis à jour chaque minute',
+    'Land waste rolls each player has made in 🔥 Hard mode, the rarest Trash of all · refreshed every minute': 'Tirages Land waste de chaque joueur en 🔥 mode difficile, la Poubelle la plus rare · mis à jour chaque minute',
   };
 
   // ---------------------------------------------------------------- phrases à nombres (motif → traduction)
@@ -2115,6 +2130,8 @@
     // Liste C (2026-11-18) : vues du profil (roan2), dons au clan ramenés à son solde (PenguinX08).
     [/^👁️ ([\d,]+) profile views?$/, m => `👁️ ${nb(m[1])} ${m[1] === '1' ? 'vue' : 'vues'} du profil`],
     [/^Lowered to your coins: ([\d,]+)$/, m => `Ramené à tes pièces : ${nb(m[1])}`],
+    // couleur d'un badge plus commune que sa vraie rareté (Player222, 2026-12-02)
+    [/^Its colour is (\w+), but it is as rare as (\w+) badges: it gives less XP than other badges this rare$/, m => `Sa couleur est ${m[1]}, mais il est aussi rare que les badges ${m[2]} : il donne moins d'XP que les autres badges aussi rares`],
     [/^You need at least ([\d,]+) coins to donate$/, m => `Il te faut au moins ${nb(m[1])} pièces pour donner`],
     // Liste E du 2026-11-18 : propriétaires des succès, profil, classements, liste de souhaits, émotes de succès
     [/^👥 ([\d,]+) of ([\d,]+) players?$/, m => `👥 ${nb(m[1])} sur ${nb(m[2])} joueur${s(m[2])}`],
@@ -2514,7 +2531,7 @@
     [/^(.+) already received ([\d,]+) coins today: try tomorrow$/, m => `${m[1]} a déjà reçu ${nb(m[2])} pièces aujourd'hui : réessaie demain`],
     [/^You sent ([\d,]+) coins to (.+)$/, m => `Tu as envoyé ${nb(m[1])} pièces à ${m[2]}`],
     [/^(.+) sent you ([\d,]+) coins$/, m => `${m[1]} t'a envoyé ${nb(m[2])} pièces`],
-    [/^🌟 (.+) rolled an? (Celestial|Divine|Godlike|Infinite) (\d+)!$/, m => `🌟 ${m[1]} a tiré un ${m[2]} ${m[3]} !`],
+    [/^🌟 (.+) rolled an? (Mythic|Celestial|Divine|Godlike|Infinite) (\d+)!$/, m => `🌟 ${m[1]} a tiré un ${m[2]} ${m[3]} !`],
     [/^🏆 #(\d+) on the (.+) monthly leaderboard: \+([\d,]+) coins$/, m => `🏆 ${m[1]}${m[1] === '1' ? 're' : 'e'} du classement du mois (${m[2]}) : +${nb(m[3])} pièces`],
     [/^Moved to (.+)$/, m => `Rangé dans ${({ 'To read': 'À lire', 'To decide': 'À décider', Planned: 'Prévue', Added: 'Ajoutée', 'Not planned': 'Pas prévue' })[m[1]] || m[1]}`],
     // Votes du mois (2026-11-15) : toasts et refus du serveur avec des nombres.
@@ -2703,6 +2720,11 @@
     [/^You can do it once every (\d+) days\.$/, m => `Tu ne pourras le refaire que dans ${m[1]} jours.`],
     // bugs 2026-12-01 tirage : recherche de l'historique en cours (Thermonuclear Bomb)
     [/^Searching… ([\d,]+) found so far \((\d+)%\)$/, m => `Recherche… ${nb(m[1])} trouvé${s(m[1])} pour l'instant (${m[2]} %)`],
+    // idées du 2026-12-02 : tri « Closest to… » de l'historique (Dhm), Land waste d'un ami (V0rtix)
+    [/^([\d,]+) of ([\d,]+) rolls? · closest to (\d+) first$/, m => `${nb(m[1])} sur ${nb(m[2])} tirage${s(m[2])} · le plus proche de ${m[3]} d'abord`],
+    [/^([\d,]+) of ([\d,]+) rolls? · type a number in the search box to sort by it$/, m => `${nb(m[1])} sur ${nb(m[2])} tirage${s(m[2])} · tape un nombre dans la recherche pour trier par lui`],
+    [/^☣️ (.+) rolled a Land waste (\d+) in 🔥 Hard mode!$/, m => `☣️ ${m[1]} a tiré un Land waste ${m[2]} en 🔥 mode difficile !`],
+    [/^☣️ (.+) rolled a Land waste (\d+)!$/, m => `☣️ ${m[1]} a tiré un Land waste ${m[2]} !`],
   ];
 
   // ---------------------------------------------------------------- traduction d'un texte

@@ -17934,7 +17934,7 @@
         return [gr, rx, ry, rw, rh];
       });
       const fadeEdges = () => { co.save(); co.globalAlpha = 1; co.globalCompositeOperation = 'destination-out'; for (const [gr, x, y, fw, fh] of fades) { co.fillStyle = gr; co.fillRect(x, y, fw, fh); } co.restore(); };
-      let t = 0, last = 0, raf = 0, stopped = false, restSince = Infinity, skip = 0, owed = 0, lastLeft = null;
+      let t = 0, last = 0, raf = 0, stopped = false, restSince = Infinity, skip = 0, owed = 0, lastLeft = null, lastTop = null;
       // Machine à la peine (signalé par vinotinus, 2026-11-29 : les replays Celestial et au-dessus « lag your PC so hard
       // it almost crashes ») : quand les images de la page dépassent 45 ms en moyenne, la scène ne se dessine qu'une image
       // sur deux (elle avance toujours à la même vitesse : owed) ; elle repasse à toutes les images sous 28 ms.
@@ -17949,6 +17949,11 @@
         // de Singularity restait centré sur 6 chiffres et débordait d'un seul côté (signalé par A Dude, 2026-10-18).
         const left = card.offsetLeft + card.offsetWidth / 2 - W / 2;
         if (left !== lastLeft) { outer.style.left = `${left}px`; lastLeft = left; }
+        // … et en hauteur aussi (signalé par reecespuffssss, 2026-12-02 : « when the phone flips, occasionally the eclipse
+        // skin gets bugged ») : la page se remet en page quand le téléphone tourne, la carte monte ou descend, et le calque
+        // restait à sa hauteur du départ (une deuxième éclipse dessinée sous la carte, vers l'auto-roll).
+        const top = card.offsetTop - my;
+        if (top !== lastTop) { outer.style.top = `${top}px`; lastTop = top; }
         // … et les scènes connaissent sa vraie largeur : l'anneau, l'aura et les points suivent le nombre plus court au
         // lieu de garder la place de 6 chiffres (A Dude, 2026-10-18 : « je n'ai pas payé 15 000 pièces pour du vide »).
         const cwNow = card.offsetWidth;
