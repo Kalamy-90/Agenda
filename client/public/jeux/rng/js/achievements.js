@@ -149,7 +149,9 @@
     { id: 'divine', emoji: '👼', title: 'Divine', desc: 'Roll a Divine or better (top 0.01%)', ...step(st => atLeast(st, 'divine'), 1) },
     { id: 'spectrum', emoji: '🌈', title: 'Full Spectrum', desc: 'Roll at least one number of every rarity from Trash to Celestial', ...step(st => SPECTRUM.filter(t => tierOf(st, t) >= 1).length, SPECTRUM.length) },
     { id: 'truespectrum', emoji: '🔆', title: 'True Spectrum', desc: 'Roll at least one number of every rarity, from Land waste to Infinite', ...step(st => TRUE_SPECTRUM.filter(t => tierOf(st, t) >= 1).length, TRUE_SPECTRUM.length) },
-    { id: 'infinite', emoji: '♾️', title: 'Infinite', desc: 'Roll an Infinite (top 0.001%: one of the ~10 best numbers in the game)', ...step(st => tierOf(st, 'infinite'), 1) },
+    // signalé par GDZichron (2026-12-07) : « ~10 » laissait croire à un arrondi ; il y a exactement 10 Infinite en mode
+    // normal (compté avec le moteur sur les 1 000 001 nombres, barème du 2026-12-07).
+    { id: 'infinite', emoji: '♾️', title: 'Infinite', desc: 'Roll an Infinite (top 0.001%: one of the 10 best numbers in the game)', ...step(st => tierOf(st, 'infinite'), 1) },
     // XP à vie (idée d'Avaneesh_17, 2026-10-16) : stats.xpLife, tenue à chaque tirage et recalculée avec le classement.
     { id: 'centimillionaire', emoji: '💎', title: 'Centimillionaire', desc: 'Reach 100,000,000 lifetime XP', ...step(st => num(st.xpLife), 1e8) },
     { id: 'billionaire', emoji: '🏦', title: 'Billionaire', desc: 'Reach 1,000,000,000 lifetime XP', ...step(st => num(st.xpLife), 1e9) },
@@ -225,6 +227,9 @@
     // « Added »). Il proposait « Einstein » : pas de nom de vraie personne, donc des titres dans le même esprit.
     { id: 'ideas5', emoji: '⚙️', title: 'Idea Machine', desc: 'Send 5 ideas that get added to the game', ...step(ideasDone, 5) },
     { id: 'ideas10', emoji: '🧠', title: 'Mastermind', desc: 'Send 10 ideas that get added to the game', ...step(ideasDone, 10) },
+    // idée de R77 (2026-12-03) : « Absolute Genius: get 25 ideas added to the game ». Bonus : pas demandé pour Community Hero
+    // (MASTERY_SKIP). Ses titres « Suggester » pour des idées seulement envoyées : non, ils pousseraient à en envoyer en masse.
+    { id: 'ideas25', emoji: '🌌', title: 'Absolute Genius', desc: 'Send 25 ideas that get added to the game', ...step(ideasDone, 25) },
     // Idée d'Angelicide9 (2026-10-18) : des titres pour les pires raretés, et le pire tirage du mois.
     { id: 'garbageman', emoji: '🗑️', title: 'Garbage Collector', desc: 'Roll a Garbage (bottom 0.05%)', ...step(st => tierOf(st, 'garbage'), 1) },
     { id: 'landwaster', emoji: '☣️', title: 'Land Waster', desc: 'Roll a Land waste, the worst score there is', ...step(st => tierOf(st, 'landwaste'), 1) },
@@ -366,7 +371,7 @@
     { id: 'coins', emoji: '🪙', name: 'Coins & shop', desc: 'Coins you earn and what you collect in the shop', ids: ['piggybank', 'moneymaker', 'coinmachine', 'coinmillionaire', 'cardshark', 'connoisseur', 'allbuttons', 'allemotes', 'allwalls', 'allsounds', 'shopaholic', 'names5', 'allnames', 'allbanners'] },
     { id: 'clan', emoji: '🏯', name: 'Clans', desc: 'Helping your clan', ids: ['clan5k', 'clanpatron', 'clan15k', 'clan25k', 'clanbenefactor', 'clanpillar', 'clanchamp', 'clanmvp', 'clanteam', 'seasonpodium', 'seasonchamp'] },
     { id: 'time', emoji: '⏱️', name: 'Dedication', desc: 'Time played and daily bonus streaks', ids: ['time1', 'time10', 'time50', 'time100', 'time250', 'time500', 'time1000', 'afk10', 'afk100', 'afk250', 'afk500', 'afk1000', 'streak30', 'streak100', 'streak365'] },
-    { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'gift2500', 'gift5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'bughunter', 'bugs5', 'bugs10', 'supporter', 'eventhunter', 'codehunter', 'egghunter'] },
+    { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'gift2500', 'gift5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'ideas25', 'bughunter', 'bugs5', 'bugs10', 'supporter', 'eventhunter', 'codehunter', 'egghunter'] },
     // Titres d'un événement limité dans le temps (Winter Festival 2026) : pas de titre de maîtrise pour cette catégorie.
     { id: 'season', emoji: '❄️', name: 'Seasonal', desc: 'Titles from limited-time events', ids: ['snowbound', 'festive', 'winterlegend'] },
     { id: 'special', emoji: '🔑', name: 'Special', desc: 'Secret codes, staff roles and Prestige shop titles', ids: ['gatekeep', 'epitech', 'spooky', 'owner', 'manager', 'mod', 'ideas', 'pentester', 'tycoon', 'magnate', 'emperor'] },
@@ -384,6 +389,7 @@
     'same3', 'same5', 'same10', 'harddup', 'harddup3', 'names5', 'allnames', 'allbanners',
     'dry25', 'dry35', 'dry45', // sécheresses (Dhm, 2026-12-01) : ajoutées après Fortune Master, même raison
     'jinxed', 'hexed', 'arenalegend', 'survivor', // Ezi500 (2026-11-29), R77 et Lord Stalmaster (2026-12-02) : même raison
+    'ideas25', // R77 (2026-12-03) : même raison
     // Egg Hunter : seulement pendant la chasse aux œufs du printemps ; l'exiger bloquait Community Hero le reste de l'année
     // (signalé par lennarttrannel et CococoChezborgor, 2026-12-03).
     'egghunter']);

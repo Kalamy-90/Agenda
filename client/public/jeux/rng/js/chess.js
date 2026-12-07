@@ -252,7 +252,10 @@
     // niveau d'Easy sans le bruit. Maintenant : 1 s, alpha-bêta jusqu'à la racine, meilleur coup mémorisé par position
     // et coups « killer » pour l'ordre des coups, et la profondeur coupée par le temps n'est plus jetée. Environ deux
     // demi-coups de plus à temps égal ; Easy et Medium ne changent pas.
-    const cfg = level <= 1 ? { depth: 1, noise: 150, ms: 0 } : level === 2 ? { depth: 2, noise: 25, ms: 0 } : { depth: 32, noise: 0, ms: 1000 };
+    // Niveau 0, Beginner (Arlo, 2026-12-04 : « the chess bots are grandmasters like you can't win, make it easier ») :
+    // un coup sur trois au hasard, sinon Easy avec deux fois plus de bruit ; il laisse des pièces en prise.
+    if (level <= 0 && rand() < 1 / 3) return all[Math.floor(rand() * all.length)];
+    const cfg = level <= 0 ? { depth: 1, noise: 300, ms: 0 } : level <= 1 ? { depth: 1, noise: 150, ms: 0 } : level === 2 ? { depth: 2, noise: 25, ms: 0 } : { depth: 32, noise: 0, ms: 1000 };
     const t0 = Date.now(), seen = new Set(keys.slice(-12));
     let nodes = 0, stop = false;
     const out = () => { if (cfg.ms && (++nodes & 1023) === 0 && Date.now() - t0 > cfg.ms) stop = true; return stop; };

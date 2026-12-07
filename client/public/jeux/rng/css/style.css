@@ -187,6 +187,12 @@
 /* ------------------------------------------------------------------ base */
 *, *::before, *::after { box-sizing: border-box; }
 html { color-scheme: light; }
+/* Place de la barre de défilement toujours gardée (signalé par Spinning Illusion, 2026-12-04 : « the buttons on the bottom
+   move when badges appear, making them hard to click »). Pendant la révélation la page se raccourcit à la hauteur de
+   l'écran, puis les badges la rallongent : sur Windows (barres classiques), la barre disparaissait et revenait à chaque
+   tirage et tout ce qui est calé à droite (chat, idées, don) sautait de ~15 px. Sans effet avec les barres en surimpression
+   (Mac, téléphones). */
+html { scrollbar-gutter: stable; }
 html.dark { color-scheme: dark; }
 body {
   margin: 0;
@@ -248,7 +254,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-decoration: none;
   color: var(--prose);
 }
-.nav a:hover { background: var(--surface-raised); }
+/* signalé par Ravadvar2 (2026-12-07, Android) : sur #/leaderboard, l'onglet Roll paraissait allumé à côté de Top. Sur un
+   écran tactile, :hover reste collé au dernier onglet touché (Roll, puis retour arrière vers Top) et donnait le même fond
+   que l'onglet actif. Le survol ne colore plus que sur un vrai pointeur : seul l'onglet de la page a un fond. */
+@media (hover: hover) { .nav a:hover { background: var(--surface-raised); } }
 .nav a.active { background: var(--surface-raised); }
 .theme-switch {
   display: inline-flex;
@@ -759,6 +768,11 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
    doigt pour défiler (à la souris elle suit le pointeur et ne doit pas l'attraper). */
 .chart-tooltip { overflow-y: auto; overscroll-behavior: contain; }
 .chart-tooltip.tip-touch { pointer-events: auto; }
+/* Tableau dans une bulle (R77, 2026-12-04 : pièces par tirage, Normal et Hard côte à côte). */
+.tip-tbl { border-collapse: collapse; margin: .15rem 0 .3rem; font-variant-numeric: tabular-nums; }
+.tip-tbl th { font-weight: 600; color: var(--prose-3); text-align: right; padding: 0 0 .1rem .7rem; font-size: .68rem; }
+.tip-tbl td { padding: 0 0 0 .7rem; text-align: right; }
+.tip-tbl th:first-child, .tip-tbl td:first-child { text-align: left; padding-left: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: .8rem; font-size: .7rem; color: var(--prose-2); margin-top: .5rem; }
 .legend i { display: inline-block; width: .7rem; height: .7rem; border-radius: .15rem; margin-right: .3rem; vertical-align: -.08rem; }
 .legend i.line { height: 0; border-top: 2px dashed var(--prose-3); border-radius: 0; vertical-align: .2rem; }
@@ -990,6 +1004,10 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
 .room-score > span { white-space: nowrap; }
 @media (max-width: 560px) { .room-score { font-size: .68rem; gap: .2rem; } }
 .room-score:empty { display: none; }
+/* Pseudo, score et XP au-dessus des effets des skins (signalé par reecespuffssss, 2026-12-05 : « in duels, make it so the
+   eclipse skin doesn't cover the total xp ») : le calque extérieur d'un skin animé (.skin-fx-out, z-index 3) couvre tout
+   le côté du joueur, et le soleil de Solar Eclipse passait sur « 1 / 3 · 5 863 XP ». */
+.room-side > :is(.room-name, .room-score, .room-meta, .pill-row) { position: relative; z-index: 4; }
 .room-lead { font-size: .9rem; line-height: 1; }
 .board-row.lead { border-color: color-mix(in srgb, #f59e0b 60%, var(--outline)); }
 .room-board .board-row.lead .rank { font-size: .85rem; }
@@ -2452,6 +2470,13 @@ html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba
 .gift-presets { margin-bottom: .6rem; }
 .gift-presets .chip:disabled { opacity: .4; cursor: not-allowed; }
 .gift-left { margin: .5rem 0 0; }
+.gift-can { margin: .25rem 0 0; } /* ce que l'ami peut encore recevoir (Spooky Lukie, 2026-11-19) */
+.fr-req-more { display: block; margin: .5rem auto 0; } /* demandes d'ami repliées (Jacksonw, 2026-11-20) */
+/* résumé « pendant ton absence » : meilleur ou pire tirage (asdfjkl, 2026-12-04) */
+.away-picks { display: grid; gap: .5rem; margin: .8rem 0; }
+.away-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: .4rem; width: 100%; text-align: left; }
+[data-clan-tag] { cursor: pointer; } /* tag de clan : ouvre la page du clan (101..101, jimjimjim, 2026-12-04) */
+[data-clan-tag]:hover { text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 560px) { .friend-actions .gift-label { display: none; } }
 /* signalé par hazelfox (2026-11-12) : sur téléphone, un ami en duel ajoute « Join / watch » ; les boutons prenaient toute
    la ligne et la colonne du pseudo tombait à 0 px (une lettre par ligne). La colonne garde au moins ~7,5rem, le pseudo
@@ -2769,6 +2794,7 @@ html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba
 /* Crédits des amis (idée d'Infin6, 2026-11-27) : un second bouton à côté du sien, en bleu, et leurs pseudos surlignés. */
 .news-credited { display: flex; flex-wrap: wrap; gap: .4rem; }
 .news-credited[hidden] { display: none; }
+.news-q { display: block; width: 100%; margin: 0 0 .7rem; box-sizing: border-box; } /* recherche du journal (Rahhhhh, 2026-12-03) */
 .news-friends { background: color-mix(in srgb, #38bdf8 16%, transparent); border-color: color-mix(in srgb, #38bdf8 55%, transparent); }
 .news-friends:hover { background: color-mix(in srgb, #38bdf8 28%, transparent); }
 .news-fr { background: color-mix(in srgb, #38bdf8 35%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 600; }
@@ -3737,7 +3763,9 @@ button.o-chip { cursor: pointer; }
 .g-top-tabs button i { font-style: normal; font-size: 1rem; line-height: 1; }
 .g-top-tabs button:hover { color: var(--prose); border-color: var(--outline-strong); }
 .g-top-tabs button.on { color: var(--prose); border-color: transparent; background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(120deg, #fbbf24, #f472b6, #818cf8) border-box; }
-.g-top-row { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 4.5rem 6rem 6rem; align-items: center; gap: .6rem; padding: .45rem .5rem; border-top: 1px solid var(--outline); font-size: .84rem; text-align: right; }
+/* signalé par KenStyled (2026-12-07) : sa ligne hors du top 10 montrait « #36… ». La colonne du rang s'élargit à son
+   contenu (max-content) au lieu de couper ; les colonnes de chiffres gardent leur largeur, elles restent alignées. */
+.g-top-row { display: grid; grid-template-columns: minmax(2.4rem, max-content) minmax(0, 1fr) 4.5rem 6rem 6rem; align-items: center; gap: .6rem; padding: .45rem .5rem; border-top: 1px solid var(--outline); font-size: .84rem; text-align: right; }
 .g-top-row > :nth-child(1), .g-top-row > :nth-child(2) { text-align: left; }
 .g-top-row > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g-top-row.head { border-top: 0; padding-top: 0; font-size: .64rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--prose-3); }
@@ -3746,12 +3774,14 @@ button.o-chip { cursor: pointer; }
 .g-top-row b.up { color: #34d399; } .g-top-row b.down { color: #f87171; }
 @media (max-width: 560px) {
   .g-top-tabs button { flex-direction: column; gap: .15rem; font-size: .62rem; padding: .5rem .2rem; }
-  .g-top-row { grid-template-columns: 1.9rem minmax(0, 1fr) 5.2rem 4.9rem; gap: .35rem; font-size: .76rem; padding: .45rem .3rem; }
+  .g-top-row { grid-template-columns: minmax(1.9rem, max-content) minmax(0, 1fr) 5.2rem 4.9rem; gap: .35rem; font-size: .76rem; padding: .45rem .3rem; }
   .g-top-rounds { display: none; }
 }
 /* Duel : interrupteur « tirage auto » sous le bouton de la manche. */
 .room-auto { display: inline-flex; align-items: center; gap: .45rem; margin-top: .5rem; font-size: .76rem; font-weight: 700; color: var(--prose-2); cursor: pointer; user-select: none; }
 .room-auto[hidden] { display: none; }
+/* Abandonner : sur sa propre ligne, sous Auto-roll (conner32345, 2026-12-05 : un clic visant Auto-roll a abandonné un duel à 1 000) */
+.room-quit-row { margin-top: .55rem; padding-top: .45rem; border-top: 1px dashed var(--outline); }
 .room-auto input { position: absolute; opacity: 0; width: 0; height: 0; }
 .room-auto i { position: relative; width: 2rem; height: 1.1rem; border-radius: 999px; background: var(--surface-raised); border: 1px solid var(--outline-mid); transition: background .15s; }
 .room-auto i::after { content: ''; position: absolute; top: 1px; left: 1px; width: calc(1.1rem - 4px); height: calc(1.1rem - 4px); border-radius: 50%; background: var(--prose-3); transition: transform .15s, background .15s; }
@@ -3791,7 +3821,11 @@ button.o-chip { cursor: pointer; }
 .rb-mark.rb-2 { --rb: linear-gradient(135deg, #ffffff, #b8c2d0 50%, #6b7686); --rb-c: #5f6b7c; }
 .rb-mark.rb-3 { --rb: linear-gradient(135deg, #fff3b0, #f5b301 50%, #a86b00); --rb-c: #a86b00; }
 .rb-mark.rb-4 { --rb: linear-gradient(135deg, #f5d0fe, #c026d3 50%, #6b21a8); --rb-c: #a21caf; }
-.rb-mark.rb-5 { --rb: linear-gradient(135deg, #67e8f9, #a78bfa, #f472b6, #fde047, #67e8f9); --rb-c: #7c3aed; }
+/* Signalé par 101..101 (2026-12-05) : « on the rebirth five star it has a little colour glitch when it has 2 squares go
+   across the star ». Le dégradé en biais, en tuiles de 200 % qui glissent, ne se raccordait pas d'une tuile à l'autre :
+   leurs bords (une horizontale et une verticale) traversaient l'étoile. Répété deux fois par tuile (période de la moitié
+   de la diagonale), il se raccorde sur les quatre côtés. */
+.rb-mark.rb-5 { --rb: repeating-linear-gradient(135deg, #67e8f9 0, #a78bfa 12.5%, #f472b6 25%, #fde047 37.5%, #67e8f9 50%); --rb-c: #7c3aed; }
 .rb-mark.rb-5 .rb-star { animation: rb-shine 4s linear infinite; filter: drop-shadow(0 0 .5px rgba(0, 0, 0, .55)) drop-shadow(0 0 .25em rgba(167, 139, 250, .8)); }
 @keyframes rb-shine { to { background-position: 200% 200%; } }
 .dark .rb-mark { --rb-c: #e7b27e; } .dark .rb-mark.rb-2 { --rb-c: #d4dbe6; } .dark .rb-mark.rb-3 { --rb-c: #fcd34d; }
@@ -3899,8 +3933,9 @@ html.perf .rays, html.perf .vignette, html.perf .skin-fx-in, html.perf .skin-fx-
   .room-reacts { position: static; padding: 0; background: none; backdrop-filter: none; }
   .room-actions { padding: .35rem .5rem .3rem; }
   .room-actions .btn-roll { padding-block: .5rem; }
-  .room-actions .room-quit { margin-top: .3rem; padding: .25rem .45rem; font-size: .66rem; }
+  .room-actions .room-quit { margin-top: 0; padding: .25rem .45rem; font-size: .66rem; }
   .room-actions .room-auto { margin-top: .3rem; font-size: .7rem; }
+  .room-actions .room-quit-row { margin-top: .3rem; padding-top: .25rem; }
 }
 /* 320–380 px : « 🎲 TIRER LA MANCHE 2 » passait sur deux lignes et épaississait la barre. */
 @media (max-width: 380px) {
@@ -4598,6 +4633,7 @@ html:not(.dark) .pk-board { background: #f5f3ff; border-color: rgba(99, 102, 241
 .xc-sim { position: absolute; top: -.7rem; left: 50%; transform: translateX(-50%); padding: .1rem .55rem; border-radius: 999px; background: var(--surface); border: 1px solid var(--outline); font-size: .62rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--prose-3); white-space: nowrap; }
 .xc-num { font-size: clamp(1.8rem, 8vw, 2.6rem); font-weight: 700; letter-spacing: .12em; color: var(--prose-2); }
 .xc-meta { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .5rem; margin: .3rem 0 .6rem; }
+.xc-coins { font-size: .85rem; font-weight: 700; color: var(--prose-2); cursor: help; } /* DJKGD, 2026-12-03 */
 .xc-badges { justify-content: center; }
 .xc-ghost { opacity: .3; }
 /* Pile ou face : une pièce qui tourne en 3D (∞ face, 🎲 pile), l'échelle des multiplicateurs en dessous. */
@@ -6947,6 +6983,9 @@ html.wall-trying #toast, html.wall-trying .toast { opacity: 0 !important; visibi
   .pf-rar span { display: block; font-size: min(.62rem, calc(100cqi / (var(--l, 6) * .8))); white-space: nowrap; }
 }
 .pf-rar.none { opacity: .35; filter: grayscale(.6); }
+/* Profil Hard : + Uncommon et Common, 11 cases (signalé par Gandalf, 2026-12-07) ; sur téléphone 6 + 5 au lieu de 5 + 5 + 1. */
+.page[data-vmode="hard"] .pf-rarities { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+@media (max-width: 760px) { .page[data-vmode="hard"] .pf-rarities { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .pf-rolls .panel { margin: 0; }
 .pf-inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .6rem; }
 .pf-inv-item { display: flex; flex-direction: column; align-items: center; gap: .45rem; padding: .7rem .5rem; border: 1px solid var(--outline); border-radius: .8rem; text-align: center; font-size: .8rem; }
@@ -11679,6 +11718,10 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
 .gc-big .gc-close { display: none; }
 /* Bandeau du dernier tirage au-dessus du grand chat (2026-11-08) : le nombre dans les couleurs de sa rareté ([data-tier]). */
 .gcp-roll { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; margin: .4rem 0 .75rem; padding: .55rem .8rem; border-radius: 12px; border: 1px solid var(--outline); background: var(--surface); }
+/* signalé par Dronelush (2026-12-07) : « on mobile while autorolling when I try to type in chat the screen goes down and
+   I can't see my roll ». Le clavier fait défiler la page jusqu'au champ, et le bandeau passait sous la barre du haut :
+   sur téléphone il reste collé juste en dessous (--topbar-h, comme les onglets de la boutique). */
+@media (max-width: 900px) { .gcp-roll { position: sticky; top: var(--topbar-h, 0px); z-index: 6; } }
 .gcp-roll-label { font-size: .8rem; font-weight: 700; color: var(--prose-2); text-transform: uppercase; letter-spacing: .04em; }
 .gcp-roll-num { font-family: var(--font-mono); font-weight: 800; font-size: 1.3rem; line-height: 1.2; padding: .1rem .55rem; border-radius: .5rem; border: 1px solid var(--t-border, var(--outline)); color: var(--t-text, var(--prose)); background: linear-gradient(135deg, var(--t-from, var(--surface)), var(--t-via, var(--surface)), var(--t-to, var(--surface))); box-shadow: var(--t-glow, none); }
 .gcp-roll-num.pop { animation: gcp-pop .5s cubic-bezier(.3, 1.5, .5, 1); }
@@ -11709,6 +11752,8 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
 .cl-founded { margin: .3rem 0 0; font-size: .76rem; font-weight: 600; opacity: .75; }
 .cl-descedit { margin: .6rem 0; }
 .cl-descedit > summary { cursor: pointer; font-size: .85rem; color: var(--prose-2); }
+.cl-emoedit { margin: .5rem 0 .6rem; display: grid; gap: .3rem; } /* Frog-Senpai (2026-12-04) */
+.cl-emoedit > span { font-size: .78rem; color: var(--prose-2); }
 .cl-desc-input { width: 100%; resize: vertical; min-height: 3.2rem; font: inherit; }
 .cl-field-wide { grid-column: 1 / -1; }
 /* Droits des officiers (idée de kaz, 2026-10-26) */
@@ -11772,6 +11817,21 @@ a.gc-at:hover, a.gc-at:focus-visible { text-decoration: underline; }
 .av-cell span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .av-log { padding: .3rem 0; border-top: 1px solid var(--outline); font-size: .85rem; overflow-wrap: anywhere; }
 .av-btns[hidden], .av-edit[hidden] { display: none; }
+/* Modérateurs qui vérifient les photos (idée d'un joueur, 2026-12-04) : page #/mod (mp-) et décisions sur la page Owner */
+.mp-rules { margin: .2rem 0 .6rem; padding-left: 1.2rem; font-size: .85rem; color: var(--prose-2); }
+.mp-rules li { margin: .2rem 0; }
+.mp-rules b { color: var(--prose); }
+.mp-no { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.mp-no select { flex: 1 1 160px; min-width: 0; width: auto; }
+.mp-no input { flex: 1 1 100%; min-width: 0; width: auto; }
+.mp-left { margin: .6rem 0 0; }
+.mp-mine { margin-top: .6rem; }
+.mp-mine summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+.av-mlog { display: flex; gap: .7rem; align-items: flex-start; padding: .55rem 0; }
+.av-mlog-img { width: 72px; height: 72px; flex: none; border-radius: 10px; object-fit: cover; background: var(--outline); }
+.av-mlog-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+.mod-pics { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .45rem; margin-top: .45rem; font-size: .85rem; cursor: pointer; }
+.mod-pics input { margin: 0; }
 
 /* Lecture seule (viewer) : pas de boutons d'action dans les onglets Avatars et Chat (2026-10-26) */
 .o-readonly [data-av-ok], .o-readonly [data-av-no], .o-readonly [data-av-rm], .o-readonly .av-moves, .o-readonly [data-gc-mod], .o-readonly [data-gc-unmute], .o-readonly .gc-mod-add { display: none !important; }
@@ -16441,6 +16501,11 @@ html[data-last-tier="infinite"], .num-card[data-tier="infinite"], [data-tier="in
 }
 .skin-sweeper .slot:nth-of-type(6n+2) { color: #15803d; } .skin-sweeper .slot:nth-of-type(6n+3) { color: #dc2626; }
 .skin-sweeper .slot:nth-of-type(6n+4) { color: #1e3a8a; } .skin-sweeper .slot:nth-of-type(6n+5) { color: #7f1d1d; } .skin-sweeper .slot:nth-of-type(6n) { color: #0f766e; }
+/* Couleurs du vrai démineur selon le chiffre (idée de ContaminatedSludge, 2026-12-04) : data-d posé avec le chiffre. Le 0
+   (case vide au démineur) reste lisible en gris foncé. Les cartes sans data-d gardent les couleurs par place ci-dessus. */
+.skin-sweeper .slot[data-d="1"] { color: #0000ff; } .skin-sweeper .slot[data-d="2"] { color: #008000; } .skin-sweeper .slot[data-d="3"] { color: #ff0000; }
+.skin-sweeper .slot[data-d="4"] { color: #000080; } .skin-sweeper .slot[data-d="5"] { color: #800000; } .skin-sweeper .slot[data-d="6"] { color: #008080; }
+.skin-sweeper .slot[data-d="7"] { color: #000; } .skin-sweeper .slot[data-d="8"] { color: #808080; } .skin-sweeper .slot[data-d="9"] { color: #6b21a8; } .skin-sweeper .slot[data-d="0"] { color: #52525b; }
 .skin-sweeper .slot.ghost { opacity: .35; }
 .skin-sweeper .slot.collapsed { width: 0; height: 0; margin: 0; padding: 0; border: 0; }
 .skin-sweeper .slot.spinning { opacity: 1; color: transparent; background: #c0c0c0; border: .09em solid; border-color: #fff #7b7b7b #7b7b7b #fff; }
@@ -16776,6 +16841,12 @@ html[data-last-tier="infinite"], .num-card[data-tier="infinite"], [data-tier="in
 .ch-player.ch-turnon { border-color: rgba(245, 158, 11, .8); box-shadow: 0 0 0 1px rgba(245, 158, 11, .35); }
 .ch-dot { flex: none; width: .8rem; height: .8rem; border-radius: 50%; border: 1px solid #555; }
 .ch-dot-w { background: #fff; } .ch-dot-b { background: #1b1b1b; }
+/* Matériel pris (idée de Rusty, 2026-12-03) */
+.ch-mat { display: inline-flex; align-items: center; gap: .3rem; flex: 0 1 auto; min-width: 0; overflow: hidden; font-size: .9rem; line-height: 1; white-space: nowrap; }
+.ch-mat > span { letter-spacing: -.12em; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'DejaVu Sans', sans-serif; }
+.ch-mat-w { color: #fafafa; -webkit-text-stroke: .7px #52525b; }
+.ch-mat-b { color: #18181b; -webkit-text-stroke: .5px #a1a1aa; }
+.ch-player .ch-mat b { overflow: visible; font-size: .78rem; color: var(--prose-2); }
 .ch-clock { margin-left: auto; flex: none; font-size: 1.05rem; font-weight: 700; padding: .1rem .5rem; border-radius: .4rem; background: var(--surface); color: var(--prose); font-variant-numeric: tabular-nums; }
 .ch-clock.on { background: #1f2937; color: #fff; }
 .ch-clock.on.low { background: #b91c1c; }
@@ -18739,8 +18810,9 @@ html.has-wall:not([data-wall-read="boxes"]) :is(.sess-rolls, .online-now, .solo-
 .qp-slot .quests-card { width: min(100%, 34rem); margin: 0 auto; }
 .r-side { display: none; }
 /* .page a une animation d'entrée (transform) : un enfant en position fixe s'y accrocherait. Grille à trois colonnes, le
-   résultat reste au centre de l'écran et le panneau colle en haut de la colonne de droite pendant qu'on fait défiler. */
-@media (min-width: 1280px) {
+   résultat reste au centre de l'écran et le panneau colle en haut de la colonne de droite pendant qu'on fait défiler.
+   Dès 1024 px et plus 1280 (signalé par Omlet_om, 2026-12-04 : aucune quête visible après un tirage sur iPad). */
+@media (min-width: 1024px) {
   .page:has(> .r-side) { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 40rem) minmax(18rem, 1fr); column-gap: 1.5rem; align-items: start; }
   .page:has(> .r-side) > .result { grid-column: 2; }
   .r-side { grid-column: 3; position: sticky; top: 5.5rem; width: min(100%, 22rem); max-height: calc(100vh - 15.5rem); display: flex; flex-direction: column; gap: .8rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
@@ -18906,7 +18978,10 @@ body.ev-party .gc-list { background-image: radial-gradient(circle at 12% 18%, rg
 .gc-hsub .gc-rules-btn { margin-left: auto; }
 .gc-hsub .gc-modlink { margin-left: 0; }
 .gc-hsub .gc-rules-btn, .gc-hsub .gc-modlink { display: inline-flex; align-items: center; min-height: 26px; }
-.gc-hsub .gc-modlink[hidden] { display: none; }
+/* Bouton « 🙈 N hidden » (signalé par Electroproton et hazelfox, 2026-12-07) : il a la classe gc-rules-btn, dont le
+   display: inline-flex écrasait l'attribut hidden. Il restait affiché vide (sans icône) avant tout masquage, et avec
+   « 🙈 1 hidden » après avoir tout démasqué. */
+.gc-hsub .gc-modlink[hidden], .gc-hsub .gc-hidlink[hidden] { display: none; }
 @container (max-width: 459px) { .gc-hsub .gc-note { display: none; } }
 /* Bascule Global / Clan : un interrupteur à deux positions, comme le sélecteur de mode du haut (Normal / Difficile). */
 .gc-switch { padding: 2px; gap: 2px; border-color: var(--outline); background: var(--surface-dim); }
@@ -19910,8 +19985,9 @@ html.lite .num-card { box-shadow: none !important; }
 .cc-count.full { border-color: var(--danger); background: var(--danger); color: #fff; font-weight: 700; }
 #idea-count.cc-full { color: var(--danger); font-weight: 700; }
 /* Idées du chat du 2026-11-30. Barre des réactions (12 emojis, XDNAH_1313 et reecespuffssss) : deux rangées de 6, la même
-   partout, qui tient dans une bulle de 320 px au lieu de couper 10 + 2. */
-.rx-bar { display: inline-grid; grid-template-columns: repeat(6, 2rem); border-radius: 1.1rem; }
+   partout, qui tient dans une bulle de 320 px au lieu de couper 10 + 2. 14 emojis depuis le 2026-12-05 (🍔 🐸,
+   reecespuffssss et CococoChezborgor-san) : deux rangées de 7 (15,5 rem). */
+.rx-bar { display: inline-grid; grid-template-columns: repeat(7, 2rem); border-radius: 1.1rem; }
 .rx-pill[aria-disabled="true"] { cursor: default; }
 /* Qui a réagi, sur téléphone (reecespuffssss) : petite fenêtre posée sous la réaction touchée. */
 .rx-sheet { position: fixed; z-index: 95; max-width: min(20rem, calc(100vw - 16px)); display: grid; gap: .45rem; padding: .55rem .7rem; border-radius: 12px; border: 1px solid var(--outline); background: var(--surface); color: var(--prose); box-shadow: 0 10px 30px rgb(0 0 0 / .22); font-size: .85rem; animation: rx-pop .16s var(--ease-out, ease-out) backwards; }
@@ -19995,4 +20071,7 @@ html.simple :is(#card-stage, .room-side) .num-card > :not(.slot)::after { animat
 .pf-coins { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .82rem; color: var(--prose-2); margin-top: -.5rem; }
 .pf-coins b { color: var(--prose); }
 .pf-coins-bal b { font-size: .95rem; }
+/* XP de chaque mode sur le profil (idée de Gandalf, 2026-12-05), même ligne discrète que les pièces. */
+.pf-xpmodes { grid-column: 1 / -1; font-size: .82rem; color: var(--prose-2); margin-top: -.5rem; }
+.pf-xpmodes b { color: var(--prose); }
 .dex-empty { margin: -.3rem 0 .7rem; }

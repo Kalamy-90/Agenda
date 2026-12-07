@@ -87,8 +87,9 @@
   W.RNG_MIN_BROWSERS = MIN;
   function tooOld() {
     if (!W.Promise || !Promise.allSettled || !W.fetch || !W.IntersectionObserver) return true;
-    // Syntaxe du jeu (?. et ??, Chrome 80, Safari 13.1). Une règle qui interdirait eval (EvalError) ne dit rien de l'âge.
-    try { new Function('var o = { a: { b: 1 } }; return o?.a?.b ?? 0;')(); } catch (e) { if (e instanceof SyntaxError) return true; }
+    // Syntaxe du jeu (?. et ??, Chrome 80, Safari 13.1, Firefox 74) : couverte par le test d'aspect-ratio ci-dessous, plus
+    // récent dans chaque navigateur. L'ancien essai par new Function était refusé par la politique de sécurité de
+    // index.html (2026-12-04, pas d'eval) et laissait une erreur dans la console de Firefox.
     // Mise en page (aspect-ratio : Safari 15, Chrome 88, Firefox 89)
     try { return !(W.CSS && CSS.supports && CSS.supports('aspect-ratio', '1 / 1')); } catch (e) { return true; }
   }

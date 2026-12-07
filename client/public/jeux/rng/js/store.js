@@ -639,7 +639,9 @@
       // ou mot de passe), puis je me reconnecte ; ses tirages restaient mêlés aux miens (total, meilleurs tirages,
       // Divines), car seul l'identifiant changeait. L'historique de l'appareil est celui du joueur actif : on le vide, et
       // syncHistory recharge celui du compte depuis le serveur. Même joueur (premier lien Google) : rien n'est retiré.
-      if (id !== this.state.player.id) { this.clearBoth(); delete this.state.settings.coins; }
+      // hardOpen aussi (Omlet_om, 2026-12-04) : le verrou du mode difficile vu ici était celui de l'autre joueur, et
+      // repasser de « fermé » à « ouvert » annonçait « Hard mode unlocked » à chaque reconnexion.
+      if (id !== this.state.player.id) { this.clearBoth(); delete this.state.settings.coins; delete this.state.settings.hardOpen; }
       Object.assign(this.state.player, { id, secret, google });
       this.state.settings.hz = Object.assign({}, this.state.settings.hz, { id }); saveHz(this.state.settings.hz);
       this.save();
@@ -650,7 +652,7 @@
     signOut() {
       this.state.player = { id: uid(), secret: uid() + uid(), name: '' };
       // Les tirages et le solde du compte restent sur le serveur, pas sur l'appareil (costoroll, 2026-10-30).
-      this.clearBoth(); delete this.state.settings.coins;
+      this.clearBoth(); delete this.state.settings.coins; delete this.state.settings.hardOpen;
       this.state.settings.hz = Object.assign({}, this.state.settings.hz, { id: this.state.player.id }); saveHz(this.state.settings.hz);
       this.save();
       this.emit();

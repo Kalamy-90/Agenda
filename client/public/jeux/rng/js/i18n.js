@@ -839,6 +839,7 @@
     'Who': 'Qui', 'Number they will see': 'Nombre qu\'il verra', 'Arm the prank': 'Préparer la farce', 'Pick a player in this duel': 'Choisis un joueur de ce duel',
     '📢 Loud sound': '📢 Son fort', 'Everyone': 'Tout le monde', '📯 Air horn': '📯 Corne de brume', '🎺 Sad trombone': '🎺 Trombone triste', '🚨 Buzzer': '🚨 Buzzer', '😱 Scream': '😱 Cri', 'Tap a sound to send it (you hear a quiet preview).': 'Touche un son pour l\'envoyer (tu l\'entends tout bas).', 'Plays right now on their screen (only if their sound is on). 3 seconds between two sounds.': 'Joue tout de suite sur son écran (si son son est activé). 3 secondes entre deux sons.', '📢 Sent': '📢 Envoyé', 'Wait 3 seconds between two sounds': 'Attends 3 secondes entre deux sons',
     'Password': 'Mot de passe', 'Set a password to sign in with your player name on any device.': 'Choisis un mot de passe pour te connecter avec ton pseudo sur n\'importe quel appareil.', 'Pick a player name first, then you can set a password.': 'Choisis d\'abord un pseudo, puis tu pourras mettre un mot de passe.', 'New password (8+ characters)': 'Nouveau mot de passe (8 caractères ou plus)', 'New password': 'Nouveau mot de passe', 'Same password again': 'Le même mot de passe', 'Save password': 'Enregistrer le mot de passe', 'Sign in with a name and password': 'Se connecter avec un pseudo et un mot de passe', 'Sign in': 'Se connecter', 'This device switches to that player. The player you use here now stays saved on the server under its name.': 'Cet appareil passe sur ce joueur. Le joueur que tu utilises ici reste gardé sur le serveur sous son pseudo.', '✓ You have a password: sign in on another device with your name and it. You can change it below.': '✓ Tu as un mot de passe : connecte-toi sur un autre appareil avec ton pseudo et lui. Tu peux le changer ci-dessous.', 'The two passwords are different': 'Les deux mots de passe sont différents', 'Password saved': 'Mot de passe enregistré', 'Wrong name or password': 'Pseudo ou mot de passe incorrect', 'Too many tries: wait 15 minutes': 'Trop d\'essais : attends 15 minutes', 'Too many tries on this player: wait 15 minutes': 'Trop d\'essais sur ce joueur : attends 15 minutes', 'Your password cannot be your name': 'Ton mot de passe ne peut pas être ton pseudo', 'Use 8 to 100 characters': 'Utilise 8 à 100 caractères',
+    '✓ You just signed in with Google: for 10 minutes you can change your password, sign out other devices or delete this account without the current password.': '✓ Tu viens de te connecter avec Google : pendant 10 minutes, tu peux changer ton mot de passe, déconnecter les autres appareils ou supprimer ce compte sans le mot de passe actuel.',
     // Code de récupération et rappel de mot de passe (2026-11-03).
     'Lost your player? Use a recovery code': 'Joueur perdu ? Utilise un code de récupération', 'Code from the creator': 'Code donné par le créateur', 'Recovery code': 'Code de récupération', 'Recover': 'Récupérer',
     'Ask the creator on Discord with your old player name: he sends you a one-time code.': 'Demande au créateur sur Discord avec ton ancien pseudo : il t\'envoie un code à usage unique.',
@@ -1045,6 +1046,18 @@
     'Nothing happens? Allow pop-ups or pause your ad blocker for this site, or use a password below.': 'Rien ne se passe ? Autorise les pop-ups ou mets ton bloqueur de pub en pause sur ce site, ou utilise un mot de passe plus bas.',
     'Description': 'Description', 'Tell players what your clan is about (optional)': 'Dis aux joueurs de quoi parle ton clan (facultatif)',
     'Tell players what your clan is about': 'Dis aux joueurs de quoi parle ton clan', '✏️ Edit description': '✏️ Modifier la description',
+    // lot du 2026-12-05 (branche claude/bugs-dec5)
+    'Place on the Level leaderboard: XP from both modes': 'Place au classement des niveaux : l\'XP des deux modes',
+    'can still receive': 'peut encore recevoir', 'already received all they can today: try tomorrow': 'a déjà reçu tout ce qui est possible aujourd\'hui : réessaie demain',
+    'Your ideas and bug reports could not load.': 'Tes idées et tes bugs n\'ont pas pu se charger.', 'Started': 'Commencée',
+    '⬆️ Most common first': '⬆️ Les plus communes d\'abord', '⬇️ Rarest first': '⬇️ Les plus rares d\'abord', 'Change the order of the rarities': 'Changer l\'ordre des raretés',
+    'Show fewer': 'Voir moins', 'Show all requests': 'Voir toutes les demandes',
+    '🎲 While you were away': '🎲 Pendant ton absence', 'Auto-roll stopped on': 'Tirage auto arrêté sur', 'Worst roll': 'Pire tirage',
+    // lot du 2026-12-04 (branche claude/bugs-dec4)
+    '✏️ Edit description and emoji': '✏️ Modifier la description et l\'emoji', '✏️ Add a description · change the emoji': '✏️ Ajouter une description · changer l\'emoji',
+    'Duel won': 'Duel gagné', 'Clan emoji': 'Emoji du clan', 'Clan emoji changed': 'Emoji du clan changé', 'Beginner': 'Débutant', 'Pieces taken': 'Pièces prises',
+    'Coins this number pays at the full coin rate (your first 500 rolls of the day)': 'Pièces que rapporte ce nombre au tarif plein (tes 500 premiers tirages du jour)',
+    'Absolute Genius': 'Génie absolu', 'Send 25 ideas that get added to the game': 'Envoie 25 idées qui sont ajoutées au jeu',
     '✏️ Add a description': '✏️ Ajouter une description', '150 characters · no links or personal info': '150 caractères · pas de liens ni d\'infos perso',
     '⭐ What officers can do': '⭐ Ce que les officiers peuvent faire', 'Only you can change this. You can always do everything.': 'Toi seul peux changer ça. Toi, tu peux toujours tout faire.',
     '📨 Invite and accept requests': '📨 Inviter et accepter les demandes', '🥾 Kick members': '🥾 Exclure des membres', '🪙 Spend the vault on upgrades': '🪙 Dépenser le coffre en améliorations',
@@ -1078,6 +1091,24 @@
     'The Discord bot is only on the VPS': 'Le bot Discord n\'est que sur le VPS', 'Pick a skin from the shop': 'Choisis un skin de la boutique', 'won by': 'gagné par', 'ends': 'se termine le',
     // Santé du serveur (2026-11-01)
     'Refused (too many requests)': 'Refusées (trop de requêtes)', 'players or schools over the limit today': 'joueurs ou écoles au-dessus de la limite aujourd\'hui', 'Longest freeze': 'Plus long gel', 'Refused': 'Refusées',
+    // Modérateurs qui vérifient les photos de profil (idée d'un joueur, 2026-12-04)
+    '🖼️ Profile pictures to check': '🖼️ Photos de profil à vérifier', 'waiting': 'en attente', 'Approve': 'Accepte', 'Refuse': 'Refuse', 'Not sure?': 'Pas sûr ?',
+    'only a picture that is fine for everyone, kids included. Nobody sees it before.': 'seulement une image qui convient à tout le monde, enfants compris. Personne ne la voit avant.',
+    'real faces, names, schools or other personal info, anything rude, scary or violent, and brands or famous characters.': 'les vrais visages, les noms, les écoles ou d\'autres infos personnelles, tout ce qui est grossier, effrayant ou violent, et les marques ou les personnages célèbres.',
+    'Leave it: Sacha checks every picture you skip. If one worries you, refuse it as “inappropriate” and Sacha will see it.': 'Laisse-la : Sacha vérifie chaque image que tu passes. Si une image t\'inquiète, refuse-la comme « inappropriée » et Sacha la verra.',
+    'Pick a reason…': 'Choisis une raison…', 'Note for Sacha': 'Note pour Sacha', 'Needed when the reason is “not allowed”': 'Obligatoire quand la raison est « non autorisée »', '❌ Refuse': '❌ Refuser',
+    'No picture to check right now. 🎉': 'Aucune image à vérifier pour l\'instant. 🎉', 'more for Sacha (moderators\' and the owner\'s pictures)': 'de plus pour Sacha (images des modérateurs et du créateur)',
+    'My picture decisions': 'Mes décisions sur les images', 'approved': 'acceptée', 'refused': 'refusée', 'undone by Sacha': 'annulée par Sacha', 'Picture approved': 'Image acceptée', 'Picture refused': 'Image refusée',
+    'Only the moderators Sacha picked can check pictures': 'Seuls les modérateurs choisis par Sacha peuvent vérifier les images', 'Sacha checks your own picture': 'Sacha vérifie ta propre image',
+    'Only Sacha checks a moderator\'s picture': 'Seul Sacha vérifie l\'image d\'un modérateur', 'Slow down a little: one picture every 2 seconds': 'Doucement : une image toutes les 2 secondes',
+    'That\'s 60 pictures this hour: take a break, Sacha will check the rest': 'Ça fait 60 images cette heure : fais une pause, Sacha vérifiera le reste',
+    'This picture is no longer waiting': 'Cette image n\'est plus en attente', 'Choose a reason': 'Choisis une raison',
+    'Decided by moderators': 'Décidées par les modérateurs', 'check their choices: you can undo each one for 14 days': 'vérifie leurs choix : tu peux annuler chacun pendant 14 jours',
+    'Reason the player will see': 'Raison que le joueur verra', '↩ Undo: remove it': '↩ Annuler : la retirer', '↩ Undo: approve it': '↩ Annuler : l\'accepter', 'undone': 'annulée',
+    'Decision undone': 'Décision annulée', 'Too old to undo, or already undone': 'Trop ancienne pour être annulée, ou déjà annulée', 'This picture was already changed or removed': 'Cette image a déjà été changée ou retirée',
+    '🖼️ Can check profile pictures': '🖼️ Peut vérifier les photos de profil', 'they will see the pictures players send': 'il verra les images envoyées par les joueurs', '🖼️ Checks profile pictures': '🖼️ Vérifie les photos de profil',
+    'pictures': 'images', 'undone by you': 'annulées par toi', 'They can check pictures now': 'Il peut maintenant vérifier les images', 'Pictures turned off for them': 'Images désactivées pour lui',
+    'Give them the moderator role first': 'Donne-lui d\'abord le rôle de modérateur',
     // Modérateurs du chat (Sacha, 2026-11-01)
     '🛡️ Chat Moderator': '🛡️ Modérateur du chat', 'You help keep the global chat friendly for everyone. Sacha sees every mute and every deleted message, with your reason, and can lift a mute that wasn\'t fair.': 'Tu aides à garder le chat global sympa pour tout le monde. Sacha voit chaque silence et chaque message supprimé, avec ta raison, et peut lever un silence injuste.',
     '📝 The rules': '📝 Les règles', 'Be fair.': 'Sois juste.', 'Act on what someone wrote, never because you don\'t like them or don\'t agree with them.': 'Agis sur ce que quelqu\'un a écrit, jamais parce que tu ne l\'aimes pas ou que tu n\'es pas d\'accord avec lui.',
@@ -1509,7 +1540,21 @@
     'You invited': 'Tu as invité', 'to a duel': 'à un duel', 'invites you to a duel': 't\'invite à un duel', 'stake': 'de mise',
     'You joined · open': 'Tu y es · ouvrir', 'This duel has started or ended': 'Ce duel a commencé ou est fini',
     'Already in this duel': 'Déjà dans ce duel', 'The host removed this player from this duel': 'L\'hôte a retiré ce joueur de ce duel',
-    'This player does not accept your invites': 'Ce joueur n\'accepte pas tes invitations', 'Slow down: too many invites': 'Doucement : trop d\'invitations',
+    'This player does not accept your invites': 'Ce joueur n\'accepte pas tes invitations',
+    // Audit de sécurité (2026-12-04)
+    'This player already has a mute that only the owner can change': 'Ce joueur a déjà un silence que seul le créateur peut changer',
+    'Too late to edit this message': 'Trop tard pour modifier ce message',
+    // Bugs du 2026-12-07
+    'Use your Premium key on a Starter Case? A Premium key can also open the Premium Case.': 'Utiliser ta clé Premium sur une Starter Case ? Une clé Premium peut aussi ouvrir la Premium Case.',
+    'The roll worth the most XP wins the round': 'Le tirage qui vaut le plus d\'XP gagne la manche',
+    'each round goes to the roll worth the most XP': 'chaque manche va au tirage qui vaut le plus d\'XP',
+    'In a duel, 2 to 10 players roll at the same time and the roll worth the most XP wins each round. Create one in the Duel tab and send the code to friends, or play against bots. Tournaments run every day: sign up, then win your matches one round at a time.': 'Dans un duel, 2 à 10 joueurs tirent en même temps et le tirage qui vaut le plus d\'XP gagne chaque manche. Crées-en un dans l\'onglet Duel et envoie le code à tes amis, ou joue contre des bots. Des tournois ont lieu chaque jour : inscris-toi, puis gagne tes matchs une manche à la fois.',
+    'This is your best roll: your profile already shows it first': 'C\'est ton meilleur tirage : ton profil le montre déjà en premier',
+    'Roll an Infinite (top 0.001%: one of the 10 best numbers in the game)': 'Tire un Infinite (top 0,001 % : l\'un des 10 meilleurs nombres du jeu)',
+    'top 0.01–0.005% (50 numbers)': 'top 0,01–0,005 % (50 nombres)',
+    'top 0.001% (10 numbers)': 'top 0,001 % (10 nombres)',
+    'Celestial': 'Celestial',
+    'Only the owner can handle a report about a moderator': 'Seul le créateur peut traiter un signalement contre un modérateur', 'Slow down: too many invites': 'Doucement : trop d\'invitations',
     // émotes dans les chats (idée de Stah, 2026-11-12)
     'Get this emote in the Shop first': 'Obtiens d\'abord cette émote dans la boutique', 'An emote cannot be edited': 'Une émote ne se modifie pas',
     // tirage auto : un second arrêt (idée de MarkusL4VR, 2026-11-12)
@@ -1969,6 +2014,11 @@
     'Auto-roll stopped: you are rolling in the tournament': 'Tirage auto arrêté : tu tires dans le tournoi',
     'Auto-roll stopped: duels use your rolls': 'Tirage auto arrêté : les duels utilisent tes tirages',
     'A number…': 'Un nombre…', 'Stop auto-roll when which number comes out?': 'Arrêter le tirage auto quand quel nombre sort ?',
+    // Bugs et idées du 2026-12-05 (soir) : plusieurs nombres d'arrêt (DemonChasser22), joueurs masqués (Frog-Joestar),
+    // « Watch » (Penguinx08), XP par mode (Gandalf).
+    'Numbers…': 'Nombres…', 'Stop auto-roll when which number comes out? For several, separate them with spaces (up to 10).': 'Arrêter le tirage auto quand quel nombre sort ? Pour plusieurs, sépare-les par des espaces (10 au plus).',
+    'Up to 10 numbers': 'Jusqu\'à 10 nombres', 'hidden': 'masqués', 'Players you hid in the chat: show them again': 'Joueurs que tu as masqués dans le chat : les montrer à nouveau',
+    '▶ Watch': '▶ Regarder', '⚡ XP by mode:': '⚡ XP par mode :',
     'Stop auto-roll after a number of rolls': 'Arrêter le tirage auto après un nombre de tirages', 'No roll limit': 'Sans limite de tirages',
     'Other number…': 'Autre nombre…', 'Stop auto-roll after how many rolls?': 'Arrêter le tirage auto après combien de tirages ?',
     'Roll once first, then auto-roll works on every page': 'Tire une fois d\'abord, puis le tirage auto marche sur toutes les pages',
@@ -2602,6 +2652,9 @@
     [/^×([\d,]+) \(in the last ([\d,]+) rolls\)$/, m => `×${nb(m[1])} (sur les ${nb(m[2])} derniers tirages)`],
     // invitations en duel (idées de korbinluck et DylanWAZAP, 2026-11-12)
     [/^⚔️ (.+) invites you to a duel · tap to join$/, m => `⚔️ ${m[1]} t'invite à un duel · touche pour rejoindre`],
+    [/^👋 (.+) sent you a friend request! · tap to see it$/, m => `👋 ${m[1]} t'a envoyé une demande d'ami ! · touche pour la voir`], // Tanner21, 2026-12-04
+    [/^Ahead by (\d+) points? of material$/, m => `${m[1]} point${s(m[1])} de matériel d'avance`], // échecs, Rusty 2026-12-04
+    [/^👋 (\d+) new friend requests · tap to see them$/, m => `👋 ${m[1]} nouvelles demandes d'ami · touche pour les voir`],
     [/^📨 Invite sent to (.+)$/, m => `📨 Invitation envoyée à ${m[1]}`],
     // sondage des joueurs (Sacha, 2026-11-24)
     [/^Quick survey: 10 questions, about 2 minutes, \+([\d,]+) coins$/, m => `Sondage express : 10 questions, environ 2 minutes, +${nb(m[1])} pièces`],
@@ -2709,6 +2762,7 @@
     [/^🪙 ([\d,]+) coins earned$/, m => `🪙 ${nb(m[1])} pièces gagnées`],
     [/^🔢 Auto-roll stopped on (\S+): you got your number!$/, m => `🔢 Tirage auto arrêté sur ${m[1]} : tu as eu ton nombre !`],
     [/^Type a number from 0 to ([\d,]+)$/, m => `Tape un nombre de 0 à ${nb(m[1])}`],
+    [/^Type numbers from 0 to ([\d,]+)$/, m => `Tape des nombres de 0 à ${nb(m[1])}`], // DemonChasser22 (2026-12-05)
     [/^Buy (.+) for ([\d,]+) coins\? Are you sure\?$/, m => `Acheter ${m[1]} pour ${nb(m[2])} pièces ? Tu es sûr ?`],
     [/^Reveal (\d+)% faster, ([\d.]+) s between rolls\.$/, m => `Révélation ${m[1]} % plus rapide, ${m[2].replace('.', ',')} s entre deux tirages.`], // fenêtre d'achat (2026-11-24)
     [/^✨ Auto-roll stopped on a new badge: (.+) · tap to see what it is$/, m => `✨ Tirage auto arrêté sur un nouveau badge : ${m[1]} · touche pour voir à quoi il correspond`], // Python0594 (2026-11-24)

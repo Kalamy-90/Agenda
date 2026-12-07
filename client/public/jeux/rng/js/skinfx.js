@@ -17934,7 +17934,7 @@
         return [gr, rx, ry, rw, rh];
       });
       const fadeEdges = () => { co.save(); co.globalAlpha = 1; co.globalCompositeOperation = 'destination-out'; for (const [gr, x, y, fw, fh] of fades) { co.fillStyle = gr; co.fillRect(x, y, fw, fh); } co.restore(); };
-      let t = 0, last = 0, raf = 0, stopped = false, restSince = Infinity, skip = 0, owed = 0, lastLeft = null, lastTop = null;
+      let t = 0, last = 0, raf = 0, stopped = false, restSince = Infinity, skip = 0, owed = 0, lastLeft = null, lastTop = null, lastK = 1;
       // Machine à la peine (signalé par vinotinus, 2026-11-29 : les replays Celestial et au-dessus « lag your PC so hard
       // it almost crashes ») : quand les images de la page dépassent 45 ms en moyenne, la scène ne se dessine qu'une image
       // sur deux (elle avance toujours à la même vitesse : owed) ; elle repasse à toutes les images sous 28 ms.
@@ -17947,17 +17947,23 @@
         last = now;
         // La carte rétrécit quand les zéros de tête s'effacent et se recentre : le calque d'effets la suit, sinon l'anneau
         // de Singularity restait centré sur 6 chiffres et débordait d'un seul côté (signalé par A Dude, 2026-10-18).
-        const left = card.offsetLeft + card.offsetWidth / 2 - W / 2;
+        // Encore reecespuffssss (2026-12-03 : « when your phone flips, the skin animations are still bugged ») : en tournant
+        // le téléphone, la carte change aussi de TAILLE (ses chiffres suivent la largeur de l'écran) ; le calque gardait
+        // celle du départ et dessinait l'anneau trop grand ou trop petit, décalé. Il suit maintenant la hauteur de la carte
+        // (k), qui ne dépend pas du nombre de chiffres ; la toile garde ses pixels, seule sa taille à l'écran change.
+        const chNow = card.offsetHeight, k = chNow && Math.abs(chNow - ch) > 1 ? chNow / ch : 1;
+        if (k !== lastK) { outer.style.width = `${W * k}px`; outer.style.height = `${H * k}px`; lastK = k; }
+        const left = card.offsetLeft + card.offsetWidth / 2 - W * k / 2;
         if (left !== lastLeft) { outer.style.left = `${left}px`; lastLeft = left; }
         // … et en hauteur aussi (signalé par reecespuffssss, 2026-12-02 : « when the phone flips, occasionally the eclipse
         // skin gets bugged ») : la page se remet en page quand le téléphone tourne, la carte monte ou descend, et le calque
         // restait à sa hauteur du départ (une deuxième éclipse dessinée sous la carte, vers l'auto-roll).
-        const top = card.offsetTop - my;
+        const top = card.offsetTop + (chNow || ch) / 2 - H * k / 2; // = card.offsetTop - my tant que la carte garde sa taille
         if (top !== lastTop) { outer.style.top = `${top}px`; lastTop = top; }
         // … et les scènes connaissent sa vraie largeur : l'anneau, l'aura et les points suivent le nombre plus court au
         // lieu de garder la place de 6 chiffres (A Dude, 2026-10-18 : « je n'ai pas payé 15 000 pièces pour du vide »).
-        const cwNow = card.offsetWidth;
-        if (cwNow && cwNow !== env.card.w) { env.card.w = cwNow; env.card.x = mx + (cw - cwNow) / 2; }
+        const cwNow = card.offsetWidth / k; // en unités de la toile (k : voir plus haut)
+        if (cwNow && Math.abs(cwNow - env.card.w) > .5) { env.card.w = cwNow; env.card.x = mx + (cw - cwNow) / 2; }
         // Une fois la révélation retombée : une image sur deux, puis au ralenti (une sur six) au lieu de s'arrêter après
         // 40 s, pour que les petites lumières continuent de tourner (signalé par A Dude, 2026-10-18).
         owed += dt;

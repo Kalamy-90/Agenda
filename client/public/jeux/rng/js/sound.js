@@ -160,8 +160,8 @@
   };
   // ---- Packs de sons du tirage (idée d'Angelicide9, 2026-10-21 ; achetés dans la boutique, js/shop.js SOUNDS).
   // Chaque pack donne sa note à chaque chiffre (même place dans la gamme : la montée reste) et son propre son de rareté.
-  // La rareté garde son escalade : un coup sec pour un raté, puis une, deux, trois notes ; à partir d'Epic, l'impact
-  // d'origine reste dessous (le poids du moment) et le pack ajoute sa gerbe par-dessus.
+  // La rareté garde son escalade : un coup sec pour un raté, puis une, deux, trois notes ; à partir d'Epic, le coup du
+  // dernier chiffre du pack (jusqu'à quatre) puis sa gerbe. Plus rien du son d'origine dessous (TunaGaming, 2026-12-07).
   // Cymbale (pack Drums) : bruit très aigu adouci par finish, long et clair, avec un « ping » métallique inharmonique.
   const cymbal = (len, seed) => S.sum(
     S.shape(S.filter(S.noise(len, seed), 'hp', 5200, .6), S.expo(len * .28, .002)),
@@ -716,16 +716,22 @@
   // Une gerbe de notes du pack, en montant (steps : leurs places dans la gamme). gapK : un pack peut espacer ses notes
   // (Fireworks : une bombe par note, 2026-11-12).
   const flourish = (P, steps, level, dt = 0, gap = .08) => steps.map((n, k) => [P.note(n, gap), dt + k * gap * (P.gapK || 1), level * (P.tierGain || 1), ((k * 37) % 9) / 18 - .25, .4]);
-  // Le son de rareté d'un pack, avec la même escalade que le son d'origine. classic : une fonction qui rend le son
-  // d'origine, calculé seulement quand il sert (Epic et au-dessus ; avant le 2026-11-12, il l'était pour chaque rareté).
-  function packTier(P, tier, classic) {
+  // Le son de rareté d'un pack, avec la même escalade que le son d'origine, fait des seuls sons du pack.
+  function packTier(P, tier) {
     if (tier === 'trash' || tier === 'garbage' || tier === 'landwaste') return [[P.miss(), 0, P.missLevel * (tier === 'trash' ? 1 : 1.3), 0, .2]];
     if (tier === 'common') return flourish(P, [3], P.level * 1.2);
     if (tier === 'uncommon') return flourish(P, [3, 5], P.level * 1.2);
     if (tier === 'rare') return flourish(P, [3, 5, 7, 8], P.level * 1.25);
-    // Epic et au-dessus : l'impact d'origine (un peu plus bas), puis la gerbe du pack, plus longue avec la rareté.
+    // Epic et au-dessus : le coup du dernier chiffre du pack (un, deux, trois ou quatre selon la rareté, aux mêmes instants
+    // que les impacts d'origine), puis la gerbe du pack, plus longue avec la rareté. Signalé par TunaGaming (2026-12-07) :
+    // « the custom and the original sound play at the same time ». L'impact d'origine (et, dès Celestial, ses cloches)
+    // jouait sous la gerbe : on l'entendait surtout en revoyant ses meilleurs tirages, tous Epic ou mieux. Le pack seul.
     const big = { epic: [5, 7, 8, 10], anomaly: [5, 7, 8, 10, 12], mythic: [5, 7, 8, 10, 12, 13] }[tier] || [5, 7, 8, 10, 12, 13, 15];
-    return classic().map(([x, dt, lvl, pan, wet]) => [x, dt, lvl * .85, pan, wet]).concat(flourish(P, big, P.level * .8, .12, .07));
+    const hits = { celestial: 2, divine: 3, godlike: 4, infinite: 4 }[tier] || 1, pans = [0, -.3, .3, 0];
+    // Niveaux mesurés (mixage sans réverbération, tous les packs) : aucune crête au-dessus de celles d'avant (Glass reste
+    // le plus fort, sous son Infinite d'avant).
+    const out = Array.from({ length: hits }, (_, h) => [P.lock(5 + h, true), h * .42, P.level * (h ? .95 : 1.15), pans[h], .4]);
+    return out.concat(flourish(P, big, P.level, (hits - 1) * .42 + .2, .07));
   }
   const FAIL_LEVEL = .19; // mesuré contre le raté du pack Meme, le plus fort des packs (énergie et crête)
   const FISH = { cast: .14, splash: .2, reel: .05, mark: .07, catch: .13, bite: .26, snap: .16 };
@@ -832,7 +838,7 @@
     // fail : le réglage « Bad roll sound: Cartoon » (Windows10/2010, 2026-11-11) remplace le son d'un raté, quel que soit le pack.
     tier: ({ tier, pack, skin, fail }) => {
       if (fail && (tier === 'trash' || tier === 'garbage' || tier === 'landwaste')) return [[failSting(tier === 'trash' ? 0 : 1), 0, FAIL_LEVEL * (tier === 'trash' ? 1 : 1.2), 0, .2]];
-      if (PACKS[pack]) return packTier(PACKS[pack], tier, () => RECIPES.tier({ tier }));
+      if (PACKS[pack]) return packTier(PACKS[pack], tier);
       // Overture : la rareté joue son accord au piano (un raté, une grappe qui sonne faux) ; dès Mythic, un grave dessous.
       if (skin === 'overture' && OVERTURE_CHORDS[tier]) {
         const p = ['mythic', 'celestial', 'divine', 'godlike', 'infinite'].indexOf(tier), ch = OVERTURE_CHORDS[tier];
