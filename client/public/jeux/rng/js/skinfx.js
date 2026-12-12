@@ -6261,6 +6261,84 @@
     };
   });
 
+  // ☕ Hot Cocoa (Noël 2026, idée de Spinning Illusion, 2026-12-10) — le CSS (.skin-hotcocoa) fait les tasses, le
+  // chocolat et les chiffres en guimauve ; ici : la vapeur monte de chaque tasse dont la guimauve est posée (dans la
+  // carte, derrière les chiffres), chaque guimauve qui jaillit fait gicler quelques gouttes de chocolat ; à la
+  // révélation, des bouffées de vapeur au-dessus de la carte ; dès Epic, un nuage de chantilly sur chaque tasse (il
+  // couvre l'arrivée de la chantilly du CSS) et des vermicelles ; dès Mythic, de mini-guimauves et des sucres d'orge
+  // tombent autour de la carte. Un raté : le chocolat a refroidi, la vapeur s'arrête.
+  SCENES.hotcocoa = custom(pieces({ cols: ['#fffaf3', '#ffe6ee', '#f1dfcf', '#8a5530'], shapes: ['mallow', 'mallow', 'drop'], size: [1.8, 3.2], g: 420, drag: 1, spin: 3, up: true, life: 1.1, glowc: '#ffcf99', ring: '#d9a066', core: .4, drift: { rate: .4, from: 'around' } }), (env, { cx, st }) => {
+    const { ci, co, w, card, q, dark, el } = env, steam = particles(), drops = particles(), cream = particles(), fall = particles(), puffs = particles(), emit = emitter(), emitFall = emitter();
+    const SPR = ['#ff5f8f', '#ffd23f', '#5ce1e6', '#7ee081', '#b388ff', '#ff8a5c'];
+    let mugs = [], seen = -1, cold = false, em = 0, heat = 0; // mugs : x et y du chocolat de chaque tasse servie, dans la carte
+    const look = t => { // relu deux fois par seconde : la carte se resserre quand les zéros de tête s'effacent
+      if (!el || t - seen < .5) return;
+      seen = t;
+      // écran → toile intérieure : la carte peut être agrandie par une animation (s), la toile garde sa taille du départ (kx)
+      const b = el.getBoundingClientRect(), s = el.offsetWidth / (b.width || 1), kx = w / (el.clientWidth || w);
+      em = (parseFloat(getComputedStyle(el).fontSize) || 40) * kx;
+      mugs = [...el.querySelectorAll('.slot.revealed:not(.ghost):not(.collapsed)')].map(n => { const r = n.getBoundingClientRect(); return { x: ((r.left + r.width * .44 - b.left) * s - el.clientLeft) * kx, y: ((r.bottom - b.top) * s - el.clientTop) * kx - em * .42 }; });
+    };
+    return {
+      frame(t, dt) {
+        look(t);
+        // la vapeur des tasses servies (derrière les chiffres) ; elle s'éteint doucement 14 s après la révélation
+        heat = cold ? 0 : st.revealed ? clamp(1 - (st.since - 14) / 4) : 1;
+        if (heat > 0) for (const m of mugs) if (Math.random() < dt * 3.2 * heat * q) steam.add({ x: m.x + rnd(-em * .1, em * .1), y: m.y, vx: rnd(-4, 4), vy: -rnd(18, 30), max: rnd(1.8, 2.6), size: em * rnd(.06, .09), ph: rnd(TAU) });
+        steam.step(dt);
+        ci.globalCompositeOperation = 'lighter';
+        steam.each((s, k) => dot(ci, '#fff6ec', s.x + Math.sin(s.life * 2.2 + s.ph) * em * .1 * k, s.y, s.size * (1 + 1.6 * k), Math.sin(Math.PI * Math.min(1, k * 1.3)) * .55, s.size * (1.8 + 2.4 * k)));
+        ci.globalCompositeOperation = 'source-over';
+        // au-dessus de la carte : bouffées de vapeur de la révélation (sur page claire, un gris chaud qui se voit)
+        puffs.step(dt);
+        co.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+        puffs.each((s, k) => dot(co, dark ? '#fff6ec' : '#a8927e', s.x + Math.sin(s.life * 2.4 + s.ph) * 7 * k, s.y, s.size * (1 + k), Math.sin(Math.PI * k) * (dark ? .3 : .32), s.size * (2.2 + 2 * k)));
+        co.globalCompositeOperation = 'source-over';
+        // gouttes de chocolat (un liseré clair pour se voir sur le fond sombre de la carte)
+        drops.step(dt);
+        drops.each((d, k) => { co.globalAlpha = Math.min(1, (1 - k) * 3); co.fillStyle = '#5a2d16'; co.strokeStyle = 'rgba(255,214,170,.55)'; co.lineWidth = .8; co.beginPath(); co.ellipse(d.x, d.y, d.size, d.size * (1 + Math.min(1.2, Math.abs(d.vy) / 400)), Math.atan2(d.vy, d.vx) - Math.PI / 2, 0, TAU); co.fill(); co.stroke(); });
+        // le nuage de chantilly sur chaque tasse (Epic+) et ses vermicelles
+        cream.step(dt);
+        cream.each((c, k) => {
+          const over = c.x > card.x && c.x < card.x + card.w && c.y > card.y && c.y < card.y + card.h, a = Math.min(1, k * 8, (1 - k) * 2.5) * (over && !c.puff ? .6 : 1);
+          if (c.puff) { co.globalAlpha = a * .8; co.fillStyle = '#fffaf2'; co.beginPath(); co.arc(c.x, c.y, c.size * (.6 + .6 * outCubic(k * 2)), 0, TAU); co.fill(); return; }
+          co.save(); co.translate(c.x, c.y); co.rotate(c.rot + c.vr * c.life); co.globalAlpha = a; SHAPES.sprinkle(co, c, c.size); co.restore();
+        });
+        // Mythic+ : mini-guimauves et sucres d'orge qui tombent autour de la carte (à moitié effacés devant elle)
+        if (st.revealed && st.p >= 1 && st.since < 2.2 + 1.2 * st.p) for (let n = emitFall((10 + 5 * st.up) * q, dt); n > 0; n--) fall.add({ x: rnd(card.x - 110, card.x + card.w + 110), y: card.y - rnd(30, 110), vx: rnd(-20, 20), vy: rnd(60, 130), g: 120, drag: .3, max: rnd(1.8, 2.6), size: rnd(3.5, 6), rot: rnd(TAU), vr: rnd(-3, 3), c: Math.random() < .5 ? '#fffaf3' : '#ffe0ea', cane: Math.random() < .25 });
+        fall.step(dt);
+        fall.each((f, k) => {
+          const over = f.x > card.x && f.x < card.x + card.w && f.y > card.y && f.y < card.y + card.h;
+          co.save(); co.translate(f.x, f.y); co.rotate(f.rot + f.vr * f.life); co.globalAlpha = Math.min(1, k * 8, (1 - k) * 3) * (over ? .35 : 1);
+          if (f.cane) { co.lineCap = 'round'; co.strokeStyle = '#e11d2e'; co.lineWidth = f.size * .55; co.beginPath(); co.moveTo(0, f.size * 1.6); co.lineTo(0, -f.size * .4); co.arc(f.size * .5, -f.size * .4, f.size * .5, Math.PI, 0); co.stroke(); co.strokeStyle = '#fff'; co.setLineDash([f.size * .3, f.size * .3]); co.stroke(); co.setLineDash([]); }
+          else { co.fillStyle = f.c; SHAPES.mallow(co, f, f.size); }
+          co.restore();
+        });
+        co.globalAlpha = ci.globalAlpha = 1;
+      },
+      // la guimauve jaillit vers 0,1 s (hcc-pop : élan jusqu'à 14 %, le saut jusqu'à 34 %) : le chocolat gicle à ce moment
+      lock(p, o) {
+        if (o.ghost) return;
+        const e = em || card.h / 1.7, y = p.y + e * .22;
+        setTimeout(() => { for (let i = Math.round((o.last ? 7 : 4) * q) + 1; i > 0; i--) { const a = -Math.PI / 2 + rnd(-1, 1); drops.add({ x: p.x + rnd(-e * .12, e * .12), y, vx: Math.cos(a) * rnd(40, 110), vy: Math.sin(a) * rnd(110, 200), g: 900, max: rnd(.32, .42), size: rnd(1.3, 2.2) }); } }, 110);
+      },
+      reveal(tier, p) {
+        st.up = ASCEND[tier] || 0;
+        if (!p) { cold = true; return; } // Trash : le chocolat a refroidi, plus de vapeur
+        for (let i = Math.round((3 + 10 * p) * q); i > 0; i--) puffs.add({ x: card.x + rnd(.08, .92) * card.w, y: card.y + rnd(-2, 8), vx: rnd(-4, 4), vy: -rnd(22, 40 + 40 * p), drag: .4, max: rnd(1.2, 1.8 + 1 * p), size: rnd(3.5, 6), ph: rnd(TAU) });
+        if (p >= .62) {
+          const b = el ? el.getBoundingClientRect() : null, k = b ? card.w / (b.width || 1) : 1, e = em || card.h / 1.7;
+          for (const s of el ? el.querySelectorAll('.slot:not(.collapsed):not(.ghost)') : []) {
+            const r = s.getBoundingClientRect(), x = card.x + (r.left + r.width * .44 - b.left) * k, y = card.y + (r.bottom - b.top) * k - e * .36;
+            for (let i = 0; i < 3; i++) cream.add({ puff: true, x: x + rnd(-e * .14, e * .14), y: y + rnd(0, e * .04), vx: rnd(-10, 10), vy: rnd(-8, 0), max: rnd(.3, .42), size: e * rnd(.05, .075) });
+            for (let i = Math.round((3 + 3 * p) * q); i > 0; i--) { const a = -Math.PI / 2 + rnd(-1.2, 1.2), v = rnd(120, 260); cream.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 520, drag: .6, max: rnd(.8, 1.3), size: rnd(1.6, 2.4), rot: rnd(TAU), vr: rnd(-8, 8), c: pick(SPR) }); }
+          }
+        }
+      },
+      miss() { cold = true; },
+    };
+  });
+
   // 🌭 Hot Dog (2026-10-26, idée de finnnnn) — chaque chiffre qui se pose trace derrière lui un zigzag de sauce sur la
   // saucisse (ketchup, puis moutarde, un sur deux, comme les chiffres), et des gouttes giclent. À la révélation, de la
   // vapeur monte du pain, plus haute avec la rareté ; dès Mythic, deux longs filets (ketchup et moutarde) habillent le
@@ -17698,6 +17776,8 @@
   // dès Mythic, les deux moitiés se heurtent : éclair blanc sur la couture et explosion de vapeur ; dès Divine, une comète
   // de feu et une de glace tournent autour de la carte en sens contraires. Tirage raté : le feu s'éteint en fumée et la
   // glace fond et goutte.
+  // signalé par certifiedricelover (2026-12-11) : la glace, c'est la moitié des chiffres (5 sur 10 en Hard), comme le CSS
+  const ficIce = n => (n >= 10 ? 5 : 3);
   SCENES.fireice = env => {
     const { ci, co, w, h, card, q, dark } = env;
     const H = card.h, em = emOf(env), bw = card.w - w, L = w22Later();
@@ -17710,7 +17790,7 @@
     const inX = x => ((x - card.x - bw / 2) * w) / Math.max(1, card.w - bw);
     const seam = () => { // x (calque extérieur) entre le dernier chiffre de feu et le premier de glace
       const Z = slotsA(env), n = Z.length; let fR = -Infinity, iL = Infinity;
-      Z.forEach((z, i) => { if (z.gone) return; if (i >= n - 3) iL = Math.min(iL, z.x - z.w / 2); else fR = Math.max(fR, z.x + z.w / 2); });
+      Z.forEach((z, i) => { if (z.gone) return; if (i >= n - ficIce(n)) iL = Math.min(iL, z.x - z.w / 2); else fR = Math.max(fR, z.x + z.w / 2); });
       if (iL === Infinity) return card.x + card.w * .5; if (fR === -Infinity) return card.x + bw / 2; return (fR + iL) / 2;
     };
     const STEAM = dark ? '#f1f5f9' : '#94a3b8';
@@ -17768,7 +17848,7 @@
       },
       lock(p, o) {
         if (o.ghost) return;
-        const { z, n } = w22Slot(env, p), ice = z && z.i >= n - 3;
+        const { z, n } = w22Slot(env, p), ice = z && z.i >= n - ficIce(n);
         if (ice) L.at(.15, () => {
           for (let i = Math.round(6 * q) + 3; i > 0; i--) { const a = rnd(TAU), v = H * rnd(.6, 1.4); shards.add({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - H * .3, g: H * 3, max: rnd(.35, .6), s: em * rnd(.05, .09), rot: rnd(TAU), spin: rnd(-12, 12), c: pick(['#e0f2fe', '#7dd3fc', '#ffffff']) }); }
           for (let i = Math.round(3 * q) + 2; i > 0; i--) steam.add({ x: p.x + rnd(-1, 1) * em * .15, y: p.y - em * .2, vx: rnd(-1, 1) * H * .3, vy: -H * rnd(.2, .5), drag: 2.5, max: rnd(.4, .7), s: em * rnd(.08, .14) });

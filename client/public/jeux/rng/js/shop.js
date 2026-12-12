@@ -120,6 +120,10 @@
     // 26 décembre, jamais dans une caisse). id « snowpal » : « snowman » est une émote de la Winter Road. 1 225 pièces (le 25/12).
     { id: 'snowpal', name: 'Snowman', emoji: '☃️', price: 1225, idea: 'Arlo', added: '2026-11-22', desc: 'A snowman throws a snowball at every digit and it splats to reveal your number in packed snow; great rolls start a snowball fight, Mythic rolls send his top hat flying, and bad rolls make him melt into a puddle · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     { id: 'stocking', name: 'Christmas Stocking', emoji: '🧦', price: 1224, idea: 'Kj13', added: '2026-11-12', desc: 'A stocking hangs over every digit in the elves\' workshop, and an elf jumps up to knock each one off; bad rolls get coal, rare rolls candy and gold stars · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    // Noël (idée de Spinning Illusion, 2026-12-10 : « the numbers jump out of coffee mugs as marshmallows ») : une tasse de
+    // chocolat chaud par chiffre, chaque chiffre est une guimauve qui en jaillit. Limité comme les autres skins de Noël
+    // (jusqu'au 26 décembre, jamais dans une caisse), pas dans la Winter Road. 1 210 pièces (ajouté le 10/12).
+    { id: 'hotcocoa', name: 'Hot Cocoa', emoji: '☕', price: 1210, idea: 'Spinning Illusion', added: '2026-12-10', desc: 'Every digit is a marshmallow floating in a mug of hot cocoa: it bobs while you roll, then pops out and lands back on the foam; great rolls get whipped cream and sprinkles, Mythic rolls a candy cane · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Idée d'un joueur (2026-10-14) : un skin pas cher, que de la mayonnaise et des flacons qui en giclent.
     { id: 'mayo', name: 'Mayo', emoji: '🥫', price: 250, desc: 'Squeeze bottles, piped mayonnaise, splat' },
     // Idée de Gunnar (2026-10-16) : les cousins du Mayo.
@@ -584,11 +588,14 @@
   const MYSTERY_KINDS = [['skins', 0.4], ['walls', 0.2], ['buttons', 0.15], ['sounds', 0.125], ['emotes', 0.125]];
   const caseById = new Map(CASES.concat(MIX_CASES).map(c => [c.id, c]));
   // Fonds d'écran animés (idée de MAYO, 2026-10-16) : changent tout l'arrière-plan du site, pour soi seul.
+  // reacts : réagit aux tirages sans être premium (signalé par Rahhhhh, 2026-12-08 : Keyboard ASMR « types every number
+  // you roll » mais n'avait pas la pastille « ✨ Reacts to your rolls », réservée aux premium). Seulement l'affichage :
+  // premium, lui, retire aussi le fond des caisses et le range en Legendary ; reacts ne change ni les caisses ni la rareté.
   const WALLPAPERS = [
     // Cadeaux Supporter (Sacha, 2026-11-08 : « plus de goodies pour les supporters, des fonds, des skins, pas d'argent ») :
     // hidden + supporter, comme le skin Supporter : ni en vente, ni dans les caisses, donné par le serveur aux joueurs qui
     // ont contribué à la cagnotte (stats.supporter, api/shop.js state).
-    { id: 'rosegold', name: 'Rose Gold', emoji: '💗', price: 0, hidden: true, supporter: true, desc: 'Rose gold dust drifting over a plum night, with a slow heartbeat' },
+    { id: 'rosegold', name: 'Rose Gold', emoji: '💗', price: 0, reacts: true, hidden: true, supporter: true, desc: 'Rose gold dust drifting over a plum night, with a slow heartbeat' },
     { id: 'forest', name: 'Night Forest', emoji: '🌲', price: 500, desc: 'Fireflies over a dark forest' },
     { id: 'stars', name: 'Starry Sky', emoji: '🌌', price: 600, desc: 'A night sky full of twinkling stars' },
     { id: 'abyss', name: 'Abyss', emoji: '🌊', price: 700, desc: 'Deep ocean, swaying light and bubbles' },
@@ -654,9 +661,9 @@
     { id: 'fishing', name: 'The Fisher', emoji: '🎣', price: 4500, premium: true, idea: 'kingston', desc: 'A fisherman on a pier at dusk reels in a surprise now and then: a fish, an old boot, a golden fish or even a tiny whale; Epic+ rolls get a bite at once, Mythic+ rolls a golden catch' },
     // Idée de G8_floppa : les 10 derniers nombres du joueur flottent doucement en fond, très pâles ; un nouveau tirage
     // rejoint l'essaim (des nombres au hasard tant qu'il n'y en a pas 10).
-    { id: 'lastrolls', name: 'Your Last Rolls', emoji: '🔢', price: 1000, idea: 'G8_floppa', desc: 'Your last 10 numbers drift softly in the background, and every new roll joins them' },
+    { id: 'lastrolls', name: 'Your Last Rolls', emoji: '🔢', price: 1000, reacts: true, idea: 'G8_floppa', desc: 'Your last 10 numbers drift softly in the background, and every new roll joins them' },
     // Idée de Cincent (« un pain qui tourne en basse qualité, pour les autres ») : le pain est la blague du chat global.
-    { id: 'bread', name: 'Spinning Bread', emoji: '🍞', price: 800, idea: 'Cincent', desc: 'A gloriously low-quality loaf of bread spins in the middle of the screen, with tiny breads in orbit; rolls make it spin faster' },
+    { id: 'bread', name: 'Spinning Bread', emoji: '🍞', price: 800, reacts: true, idea: 'Cincent', desc: 'A gloriously low-quality loaf of bread spins in the middle of the screen, with tiny breads in orbit; rolls make it spin faster' },
     // Idée d'AnnJoe : de la buée sur une vitre froide, devant une ville la nuit sous la pluie ; les gouttes se forment,
     // grossissent et coulent en laissant des traces claires. Un bon tirage essuie un arc sur la vitre.
     { id: 'condensation', name: 'Condensation', emoji: '💧', price: 4000, premium: true, idea: 'AnnJoe', desc: 'A fogged-up window on a rainy night in the city: drops form, grow and run down in clear streaks; good rolls wipe a clear arc across the glass' },
@@ -666,7 +673,7 @@
     // Idée de HSI : une ferme par une journée ensoleillée, des animaux et une grange rouge au fond.
     { id: 'farm', name: 'Farm', emoji: '🐄', price: 4500, premium: true, idea: 'HSI', desc: 'A sunny farm with a red barn: cows graze, sheep and chickens wander and a tractor rolls by; Epic+ rolls make the rooster crow, Mythic+ rolls set every chicken flapping' },
     // Idée de kingston : un fond clavier, thème ASMR (le « thock » au clic ne sonne que si le son est activé).
-    { id: 'keyboard', name: 'Keyboard ASMR', emoji: '⌨️', price: 1000, idea: 'kingston', desc: 'A cozy pastel keyboard whose keys press down by themselves; type on your keyboard or click the background and its keys crunch down with you, and it types every number you roll' },
+    { id: 'keyboard', name: 'Keyboard ASMR', emoji: '⌨️', price: 1000, reacts: true, idea: 'kingston', desc: 'A cozy pastel keyboard whose keys press down by themselves; type on your keyboard or click the background and its keys crunch down with you, and it types every number you roll' },
     // Idée de finnnnn, assorti au skin Storm : un ou deux éclairs toutes les 10 s environ, un tonnerre doux, rien de fort.
     { id: 'thunderstorm', name: 'Thunderstorm', emoji: '⛈️', price: 1000, idea: 'finnnnn', desc: 'Rain under heavy clouds, a soft lightning strike far away every ten seconds or so and a low, distant rumble of thunder' },
     // Idée de finnnnn : des astres qui tournent les uns autour des autres, comme le système solaire.
@@ -769,7 +776,7 @@
     // feuilles, et plus tu restes en ligne, plus la neige s'accumule ; puis le soleil revient et la neige fond si tu restes
     // assez longtemps ». Le temps passé sur la page fait avancer la saison (plafonné, repart à l'automne au rechargement) :
     // automne, l'arbre se dénude, la neige tombe et monte, puis le soleil et un début de fonte. Limité (Noël, 2026-11-12).
-    { id: 'maplesnow', name: 'Maple → Snow', emoji: '🍁', price: 1225, idea: 'Big Sexy', added: '2026-11-12', desc: 'A big maple tree drops its red and gold leaves, then the longer you stay, the more it turns to winter: bare branches, snow that falls and slowly piles up, and at last the sun comes out and the snow starts to melt · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
+    { id: 'maplesnow', name: 'Maple → Snow', emoji: '🍁', price: 1225, reacts: true, idea: 'Big Sexy', added: '2026-11-12', desc: 'A big maple tree drops its red and gold leaves, then the longer you stay, the more it turns to winter: bare branches, snow that falls and slowly piles up, and at last the sun comes out and the snow starts to melt · until December 26', until: '2026-12-26T00:00:00Z', event: 'christmas' },
     // Fond de Thanksgiving (2026-11-26) : idée de qwertyuiop (« un dîner de Thanksgiving, la nourriture sur une table »,
     // 2026-11-01), avec les feuilles d'automne de Kj13 derrière les fenêtres. Limité (onglet Limités, hors caisse), jusqu'à
     // la même date que le skin Turkey Roast. Comme pour tous les fonds, pas de part de 5 %.
@@ -994,11 +1001,16 @@
     // Émotes en image (Sacha, 2026-11-03) : la mascotte des six de base, dessinée avec ChatGPT d'après elles
     // (img/emotes/<id>.png, 192 px). img: true → le site montre l'image, pas un dessin de js/emotes.js. Fixes, donc moins
     // chères que les animées. Pas de GG, Zzz ni Clown en image : leurs versions animées sont déjà vendues.
-    { id: 'salty', name: 'Salty', price: 300, img: true },
-    { id: 'think', name: 'Hmm', price: 300, img: true },
-    { id: 'pray', name: 'Praying', price: 350, img: true },
-    { id: 'ko', name: 'K.O.', price: 400, img: true },
-    { id: 'onfire', name: 'On fire', price: 450, img: true },
+    // Redessinées en SVG dans js/emotes.js (signalé par SpaceMacaw, 2026-12-10 : « the old AI emotes still show up in the
+    // shop ») : plus d'img: true, même id et même prix, ceux qui les ont les gardent. Les PNG restent pour les pages en cache.
+    { id: 'salty', name: 'Salty', price: 300 },
+    { id: 'think', name: 'Hmm', price: 300 },
+    { id: 'pray', name: 'Praying', price: 350 },
+    { id: 'ko', name: 'K.O.', price: 400 },
+    { id: 'onfire', name: 'On fire', price: 450 },
+    // idée de Lord Stalmaster (2026-11-19, « an "ice cold" emote to contrast with the "on fire" one ») : le pendant d'On
+    // fire, dessiné en SVG (js/emotes.js), même prix.
+    { id: 'icecold', name: 'Ice cold', price: 450, idea: 'Lord Stalmaster', added: '2026-12-10' },
     // Cadeau Supporter (2026-11-08) : la mascotte fait un cœur avec ses mains (js/emotes.js). Ni en vente ni en caisse.
     { id: 'supporter', name: 'Supporter', price: 0, hidden: true, supporter: true },
     // Route XP (Sacha, 2026-11-11) : exclusive, on la gagne au niveau 3 (road), jamais vendue. Une chaussure de randonnée

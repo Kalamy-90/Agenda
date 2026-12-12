@@ -5,7 +5,10 @@
  *   1. de petits ajouts (polyfills) pour des fonctions récentes, seulement s'il leur manquent ;
  *   2. un échantillon des erreurs JavaScript du site (message court, fichier:ligne ; le navigateur est lu par le
  *      serveur), pour savoir lesquels cassent (api/_jserr.js, liste du jour sur la page Owner) ;
+ *   1 bis. un stockage en mémoire quand celui du navigateur est coupé (2026-12-10) ;
  *   3. un bandeau, une fois par appareil, quand le navigateur est plus vieux que le minimum (MIN, aussi dans la FAQ).
+ * Le message « RNG∞ n'a pas pu démarrer » (jeu qui ne démarre pas du tout) est un script en ligne de index.html : il doit
+ * marcher même si ce fichier ne se charge pas.
  * Minimum décidé le 2026-11-26 d'après l'audit : iOS 15 (Safari 15), Chrome / Edge 88, Samsung Internet 15, Firefox 89.
  * En dessous, la mise en page casse (aspect-ratio, inset…) et des fonctions manquent ; au-dessus, tout marche, avec
  * parfois des couleurs plus simples (color-mix() demande Safari 16.2 / Chrome 111).
@@ -48,6 +51,49 @@
   if (W.AbortSignal && W.AbortController) def(W.AbortSignal, 'timeout', function (ms) { // Safari 16, Chrome 103
     var c = new AbortController(); setTimeout(function () { c.abort(); }, ms); return c.signal;
   });
+  // ctx.roundRect (Chrome 99, Safari 16, Firefox 112) : quelques skins l'appellent sans repli ; un rayon seul suffit ici.
+  if (W.CanvasRenderingContext2D) def(CanvasRenderingContext2D.prototype, 'roundRect', function (x, y, w, h, r) {
+    var k = typeof r === 'number' ? r : r && r.length ? (typeof r[0] === 'number' ? r[0] : (r[0] && r[0].x) || 0) : 0;
+    k = Math.max(0, Math.min(k, Math.abs(w) / 2, Math.abs(h) / 2));
+    this.moveTo(x + k, y); this.arcTo(x + w, y, x + w, y + h, k); this.arcTo(x + w, y + h, x, y + h, k);
+    this.arcTo(x, y + h, x, y, k); this.arcTo(x, y, x + w, y, k); this.closePath();
+  });
+
+  // ---------------------------------------------------------------- 1 bis. stockage bloqué
+  // Signalé sur « Lucide » (2026-12-10 : « ça ne marche pas », sans plus) : sans doute Lucid Browser, un petit navigateur
+  // Android bâti sur la WebView du téléphone. Son mode privé coupe le stockage du site (setDomStorageEnabled(false) :
+  // localStorage vaut null), et d'autres navigateurs (cookies bloqués) lèvent une SecurityError dès qu'on y touche, même
+  // sur indexedDB : store.js plantait alors au chargement et le jeu ne démarrait pas du tout. Ici, un stockage illisible
+  // est remplacé par un stockage en mémoire : le jeu marche, mais tout est perdu au rechargement (js/app.js le dit au
+  // joueur, et ne recharge plus la page de lui-même). Seule une LECTURE est essayée : un localStorage plein (quota) refuse
+  // les écritures mais garde le joueur, il ne doit surtout pas être remplacé.
+  function memStorage() {
+    var d = {};
+    var has = function (k) { return Object.prototype.hasOwnProperty.call(d, k); };
+    var s = {
+      getItem: function (k) { k = String(k); return has(k) ? d[k] : null; },
+      setItem: function (k, v) { d[String(k)] = String(v); },
+      removeItem: function (k) { delete d[String(k)]; },
+      clear: function () { d = {}; },
+      key: function (i) { var a = Object.keys(d); return i >= 0 && i < a.length ? a[i] : null; },
+    };
+    Object.defineProperty(s, 'length', { get: function () { return Object.keys(d).length; } });
+    return s;
+  }
+  function storageBroken(name) {
+    try { var s = W[name]; if (!s) return true; s.getItem('rng-probe'); return false; } catch (e) { return true; }
+  }
+  var memStore = false;
+  ['localStorage', 'sessionStorage'].forEach(function (name) {
+    if (!storageBroken(name)) return;
+    try {
+      Object.defineProperty(W, name, { value: memStorage(), configurable: true, enumerable: true, writable: false });
+      if (name === 'localStorage' && !storageBroken(name)) memStore = true;
+    } catch (e) { /* propriété figée : le code du jeu a ses propres try/catch */ }
+  });
+  try { void W.indexedDB; } catch (e) {
+    try { Object.defineProperty(W, 'indexedDB', { value: undefined, configurable: true, enumerable: true }); } catch (e2) { /* store.js se protège aussi */ }
+  }
 
   // ---------------------------------------------------------------- 2. échantillon des erreurs
   // Seulement les fichiers du site (js/*.js de cette adresse), 3 par visite au plus, chacune une fois. Pas d'identifiant :
@@ -121,5 +167,6 @@
     document.body.insertBefore(box, document.body.firstChild);
   }
   if (tooOld()) banner();
-  W.RNGCompat = { tooOld: tooOld, banner: banner };
+  // memStorage : localStorage remplacé par la mémoire (rien n'est gardé au rechargement), lu par js/app.js.
+  W.RNGCompat = { tooOld: tooOld, banner: banner, memStorage: memStore };
 })();

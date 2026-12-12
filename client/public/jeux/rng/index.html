@@ -1,13 +1,34 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
 <head>
-  <!-- Agenda publication retry: static upload retry after the 2026-11-18 R2 transient failure. -->
+  <meta charset="utf-8">
+  <!-- Pas de traduction automatique de la page (idée de Jacksonw, 2026-11-11 : « when I exit casino games or reroll
+       quests the thing shows up in Korean ») : la traduction de Chrome réécrivait les textes du casino et des quêtes
+       pendant que le jeu les redessinait. Le jeu a sa propre traduction (js/i18n.js) ; la traduction du chat passe par
+       l'API Translator de Chrome, qui n'est pas concernée. -->
+  <meta name="google" content="notranslate">
+  <!-- Politique de sécurité (signalement d'iamthecoby, 2026-12-04 : « cross site injection » dans le chat). Le texte des
+       joueurs est déjà échappé ; ceci est le filet si un oubli passait un jour : aucun script en ligne ni attribut
+       onerror=… ne s'exécute (seulement nos fichiers, et les deux scripts ci-dessous par leur empreinte), et une page
+       piégée ne peut rien envoyer ailleurs (connect-src, img-src, form-action). Les empreintes sha256 sont réécrites par
+       node tools/stamp.mjs ; tools/test-api.mjs vérifie qu'elles correspondent. Une nouvelle adresse externe (script,
+       police, image, WebSocket, iframe) doit être ajoutée ici, sinon le navigateur la bloque. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-vxXOpcmDYF2cWQy/e8BNq+88BKsNP6+sVIro9zjZ/Ig=' 'sha256-8erIlXrF2r28K9pE+K9Z77wPeuIdjTIdGYi5hbpWBj8=' 'sha256-S6klM7FybXIooGyUtXEgaWrG6WbZ1pm8zRcYZaUM8XM=' https://accounts.google.com/gsi/client https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' wss://ws-feed.exchange.coinbase.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
   <link rel="canonical" href="https://rng-infinite.com/">
   <script>
     // Adresse officielle : le miroir GitHub Pages et les autres adresses renvoient vers rng-infinite.com (même page, même #).
     if (/github\.io$|vercel\.app$/.test(location.hostname)) location.replace('https://rng-infinite.com/' + location.hash);
+    // Signalé par We luv u bee (2026-11-19, iPad, auto-roll laissé la nuit) : « Confirm Form Resubmission » au
+    // rechargement. La vérification de Cloudflare (mode Under Attack) renvoie la page en POST : cette entrée de
+    // l'historique était un POST, et la recharger (mise à jour automatique, Updater) redemandait d'envoyer le
+    // formulaire ; la page restait bloquée derrière. Réécrire l'entrée la change en GET (vérifié dans Chrome) et enlève
+    // au passage les jetons __cf_chl_* de l'adresse. Aucun formulaire du site ne part au serveur en POST.
+    try {
+      const u = new URL(location.href);
+      Array.from(u.searchParams.keys()).filter(k => k.indexOf('__cf_chl') === 0).forEach(k => u.searchParams.delete(k));
+      history.replaceState(history.state, '', u.href);
+    } catch (e) { /* adresse inchangée */ }
   </script>
-  <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RNG∞</title>
   <meta name="description" content="Roll a number from 0 to 1,000,000 and see how rare it is: hundreds of badges, live duels, skins, daily quests. Free, in your browser, no download.">
@@ -35,12 +56,14 @@
   <link rel="icon" href="/img/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"RNG∞","alternateName":["RNG Infinite","rng-infinite"],"url":"https://rng-infinite.com/"}</script>
+  <!-- Agenda: navigationEntry?.type === 'reload' => location.replace('/') via js/agenda-gate.js. -->
+  <script src="js/agenda-gate.js?v=agenda-20261212-gate"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&family=Press+Start+2P&family=Graduate&family=Share+Tech+Mono&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=agenda-20261207-official-style">
-  <link rel="stylesheet" href="css/premium.css?v=agenda-20261207-official-premium">
-  <link rel="stylesheet" href="css/buttons.css?v=agenda-20261207-official-buttons">
+  <link rel="stylesheet" href="css/style.css?v=agenda-20261212-style">
+  <link rel="stylesheet" href="css/premium.css?v=agenda-20261212-premium">
+  <link rel="stylesheet" href="css/buttons.css?v=agenda-20261212-buttons">
   <script>
     // Thème appliqué avant le rendu pour éviter le flash.
     (function () {
@@ -51,10 +74,42 @@
     })();
   </script>
   <script>
-    // Dans Agenda, actualiser un mini-jeu revient toujours au calendrier.
-    const agendaGame = location.pathname.startsWith('/rng') || location.pathname.startsWith('/jeux/rng');
-    const navigationEntry = performance.getEntriesByType('navigation')[0];
-    if ((navigationEntry?.type === 'reload' && agendaGame) || (performance.navigation?.type === 1 && agendaGame)) location.replace('/');
+    // Jeu qui ne démarre pas (signalé sur « Lucide », 2026-12-10 : « ça ne marche pas », page vide) : vieille WebView
+    // Android, navigateur intégré trop limité, fichier js/ pas arrivé… Les scripts de la page s'exécutent tous avant
+    // DOMContentLoaded ; js/app.js pose window.RNG_BOOTED à sa dernière ligne. Sans lui à ce moment-là, le jeu ne
+    // démarrera plus : un message lisible remplace la page vide (pas un délai fixe : sur un téléphone lent, app.js peut
+    // mettre plus de 8 s à arriver). En JavaScript ancien (ES5) et en ligne : il doit marcher là où le reste casse.
+    (function () {
+      var errs = [];
+      window.addEventListener('error', function (e) {
+        if (!e || errs.length > 3) return;
+        var t = e.target, src = t && t.tagName === 'SCRIPT' ? t.src : '', f = src || e.filename || '';
+        if (f.indexOf(location.origin + '/js/') !== 0) return;
+        f = f.slice(location.origin.length + 4).replace(/[?#].*$/, '');
+        errs.push(src ? 'not loaded: ' + f : String(e.message || 'error').slice(0, 120) + ' (' + f + ':' + (e.lineno || 0) + ')');
+      }, true);
+      function show() {
+        if (window.RNG_BOOTED || document.getElementById('boot-fail')) return;
+        var fr = false;
+        try { fr = /^fr/i.test(localStorage.getItem('rng-lang') || navigator.language || ''); } catch (e) { fr = /^fr/i.test(navigator.language || ''); }
+        var old = document.querySelector('.oldb'); if (old && old.parentNode) old.parentNode.removeChild(old);
+        var box = document.createElement('div'), el = function (tag, text, css) { var n = document.createElement(tag); n.textContent = text; if (css) n.style.cssText = css; box.appendChild(n); return n; };
+        box.id = 'boot-fail'; box.setAttribute('role', 'alert'); box.setAttribute('data-no-i18n', '');
+        box.style.cssText = 'max-width:34rem;margin:1.5rem auto;padding:1.1rem 1.25rem 1rem;border-radius:14px;background:#fff7ed;color:#1f2937;border:1px solid #f59e0b;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left';
+        el('h2', fr ? '⚠️ RNG∞ n’a pas pu démarrer dans ce navigateur' : '⚠️ RNG∞ could not start in this browser', 'margin:0 0 .5rem;font-size:1.15rem;line-height:1.3');
+        el('p', fr
+          ? 'Ton navigateur est trop ancien ou trop limité pour le jeu (certains navigateurs intégrés à une appli coupent des fonctions dont les sites ont besoin). Ouvre rng-infinite.com dans Chrome, Firefox ou Safari, ou mets à jour « Android System WebView » et ton navigateur depuis le Play Store.'
+          : 'Your browser is too old or too limited for the game (some in-app browsers turn off features websites need). Open rng-infinite.com in Chrome, Firefox or Safari, or update “Android System WebView” and your browser from the Play Store.', 'margin:0 0 .75rem');
+        var again = el('button', fr ? 'Réessayer' : 'Try again', 'padding:.5rem 1rem;border:0;border-radius:10px;background:#1f2937;color:#fff;font:inherit;font-weight:600;cursor:pointer');
+        again.type = 'button';
+        again.addEventListener('click', function () { location.reload(); });
+        el('p', (errs.length ? errs.join(' · ') + ' — ' : '') + navigator.userAgent, 'margin:.75rem 0 0;font-size:.75rem;color:#6b7280;word-break:break-word');
+        var app = document.getElementById('app');
+        if (app) app.insertBefore(box, app.firstChild); else document.body.insertBefore(box, document.body.firstChild);
+      }
+      function check() { setTimeout(show, 1500); }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
+    })();
   </script>
 </head>
 <body>
@@ -136,7 +191,7 @@
   <nav class="subnav" id="subnav" aria-label="Section" hidden></nav>
   <main id="app" class="app"></main>
   <!-- Joueurs actifs en direct, en bas de chaque page (demandé par Sacha, 2026-11-01). -->
-  <footer class="site-foot" id="site-foot" hidden><span class="sf-dot" aria-hidden="true"></span><span id="sf-online"></span><span class="sf-tag">Live</span></footer>
+  <footer class="site-foot" id="site-foot" hidden><span class="sf-dot" aria-hidden="true"></span><span id="sf-online"></span><span class="sf-tag">Live</span><span class="sf-rec" id="sf-rec" title="Most players online at the same time" hidden></span></footer>
 
   <div id="modal-root"></div>
   <div id="tooltip" class="chart-tooltip" hidden></div>
@@ -159,27 +214,27 @@
 
   <noscript><p class="noscript">RNG∞ needs JavaScript to roll.</p></noscript>
 
-  <script src="js/compat.js?v=agenda-20261207-compat"></script>
-  <script src="js/badge-meta.js?v=agenda-20261207-badge-meta"></script>
-  <script src="js/percentiles.js?v=agenda-20261207-percentiles"></script>
-  <script src="js/config.js?v=agenda-20261207-config"></script>
-  <script src="js/engine.js?v=agenda-20261207-engine"></script>
-  <script src="js/chess.js?v=agenda-20261207-chess"></script>
-  <script src="js/shop.js?v=agenda-20261207-official-shop"></script>
-  <script src="js/sharecard.js?v=agenda-20261207-sharecard"></script>
-  <script src="js/emotes.js?v=agenda-20261207-emotes"></script>
-  <script src="js/quests.js?v=agenda-20261207-quests"></script>
-  <script src="js/i18n.js?v=agenda-20261207-i18n"></script>
-  <script src="js/achievements.js?v=agenda-20261207-achievements"></script>
-  <script src="js/store.js?v=agenda-20261207-store"></script>
-  <script src="js/synth.js?v=agenda-20261207-synth"></script>
-  <script src="js/sound.js?v=agenda-20261207-sound"></script>
-  <script src="js/skinfx.js?v=agenda-20261207-skinfx"></script>
-  <script src="js/fishing.js?v=agenda-20261207-fishing"></script>
-  <script src="js/wallfx.js?v=agenda-20261207-wallfx"></script>
+  <!-- Vieux navigateurs (IAmNotLucky, 2026-11-25) : polyfills, échantillon des erreurs, bandeau. Toujours en premier. -->
+  <script src="js/compat.js?v=agenda-20261212-compat"></script>
+  <script src="js/badge-meta.js?v=agenda-20261212-badge-meta"></script>
+  <script src="js/percentiles.js?v=agenda-20261212-percentiles"></script>
+  <script src="js/config.js?v=agenda-20261212-config"></script>
+  <script src="js/engine.js?v=agenda-20261212-engine"></script>
+  <script src="js/chess.js?v=agenda-20261212-chess"></script>
+  <script src="js/shop.js?v=agenda-20261212-shop"></script>
+  <script src="js/sharecard.js?v=agenda-20261212-sharecard"></script>
+  <script src="js/emotes.js?v=agenda-20261212-emotes"></script>
+  <script src="js/quests.js?v=agenda-20261212-quests"></script>
+  <script src="js/i18n.js?v=agenda-20261212-i18n"></script>
+  <script src="js/achievements.js?v=agenda-20261212-achievements"></script>
+  <script src="js/store.js?v=agenda-20261212-store"></script>
+  <script src="js/synth.js?v=agenda-20261212-synth"></script>
+  <script src="js/sound.js?v=agenda-20261212-sound"></script>
+  <script src="js/skinfx.js?v=agenda-20261212-skinfx"></script>
+  <script src="js/fishing.js?v=agenda-20261212-fishing"></script>
+  <script src="js/wallfx.js?v=agenda-20261212-wallfx"></script>
   <!-- Données du mode difficile : jamais lues ici (type text/plain), chargées par js/app.js au premier passage en Hard. -->
-  <script type="text/plain" id="hard-data" src="js/hard-data.js?v=agenda-20261207-hard-data"></script>
-  <script src="js/app.js?v=agenda-20261207-rng-official-app"></script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"c96313db068641b1a4bd98af1942db20","r":1,"spa":2}' crossorigin="anonymous"></script>
+  <script type="text/plain" id="hard-data" src="js/hard-data.js?v=agenda-20261212-hard-data"></script>
+  <script src="js/app.js?v=agenda-20261212-app"></script>
 </body>
 </html>

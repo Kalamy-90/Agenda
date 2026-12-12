@@ -1060,6 +1060,18 @@
   text-shadow: 0 2px 0 #b9b3a2, 0 0 3px rgba(0, 30, 12, .8), 0 0 .4em rgba(0, 30, 12, .7);
   --gs: 0 .3em 0 #7f1d1d, 0 .5em 1em rgba(21, 128, 61, .3); --gs-h: 0 .34em 0 #7f1d1d, 0 .7em 1.4em rgba(255, 255, 255, .3); --gs-a: 0 .06em 0 #7f1d1d; }
 .btn-roll.gen-santahat:is(:hover, :where(.rb-hit:hover) > *) { filter: brightness(1.08); }
+/* Hot Cocoa (Noël 2026, idée de Spinning Illusion, 2026-12-10) : une tasse de chocolat chaud vue de face, rouge à bande
+   crème, le chocolat en haut avec un reflet ; texte en guimauve. */
+.btn-roll.gen-hotcocoa { border: 2px solid #5c0d11; border-radius: .6em; color: #fffaf3;
+  background:
+    radial-gradient(ellipse 22% 3px at 28% 3px, rgba(255, 230, 200, .35), transparent) no-repeat,
+    linear-gradient(180deg, #4a2414 0 6px, #7a4426 6px 8px, transparent 8px),
+    linear-gradient(180deg, transparent 80%, #fbf3e6 80% 88%, transparent 88%),
+    linear-gradient(90deg, rgba(0, 0, 0, .25), transparent 18%, rgba(255, 255, 255, .18) 28%, transparent 45%, rgba(0, 0, 0, .3)),
+    linear-gradient(180deg, #d0353a, #ad2127 60%, #7d1418);
+  text-shadow: 0 1px 0 #f1dfcf, 0 2px 0 #d9bca4, 0 3px 2px rgba(60, 10, 5, .8);
+  --gs: 0 .3em 0 #4a0b0e, 0 .5em 1em rgba(173, 33, 39, .3); --gs-h: 0 .34em 0 #4a0b0e, 0 .7em 1.4em rgba(255, 190, 110, .4); --gs-a: 0 .06em 0 #4a0b0e; }
+.btn-roll.gen-hotcocoa:is(:hover, :where(.rb-hit:hover) > *) { filter: brightness(1.08); }
 /* Turkey Roast (Thanksgiving 2026) : la queue de la dinde en éventail derrière le texte (plumes châtaigne, pointes
    crème), le centre plus sombre ; texte doré comme la peau rôtie. Au survol, la queue s'ouvre un peu plus. */
 .btn-roll.gen-turkey { border: 2px solid #3a1505; border-radius: .6em; color: #ffd88a;

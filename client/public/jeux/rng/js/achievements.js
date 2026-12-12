@@ -91,6 +91,8 @@
     { id: 'allwalls', emoji: '🖼️', title: 'Interior Designer', desc: 'Own every wallpaper (limited ones excepted)', ...step(st => num(st.allWalls), 1) },
     { id: 'coinmillionaire', emoji: '🤑', title: 'Coin Millionaire', desc: 'Hold 1,000,000 coins at once', ...step(st => num(st.millionaire), 1) }, // idée d'A Dude (2026-10-21)
     { id: 'legend', emoji: '🗿', title: 'Legend', desc: 'Make 100,000 rolls', ...step(st => rollsOf(st), 100000) }, // idée de PRISMA123 (2026-10-20)
+    // idée de boskar (2026-12-10) : « Unemployed » à 500 000 tirages, entre Legend (100 000) et le Roi (1 000 000).
+    { id: 'unemployed', emoji: '📺', title: 'Unemployed', desc: 'Make 500,000 rolls', ...step(st => rollsOf(st), 500000) },
     { id: 'unemployking', emoji: '🛋️', title: 'The King Of Unemployment', desc: 'Make 1,000,000 rolls', ...step(st => rollsOf(st), 1000000) }, // idée d'A Dude (2026-10-22)
     { id: 'unemploygod', emoji: '🛐', title: 'The God Of Unemployment', desc: 'Make 10,000,000 rolls', ...step(st => rollsOf(st), 10000000) },
     // Idées de PRISMA123 (2026-11-03) : un titre pour un Mythic ou mieux en mode difficile (top 0,02 %, 1 sur ~5 500), et
@@ -212,8 +214,11 @@
     { id: 'supporter', emoji: '💗', title: 'Supporter', desc: 'Contribute to the server fund', ...step(st => num(st.supporter), 1) },
     // Réservé au créateur du site (marqué à sa connexion Google) ; caché aux autres, même verrouillé.
     // Code SPOOKYMONTH (Halloween 2026) : caché à ceux qui ne l'ont pas, pour ne pas dévoiler le code.
-    { id: 'gatekeep', emoji: '🚧', title: 'Gatekeep', desc: 'Redeemed the BC code', hidden: true, ...step(st => num(st.gatekeep), 1) },
-    { id: 'epitech', emoji: '🖥️', title: 'Epitech > 42', desc: 'Redeemed the EPITECH>42 code', hidden: true, ...step(st => num(st.epitech), 1) },
+    // signalé par Left (2026-12-11) : « Redeemed the BC code » se lisait dans l'onglet Special du profil des autres, qui
+    // ont ainsi le code. Le texte ne nomme plus le code (ce fichier est public : le cacher seulement à l'affichage ne
+    // suffisait pas) ; l'API ne renvoie que les identifiants des succès.
+    { id: 'gatekeep', emoji: '🚧', title: 'Gatekeep', desc: 'Redeemed a secret code', hidden: true, ...step(st => num(st.gatekeep), 1) },
+    { id: 'epitech', emoji: '🖥️', title: 'Epitech > 42', desc: 'Redeemed a secret code', hidden: true, ...step(st => num(st.epitech), 1) },
     { id: 'spooky', emoji: '🎃', title: 'Spooky', desc: 'Redeemed the Halloween 2026 code', hidden: true, ...step(st => num(st.spooky), 1) },
     // Visible verrouillé (2026-10-16) : les joueurs savent qu'il y a 3 codes à chercher.
     { id: 'bughunter', emoji: '🐛', title: 'Bug Hunter', desc: 'Report a bug that gets fixed', ...step(bugsDone, 1) },
@@ -222,6 +227,8 @@
     // « Exterminator » est le nom de Jacksonw ; « Bug God » (We luv u bee) laissé de côté pour rester sobre.
     { id: 'bugs5', emoji: '🪲', title: 'Bug Squasher', desc: 'Report 5 bugs that get fixed', ...step(bugsDone, 5) },
     { id: 'bugs10', emoji: '🪤', title: 'Exterminator', desc: 'Report 10 bugs that get fixed', ...step(bugsDone, 10) },
+    // idée d'EnderCat (2026-12-10) : 25 bugs corrigés, comme les 25 idées d'Absolute Genius ; même compteur.
+    { id: 'bugs25', emoji: '🐞', title: 'Bug Slayer', desc: 'Report 25 bugs that get fixed', ...step(bugsDone, 25) },
     { id: 'contributor', emoji: '💡', title: 'Contributor', desc: 'Send an idea that gets added to the game', ...step(ideasDone, 1) },
     // Idée de Jacksonw (2026-11-11) : 5 et 10 idées ajoutées, même compteur (stats.ideasAdded, posé quand l'idée passe à
     // « Added »). Il proposait « Einstein » : pas de nom de vraie personne, donc des titres dans le même esprit.
@@ -362,7 +369,7 @@
   // Chaque succès est dans une seule catégorie, du plus facile au plus dur ; tools/test-api.mjs vérifie qu'aucun ne
   // manque et qu'aucun n'est en double. L'ordre de LIST ne compte plus pour l'affichage.
   const CATEGORIES = [
-    { id: 'rolls', emoji: '🎲', name: 'Rolling', desc: 'How many rolls you make', ids: ['rookie', 'regular', 'addict', 'nolife', 'legend', 'unemployking', 'unemploygod', 'year2026', 'dejavu', 'brokenrecord', 'dups100', 'dups500', 'dups2000', 'same3', 'same5', 'same10'] },
+    { id: 'rolls', emoji: '🎲', name: 'Rolling', desc: 'How many rolls you make', ids: ['rookie', 'regular', 'addict', 'nolife', 'legend', 'unemployed', 'unemployking', 'unemploygod', 'year2026', 'dejavu', 'brokenrecord', 'dups100', 'dups500', 'dups2000', 'same3', 'same5', 'same10'] },
     { id: 'luck', emoji: '🍀', name: 'Luck', desc: 'The rarest (and worst) numbers you roll', ids: ['lucky', 'blessed', 'anomaly', 'mythic', 'chosen', 'celestial', 'divine', 'godlike', 'infinite', 'inf3', 'inf5', 'infall', 'spectrum', 'truespectrum', 'millionaire', 'drastix', 'cursed', 'jinxed', 'hexed', 'garbageman', 'landwaster', 'landworker', 'landmanager', 'landtoxic', 'landlucky', 'landking', 'dry25', 'dry35', 'dry45'] },
     { id: 'hard', emoji: '🔥', name: 'Hard mode', desc: 'Rolls and rarities in Hard mode', ids: ['hard5k', 'hard10k', 'hard50k', 'hard100k', 'hardmythic', 'hardinfinite', 'harddup', 'harddup3'] },
     { id: 'collection', emoji: '📚', name: 'Collection', desc: 'Badges and different numbers you find', ids: ['collector', 'hoarder', 'completionist', 'colcommon', 'coluncommon', 'colrare', 'colepic', 'colanomaly', 'colmythic', 'colcelestial', 'colall', 'uniq100', 'uniq500', 'uniq1k', 'uniq5k', 'uniq10k', 'uniq50k', 'uniq100k', 'uniq250k', 'uniq500k', 'uniq632k', 'uniqall'] },
@@ -371,7 +378,7 @@
     { id: 'coins', emoji: '🪙', name: 'Coins & shop', desc: 'Coins you earn and what you collect in the shop', ids: ['piggybank', 'moneymaker', 'coinmachine', 'coinmillionaire', 'cardshark', 'connoisseur', 'allbuttons', 'allemotes', 'allwalls', 'allsounds', 'shopaholic', 'names5', 'allnames', 'allbanners'] },
     { id: 'clan', emoji: '🏯', name: 'Clans', desc: 'Helping your clan', ids: ['clan5k', 'clanpatron', 'clan15k', 'clan25k', 'clanbenefactor', 'clanpillar', 'clanchamp', 'clanmvp', 'clanteam', 'seasonpodium', 'seasonchamp'] },
     { id: 'time', emoji: '⏱️', name: 'Dedication', desc: 'Time played and daily bonus streaks', ids: ['time1', 'time10', 'time50', 'time100', 'time250', 'time500', 'time1000', 'afk10', 'afk100', 'afk250', 'afk500', 'afk1000', 'streak30', 'streak100', 'streak365'] },
-    { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'gift2500', 'gift5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'ideas25', 'bughunter', 'bugs5', 'bugs10', 'supporter', 'eventhunter', 'codehunter', 'egghunter'] },
+    { id: 'community', emoji: '💬', name: 'Community', desc: 'Chat, gifts, ideas, bug reports and events', ids: ['chat10', 'chat100', 'chat500', 'chat1000', 'chat5000', 'gift2500', 'gift5000', 'generous', 'contributor', 'ideas5', 'ideas10', 'ideas25', 'bughunter', 'bugs5', 'bugs10', 'bugs25', 'supporter', 'eventhunter', 'codehunter', 'egghunter'] },
     // Titres d'un événement limité dans le temps (Winter Festival 2026) : pas de titre de maîtrise pour cette catégorie.
     { id: 'season', emoji: '❄️', name: 'Seasonal', desc: 'Titles from limited-time events', ids: ['snowbound', 'festive', 'winterlegend'] },
     { id: 'special', emoji: '🔑', name: 'Special', desc: 'Secret codes, staff roles and Prestige shop titles', ids: ['gatekeep', 'epitech', 'spooky', 'owner', 'manager', 'mod', 'ideas', 'pentester', 'tycoon', 'magnate', 'emperor'] },
@@ -390,6 +397,10 @@
     'dry25', 'dry35', 'dry45', // sécheresses (Dhm, 2026-12-01) : ajoutées après Fortune Master, même raison
     'jinxed', 'hexed', 'arenalegend', 'survivor', // Ezi500 (2026-11-29), R77 et Lord Stalmaster (2026-12-02) : même raison
     'ideas25', // R77 (2026-12-03) : même raison
+    'bugs25', // EnderCat (2026-12-10) : même raison
+    // Unemployed (500 000 tirages, boskar, 2026-12-10) n'est plus en bonus (signalé par Westisdabest, jimjimjim et
+    // Electroproton, 2026-12-11) : Master Roller exige déjà 1 000 000 et 10 000 000 tirages (même compteur rollsOf), donc
+    // tout joueur qui a le titre a aussi Unemployed. L'exiger ne retire le titre à personne.
     // Egg Hunter : seulement pendant la chasse aux œufs du printemps ; l'exiger bloquait Community Hero le reste de l'année
     // (signalé par lennarttrannel et CococoChezborgor, 2026-12-03).
     'egghunter']);

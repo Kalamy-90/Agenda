@@ -1340,6 +1340,20 @@ a.btn { text-decoration: none; } /* revue du 2026-11-10 : un lien .btn était so
   background: linear-gradient(105deg, transparent 30%, rgba(255, 236, 170, .45) 50%, transparent 70%);
   animation: sweep 1.1s .3s ease-out both;
 }
+/* Alertes « X rolled a Divine » aux couleurs de leur rareté (idée de Westisdabest, 2026-12-10) : les variables --t-* de
+   [data-tier] (cartes, chat, fil Live), clair et sombre ; --surface dessous, car les dégradés sombres sont translucides. */
+.toast.achv.toast-tier {
+  border-color: var(--t-border); color: var(--t-text);
+  background: linear-gradient(135deg, var(--t-from), var(--t-via) 55%, var(--t-to)), var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--t-border) 35%, transparent), 0 12px 32px color-mix(in srgb, var(--t-border) 40%, transparent);
+}
+/* Celestial en clair : #0e7490 sur son cyan pâle ne fait que 4,35:1 ; un cyan plus sombre (≥ 4,5) pour ces annonces. */
+html:not(.dark) :is(.toast-tier, .gc-sys)[data-tier="celestial"] { --t-text: #155e75; }
+/* Réglage « Big-roll effects » coupé (B3D_SP1D3R, Dronelush, BATZ734, 2026-12-10) : annonces de grands tirages immobiles
+   (balayage de l'alerte, arrivée lumineuse du fil Live, ☣️ qui tangue, pastille Infinite arc-en-ciel). */
+html.no-bigfx .toast.achv.toast-tier::after { animation: none; opacity: 0; }
+html.no-bigfx :is(.lf-in, .gc-waste .gc-sys-ic, :is(.gc-sys, .lf-row) .pill) { animation: none; }
+.toast.achv.toast-tier::after { background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--t-hl, #fff) 55%, transparent) 50%, transparent 70%); }
 .btn:active, .btn-roll:active, .seg button:active, .react-btn:active, .ach-btn:active { transform: translateY(1px) scale(.97); }
 .ach.equipped { animation: equip-glow 1s ease-out; }
 @keyframes equip-glow { 0% { box-shadow: 0 0 0 2px var(--ep-outline), 0 0 26px var(--ep-outline); } 100% { box-shadow: 0 0 0 2px var(--ep-outline); } }
@@ -2412,6 +2426,10 @@ html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba
 .q-reroll { flex: none; width: 2rem; height: 2rem; border-radius: 999px; border: 1px solid var(--outline); background: var(--surface-raised); font-size: .9rem; line-height: 1; cursor: pointer; padding: 0; transition: transform .2s var(--ease-out), border-color .2s; }
 .q-reroll:hover, .q-reroll:focus-visible { border-color: var(--outline-strong); transform: rotate(90deg); }
 .q-reroll:disabled { opacity: .5; cursor: default; transform: none; }
+/* Quête qui mène à l'endroit où la faire (idée de Ravadvar2, 2026-12-08) : casino, duels, écran de tirage. */
+.quest[data-go] { cursor: pointer; border-radius: .5rem; transition: background-color .15s; }
+.quest[data-go]:hover, .quest[data-go]:focus-visible { background: var(--surface-raised); }
+.quest[data-go] .quest-text > b::after { content: ' ›'; color: var(--prose-3); font-weight: 700; }
 
 .case-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .8rem; }
 .case-tile { display: flex; flex-direction: column; align-items: center; gap: .45rem; padding: 1rem .8rem; border: 1px solid var(--outline); border-radius: .8rem; background: var(--surface-dim); text-align: center; }
@@ -2665,6 +2683,10 @@ html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba
 .chat-msg { display: flex; align-items: baseline; gap: .5rem; font-size: .84rem; line-height: 1.35; animation: chat-in .22s var(--ease-out) backwards; }
 .chat-name { flex: none; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .72rem; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; color: var(--prose-2); }
 .chat-msg.mine .chat-name { color: var(--ep-text, var(--prose)); }
+.chat-name .player-link { color: inherit; font-weight: inherit; }
+/* Titre, étoile et 💗 après le pseudo, comme dans le chat global (signalé par jimjimjim, 2026-12-09, chatTagsHTML). */
+.chat-tags { flex: none; display: inline-flex; align-items: baseline; max-width: 100%; margin-left: -.25rem; white-space: nowrap; font-size: .8rem; }
+.chat-tags > :first-child { margin-left: 0; }
 /* Le texte garde au moins 8rem : avec 🙂+, Edit et Delete à côté, il tombait à une lettre par ligne sur téléphone
    (Idkwhatnamemyself, 2026-11-03). Les boutons passent à la ligne suivante quand la place manque. */
 .chat-msg { flex-wrap: wrap; row-gap: 0; }
@@ -2687,6 +2709,11 @@ html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba
 .chat-menu { display: flex; flex-wrap: wrap; gap: .3rem; margin: .15rem 0 .25rem; }
 .chat-menu button { border: 1px solid var(--outline); border-radius: 999px; background: var(--surface); padding: .15rem .55rem; font: inherit; font-size: .72rem; font-weight: 600; color: var(--prose-2); cursor: pointer; }
 .chat-menu button:hover, .chat-menu button:focus-visible { color: var(--prose); border-color: var(--prose-3); }
+/* Réponses dans le chat du duel (CococoChezborgor-san et Westisdabest, 2026-12-10) : la citation au-dessus du message,
+   le bandeau « Replying to » et « X is typing… » au-dessus du champ. */
+.chat-item > .cr-quote { margin: .1rem 0 .1rem; font-size: .72rem; }
+#chat-typing { padding: 0 .1rem; }
+#chat-replying { margin: .35rem 0 .1rem; }
 
 /* Tirage fait hors ligne : gardé dans l'historique, non compté. */
 .offline-tag { font-size: .58rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--prose-3); border: 1px dashed var(--outline-strong); border-radius: 999px; padding: .05rem .4rem; }
@@ -3277,6 +3304,8 @@ html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba
   .corners { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; padding: 0 0 1.4rem; position: relative; z-index: 1; }
   .corners .gh-corner { position: relative; inset: auto; opacity: .9; }
   .app { padding-bottom: 2rem; }
+  /* Écran du tirage : la rangée sous les boutons du tirage, au-dessus des badges (MarkusL4VR, 2026-12-10, Corners). */
+  .r-corners .corners { padding: 1rem 0 .2rem; }
 }
 /* Très petit téléphone (320 px) : huit onglets, la langue et le joueur tiennent sans se chevaucher. */
 @media (max-width: 350px) {
@@ -3431,6 +3460,7 @@ html:not(.dark) .side-candy { --side-bg: radial-gradient(circle at 20% 30%, rgba
 .ttp-how > span:first-child, .ttp-me > span:first-child { font-weight: 700; color: var(--prose); }
 .ttp-me { padding-top: .3rem; border-top: 1px solid var(--outline); }
 .ttp-me .mono { font-family: var(--font-mono); }
+.ttp-own { color: var(--prose-2); } /* combien l'ont (Jacksonw, 2026-12-10) */
 .xv-note { margin: -.2rem 0 .5rem; }
 .xv-exp { color: var(--prose-2); font-family: var(--font-mono); }
 @media (max-width: 560px) {
@@ -3874,6 +3904,8 @@ html.perf .rays, html.perf .vignette, html.perf .skin-fx-in, html.perf .skin-fx-
 .idea-head .o-del { margin-left: auto; padding: .25rem .5rem; }
 /* Retirer sa suggestion (idée d'IAmNotLucky, 2026-11-14) : petit bouton à droite de l'en-tête. */
 .idea-head .idea-unsend { margin-left: auto; padding: .2rem .55rem; font-size: .78rem; min-height: 0; }
+/* Déjà lu, plus modifiable : une note à la place des boutons (signalé par Spooky Lukie, 2026-12-08). */
+.idea-head .idea-locked { margin: 0 0 0 auto; font-size: .7rem; }
 .o-moves { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .55rem; }
 .o-moves .btn { padding: .3rem .6rem; font-size: .72rem; }
 .o-pill { padding: .1rem .45rem; border-radius: 999px; font-size: .68rem; font-weight: 800; background: var(--surface-raised); color: var(--prose-2); }
@@ -6545,8 +6577,14 @@ html:not(.dark) .wall-preview.wp-blueskies::after { background-image: url("data:
 /* 🔭 Milky Way : un ciel noir de campagne (sombre) ou une carte du ciel imprimée (clair) */
 .wp-milkynight { background: radial-gradient(ellipse 50% 40% at 15% 95%, rgba(120, 72, 60, .25), transparent 70%), linear-gradient(180deg, #03040c 0%, #060918 60%, #0b0f24 100%); }
 html:not(.dark) .wp-milkynight { background: radial-gradient(ellipse 80% 75% at 50% 50%, transparent 55%, rgba(176, 150, 100, .2) 100%), linear-gradient(180deg, #f8f2e3 0%, #f1e8d2 100%); }
-.wall-preview.wp-milkynight::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMid slice'><defs><radialGradient id='m'><stop offset='0' stop-color='%23c7d2fe' stop-opacity='.4'/><stop offset='1' stop-color='%23c7d2fe' stop-opacity='0'/></radialGradient><radialGradient id='c'><stop offset='0' stop-color='%23ffc48c' stop-opacity='.45'/><stop offset='1' stop-color='%23ffc48c' stop-opacity='0'/></radialGradient></defs><ellipse cx='100' cy='48' rx='125' ry='20' fill='url(%23m)' transform='rotate(-27 100 48)'/><ellipse cx='42' cy='80' rx='34' ry='14' fill='url(%23c)' transform='rotate(-27 42 80)'/><path d='M8 104 Q70 66 120 40 T206 -6' stroke='%2303040c' stroke-width='3' fill='none' opacity='.45'/><g fill='%23fff'><circle cx='20' cy='12' r='.8'/><circle cx='60' cy='22' r='.6'/><circle cx='95' cy='8' r='.7'/><circle cx='150' cy='14' r='.9'/><circle cx='170' cy='48' r='.6'/><circle cx='30' cy='40' r='.6'/><circle cx='118' cy='60' r='.5'/><circle cx='84' cy='40' r='.5'/><circle cx='132' cy='32' r='.6'/><circle cx='64' cy='58' r='.6'/><circle cx='108' cy='30' r='.5'/><circle cx='180' cy='26' r='.7'/></g><path d='M0 100V86 Q30 80 60 84 T120 82 T200 85V100Z' fill='%2305070f'/><g fill='%2302030a'><path d='M14 87l3-11 3 11z'/><path d='M22 86l2.5-8 2.5 8z'/><path d='M176 85l3-12 3 12z'/><path d='M186 86l2.5-8 2.5 8z'/></g><path d='M152 87l5-6 5 6z' fill='%23f59e0b'/><circle cx='157' cy='84' r='8' fill='%23fbbf24' opacity='.15'/></svg>"); }
-html:not(.dark) .wall-preview.wp-milkynight::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMid slice'><g fill='none' stroke='%232b3a5e' stroke-opacity='.08'><ellipse cx='100' cy='160' rx='60' ry='70'/><ellipse cx='100' cy='160' rx='100' ry='110'/><ellipse cx='100' cy='160' rx='140' ry='150'/></g><ellipse cx='100' cy='48' rx='125' ry='18' fill='%235070be' opacity='.1' transform='rotate(-27 100 48)'/><g fill='%232b3a5e' opacity='.55'><circle cx='20' cy='86' r='.6'/><circle cx='34' cy='76' r='.5'/><circle cx='48' cy='72' r='.7'/><circle cx='56' cy='62' r='.5'/><circle cx='70' cy='60' r='.6'/><circle cx='78' cy='50' r='.5'/><circle cx='92' cy='46' r='.7'/><circle cx='104' cy='40' r='.5'/><circle cx='112' cy='34' r='.6'/><circle cx='126' cy='30' r='.5'/><circle cx='140' cy='22' r='.7'/><circle cx='152' cy='16' r='.5'/><circle cx='166' cy='10' r='.6'/><circle cx='40' cy='84' r='.5'/><circle cx='62' cy='70' r='.5'/><circle cx='86' cy='56' r='.6'/><circle cx='120' cy='42' r='.5'/><circle cx='146' cy='28' r='.5'/><circle cx='30' cy='20' r='.7'/><circle cx='170' cy='60' r='.7'/></g><path d='M30 20 L48 30 L44 44 M170 60 L160 50' stroke='%232b3a5e' stroke-opacity='.3' stroke-width='.4' fill='none'/><path d='M0 100V86 Q30 80 60 84 T120 82 T200 85V100Z' fill='%23efe7d1' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.5'/><path d='M152 87l5-6 5 6z' fill='%23f3d9a4' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.5'/></svg>"); }
+/* signalé par SpaceMacaw (2026-12-11) : « the Milky Way wallpaper appears blurred in previews and as a banner ». La
+   miniature n'avait qu'un dégradé et douze points : agrandie en bannière (7 fois plus large que haute), il ne restait
+   qu'une traînée floue. Maintenant des centaines d'étoiles nettes serrées le long de la bande et deux filaments de
+   poussière, comme la vraie scène (générées une fois, graine fixe) ; en bannière, la bande gardée est celle de l'horizon
+   (collines, sapins, tente et cœur orangé), comme Night Highway. */
+.wall-preview.wp-milkynight::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMid slice'><defs><radialGradient id='m'><stop offset='0' stop-color='%23c7d2fe' stop-opacity='.32'/><stop offset='1' stop-color='%23c7d2fe' stop-opacity='0'/></radialGradient><radialGradient id='c'><stop offset='0' stop-color='%23ffc48c' stop-opacity='.4'/><stop offset='1' stop-color='%23ffc48c' stop-opacity='0'/></radialGradient></defs><ellipse cx='100' cy='48' rx='125' ry='17' fill='url(%23m)' transform='rotate(-27 100 48)'/><ellipse cx='100' cy='48' rx='120' ry='7' fill='url(%23m)' transform='rotate(-27 100 48)'/><ellipse cx='42' cy='80' rx='30' ry='11' fill='url(%23c)' transform='rotate(-27 42 80)'/><g fill='none' stroke='%2303040c' stroke-linecap='round'><path d='M-10.1 107.2L-5.7 104.9L-1.3 102.5L3.1 100.1L7.4 97.6L11.7 95L16 92.4L20.3 89.9L24.6 87.3L28.9 84.7L33.2 82.2L37.6 79.7L42 77.3L46.4 74.9L50.8 72.6L55.3 70.4L59.8 68.3L64.4 66.2L69 64.2L73.6 62.2L78.2 60.2L82.8 58.3L87.4 56.3L92 54.3L96.6 52.3L101.2 50.3L105.7 48.1L110.2 45.9L114.6 43.7L119.1 41.3L123.4 38.9L127.8 36.5L132.1 33.9L136.4 31.4L140.7 28.8L145 26.2L149.3 23.6L153.6 21L157.9 18.5L162.3 16.1L166.7 13.7L171.1 11.3L175.6 9.1L180.1 6.9L184.6 4.8L189.2 2.7L193.7 .7L198.4 -1.3L203 -3.2L207.6 -5.2L212.2 -7.1' stroke-width='1.6' stroke-opacity='.6'/><path d='M-13.8 99.9L-9.5 97.3L-5.2 94.8L-.9 92.3L3.5 89.9L7.9 87.6L12.4 85.4L17 83.3L21.5 81.2L26.1 79.3L30.8 77.3L35.4 75.4L40.1 73.6L44.7 71.7L49.4 69.8L54 67.9L58.6 65.9L63.2 63.8L67.7 61.6L72.1 59.4L76.6 57L80.9 54.6L85.3 52.1L89.6 49.5L93.8 46.9L98.1 44.2L102.3 41.6L106.6 38.9L110.9 36.3L115.1 33.7L119.5 31.1L123.8 28.7L128.2 26.3L132.7 24.1L137.2 21.9L141.7 19.8L146.3 17.8L150.9 15.8L155.6 13.9L160.2 12L164.9 10.2L169.6 8.3L174.2 6.4L178.8 4.4L183.4 2.4L187.9 .3L192.4 -1.9L196.9 -4.2L201.3 -6.6L205.6 -9L209.9 -11.6' stroke-width='1' stroke-opacity='.5'/></g><path d='M104.4 8.3h0M64.1 77.5h0M161.6 81.6h0M173.7 27.6h0M34.3 70.3h0M96.7 43.8h0M168.8 18.8h0M98.8 47.2h0M145.3 20.7h0M60.9 74.8h0M162.7 14.9h0M73.8 69.4h0M149 20.6h0M154.4 13.7h0M155 8.3h0M75.7 29.6h0M74.2 77.9h0M115.6 26.3h0M82.8 56.6h0M113.9 10.1h0M131.2 63.9h0M73 69.5h0M74.9 60.2h0M169.5 6.2h0M47 22.9h0M13.4 68.2h0M191.8 64.6h0M56.7 54.5h0M160.6 35h0M130.5 6.4h0M187.3 52.7h0M14 37.2h0M196.8 24.7h0M188.7 4.3h0M78.1 53.5h0M152.6 82.7h0M47.1 78.6h0M74.2 76.9h0M67.9 69h0M106 62.8h0M175.4 59.4h0M70.5 67.1h0M191.2 39.6h0M156 2.2h0M104.8 24.2h0M57.3 60h0M187.8 23.2h0M171.1 19.8h0M83.7 60.9h0M186 1.5h0M174.7 16.8h0M44.1 36.6h0M139.3 66.3h0M165.5 13.9h0M49.4 67.2h0M180.1 6.7h0M26.2 81.4h0M74.5 63.5h0M177.1 11.9h0M37 74.9h0M132.7 45.2h0M116 41.5h0M154.2 23.8h0M68.5 67.5h0M158.1 23h0M127.7 52.6h0M127 55.2h0M22.9 78.6h0M95.6 4.2h0M54.4 79.1h0M35.4 62.4h0M90.3 63.4h0M15.4 75.5h0M173.9 4.1h0M73.4 66.2h0M197.6 .4h0M88.7 46.8h0M181.1 17.3h0M45.4 19.6h0M37.4 73.1h0M179.9 15h0M199.8 19.7h0M127.1 31.6h0M81.2 6.8h0M70.3 65h0M58 76.2h0M62.2 52h0M42.6 74h0M92.7 59.8h0M68.8 72.5h0M35.4 21.9h0M28.6 72.6h0M128.5 24.5h0M93.6 76.3h0M80.1 39.6h0M9.6 51.2h0M108.2 51.2h0M136.3 29.5h0M123.5 44h0M74.5 63h0M197.7 9.4h0M12.7 80.4h0M168.9 43.6h0M191.5 4.2h0M71.9 53.1h0M57.6 58.3h0M58.2 54.9h0M132.5 21.7h0M19.5 71.8h0M8.5 31.6h0M115.5 32.2h0M82.9 45.6h0M81.6 56.4h0M125.1 14.8h0M72.3 41.2h0M3 72.4h0M14.6 20.2h0M118.3 28.5h0M67.1 69.9h0M158.3 46.8h0M132.4 42.5h0M166.5 21h0M197 6.1h0M27.5 51.9h0M83.5 48.9h0M26 57.3h0M154.4 34.1h0M119.3 38.1h0M155.3 22.5h0M133.3 18h0M25.5 53.5h0M184.6 9.3h0M169.1 3.8h0M62.7 29.5h0M114.2 36.2h0M198.6 16.9h0M106.4 37.1h0M144.4 35.3h0M137.9 34.5h0M171.8 9h0M15.3 52.5h0M130.2 16.7h0M158.7 3.4h0M151.4 23.8h0M131.3 34.6h0M23.6 13.9h0M143.7 43h0M81.1 67.4h0M23.2 39.4h0M118.4 28.2h0M124.2 20.1h0M91.2 52.6h0M97.6 72.9h0M36.6 70.9h0M141.1 6h0M114.8 46.5h0M181 19.7h0M9.1 35.4h0M81.9 60.1h0M76.6 27.3h0M72.2 56.9h0M128 72.7h0M139.7 58.1h0M116.7 37.3h0M172.1 22.7h0M59.8 61.5h0M159.4 40.1h0M66.7 50.5h0M169.4 25.7h0M149.1 55.9h0M142.4 22.2h0M137.3 55.9h0M141.6 4h0M6.3 8.2h0M84.8 55.7h0M78.9 46.6h0M103.2 53.5h0M138.3 3.8h0M97.7 38.5h0M102.3 24.4h0M131.9 12h0M173.8 23h0M54.8 78.5h0M90 66.1h0M132.8 43.3h0M177.6 .9h0M54.6 58.2h0M76.6 30.8h0M120.9 35.6h0M132.7 38.1h0M123.3 70.7h0M101 51h0M91.6 53.5h0M26.9 70.9h0M162.3 1.8h0M177.5 31.9h0M49.9 74.6h0M116.8 46.6h0M126.9 7.5h0M197.2 4.7h0M97 58.6h0M150.5 26.3h0M106.4 49.7h0M82.5 34.3h0M54.8 58.9h0M141 21.9h0M154.2 7.2h0M58.2 43.4h0M114.3 42.6h0M65.7 74.2h0M74.3 52.7h0M69.1 3h0M160.6 24.5h0M118.5 48.6h0M23.7 15.7h0M45.1 68.2h0M188.7 17.7h0M192.7 4.4h0M117.9 0h0M133.9 16.9h0M136.6 36.8h0M55.1 40.3h0M32.6 26h0M139.5 29.8h0M184.7 8.8h0M150.2 9.4h0M124.5 43.6h0M107.2 45.7h0M8.5 17.6h0M118 2.5h0M121.4 56.2h0M103.2 36.1h0M196.2 67.2h0M151.2 18.4h0M70.6 51h0M155.6 27.4h0M127.3 51h0M115.5 44.2h0M153.4 77.4h0M73.6 76.6h0M72.6 67.6h0M41.4 63h0M176.8 69.3h0M101.7 32.7h0M179.5 6.9h0M35.3 80.5h0M20.4 71.8h0M139.8 24.1h0M29.1 7.8h0M91.4 46.3h0M143 3h0M140 30.9h0M69.5 74.7h0M91.4 50.7h0M28 66.9h0M51.7 77h0M10.9 26.3h0M161.6 28.3h0M147.2 51.6h0M190.3 3.4h0M177.6 82.3h0M114.5 1.5h0M107.5 37.6h0M190.9 45.3h0M109.6 40h0M108.1 48.3h0M69.7 40.9h0M49.9 44.8h0M117.2 35.3h0M183 27.2h0M14.8 50.6h0M132.7 11.6h0M172.4 5h0M97.2 42.3h0M137.4 28.6h0M94.9 43.8h0M190.4 10.8h0M81.6 65.3h0M105.1 28h0' stroke='%23fff' stroke-opacity='0.5' stroke-width='0.45' stroke-linecap='round' fill='none'/><path d='M48.8 67.7h0M199.6 36.6h0M90.2 44.1h0M100.8 48.3h0M2.8 67.4h0M111.4 40.5h0M100.7 48.9h0M67.7 39.8h0M48.6 66.1h0M9.4 38.9h0M55.9 58.9h0M33 80.3h0M175.2 18.2h0M167.5 16.8h0M98.7 47.4h0M38.8 78h0M148 20.7h0M59.4 29.7h0M147.1 19.9h0M97 27.7h0M69.8 68.3h0M135.9 30.6h0M98.2 40h0M67.9 9h0M28.8 80.7h0M55.2 77.8h0M140.8 55.9h0M65.7 75.6h0M192.4 11.6h0M26.3 76.9h0M160.4 27.2h0M70.7 72.4h0M54 20.9h0M153.9 17.2h0M92.9 67.9h0M86.5 54.2h0M144.1 24.6h0M88.7 47.4h0M116.6 44h0M78.5 73.3h0M118.3 43.8h0M29.6 72.9h0M186.6 41.1h0M25 4.1h0M164.1 31.8h0M47.6 76.6h0M120.6 34.1h0M117.3 51.7h0M38.5 46.5h0M85 59.7h0M118.2 44.4h0M82.2 72.1h0M122 34h0M163.8 20.5h0M134.5 32.5h0M15.3 68.3h0M94.2 48.2h0M191.3 46.5h0M123.7 67.9h0M40.9 2.5h0M53.9 81.8h0M157.5 9.2h0M106.7 42h0M129.7 80.3h0M85.1 49.8h0M94.7 59.1h0M112.7 25.9h0M105.4 68.9h0M186.3 8.4h0M55.1 50h0M66.8 56.5h0M116.6 40.6h0M194.5 59.8h0M119 65.2h0M122.8 33.5h0M104.4 34.6h0' stroke='%23fff' stroke-opacity='0.8' stroke-width='0.7' stroke-linecap='round' fill='none'/><path d='M143.2 24.5h0M143.7 22.6h0M168.3 19.8h0M173.8 69.2h0M12.6 54.5h0M67.4 55.7h0M87.4 54.5h0M52.3 73.5h0' stroke='%23fff' stroke-opacity='1' stroke-width='1.1' stroke-linecap='round' fill='none'/><g fill='none'><path d='M27.8 18h4.4M30 15.8v4.4' stroke='%23fff' stroke-opacity='.55' stroke-width='.3'/><circle cx='30' cy='18' r='.7' fill='%23fff'/><path d='M147.8 14h4.4M150 11.8v4.4' stroke='%23fff' stroke-opacity='.55' stroke-width='.3'/><circle cx='150' cy='14' r='.7' fill='%23fff'/><path d='M173.8 44h4.4M176 41.8v4.4' stroke='%23fff' stroke-opacity='.55' stroke-width='.3'/><circle cx='176' cy='44' r='.7' fill='%23fff'/><path d='M67.8 30h4.4M70 27.8v4.4' stroke='%23fff' stroke-opacity='.55' stroke-width='.3'/><circle cx='70' cy='30' r='.7' fill='%23fff'/></g><path d='M0 100V83.6L0 83.6L5 83.2L10 82.9L15 82.5L20 82.3L25 82.1L30 82L35 81.9L40 82L45 82.1L50 82.3L55 82.5L60 82.8L65 83.1L70 83.3L75 83.6L80 83.8L85 84L90 84.2L95 84.3L100 84.3L105 84.4L110 84.4L115 84.4L120 84.4L125 84.5L130 84.5L135 84.7L140 84.8L145 85L150 85.3L155 85.6L160 86L165 86.4L170 86.8L175 87.1L180 87.5L185 87.7L190 88L195 88.1L200 88.2V100Z' fill='%2305070f'/><g fill='%2302030a'><path d='M14 87l3-11 3 11zM22 86l2.5-8 2.5 8zM176 85l3-12 3 12zM186 86l2.5-8 2.5 8z'/></g><circle cx='157' cy='84' r='8' fill='%23fbbf24' opacity='.15'/><path d='M152 87l5-6 5 6z' fill='%23f59e0b'/></svg>"); }
+html:not(.dark) .wall-preview.wp-milkynight::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMid slice'><g fill='none' stroke='%232b3a5e' stroke-opacity='.08'><ellipse cx='100' cy='160' rx='60' ry='70'/><ellipse cx='100' cy='160' rx='100' ry='110'/><ellipse cx='100' cy='160' rx='140' ry='150'/></g><ellipse cx='100' cy='48' rx='125' ry='16' fill='%235070be' opacity='.08' transform='rotate(-27 100 48)'/><ellipse cx='100' cy='48' rx='120' ry='7' fill='%235070be' opacity='.07' transform='rotate(-27 100 48)'/><g fill='none' stroke='%23f7f1e2' stroke-linecap='round'><path d='M-10.1 107.2L-5.7 104.9L-1.3 102.5L3.1 100.1L7.4 97.6L11.7 95L16 92.4L20.3 89.9L24.6 87.3L28.9 84.7L33.2 82.2L37.6 79.7L42 77.3L46.4 74.9L50.8 72.6L55.3 70.4L59.8 68.3L64.4 66.2L69 64.2L73.6 62.2L78.2 60.2L82.8 58.3L87.4 56.3L92 54.3L96.6 52.3L101.2 50.3L105.7 48.1L110.2 45.9L114.6 43.7L119.1 41.3L123.4 38.9L127.8 36.5L132.1 33.9L136.4 31.4L140.7 28.8L145 26.2L149.3 23.6L153.6 21L157.9 18.5L162.3 16.1L166.7 13.7L171.1 11.3L175.6 9.1L180.1 6.9L184.6 4.8L189.2 2.7L193.7 .7L198.4 -1.3L203 -3.2L207.6 -5.2L212.2 -7.1' stroke-width='1.6' stroke-opacity='.8'/><path d='M-13.8 99.9L-9.5 97.3L-5.2 94.8L-.9 92.3L3.5 89.9L7.9 87.6L12.4 85.4L17 83.3L21.5 81.2L26.1 79.3L30.8 77.3L35.4 75.4L40.1 73.6L44.7 71.7L49.4 69.8L54 67.9L58.6 65.9L63.2 63.8L67.7 61.6L72.1 59.4L76.6 57L80.9 54.6L85.3 52.1L89.6 49.5L93.8 46.9L98.1 44.2L102.3 41.6L106.6 38.9L110.9 36.3L115.1 33.7L119.5 31.1L123.8 28.7L128.2 26.3L132.7 24.1L137.2 21.9L141.7 19.8L146.3 17.8L150.9 15.8L155.6 13.9L160.2 12L164.9 10.2L169.6 8.3L174.2 6.4L178.8 4.4L183.4 2.4L187.9 .3L192.4 -1.9L196.9 -4.2L201.3 -6.6L205.6 -9L209.9 -11.6' stroke-width='1' stroke-opacity='.7'/></g><path d='M104.4 8.3h0M64.1 77.5h0M161.6 81.6h0M173.7 27.6h0M34.3 70.3h0M96.7 43.8h0M168.8 18.8h0M98.8 47.2h0M145.3 20.7h0M60.9 74.8h0M162.7 14.9h0M73.8 69.4h0M149 20.6h0M154.4 13.7h0M155 8.3h0M75.7 29.6h0M74.2 77.9h0M115.6 26.3h0M82.8 56.6h0M113.9 10.1h0M131.2 63.9h0M73 69.5h0M74.9 60.2h0M169.5 6.2h0M47 22.9h0M13.4 68.2h0M191.8 64.6h0M56.7 54.5h0M160.6 35h0M130.5 6.4h0M187.3 52.7h0M14 37.2h0M196.8 24.7h0M188.7 4.3h0M78.1 53.5h0M152.6 82.7h0M47.1 78.6h0M74.2 76.9h0M67.9 69h0M106 62.8h0M175.4 59.4h0M70.5 67.1h0M191.2 39.6h0M156 2.2h0M104.8 24.2h0M57.3 60h0M187.8 23.2h0M171.1 19.8h0M83.7 60.9h0M186 1.5h0M174.7 16.8h0M44.1 36.6h0M139.3 66.3h0M165.5 13.9h0M49.4 67.2h0M180.1 6.7h0M26.2 81.4h0M74.5 63.5h0M177.1 11.9h0M37 74.9h0M132.7 45.2h0M116 41.5h0M154.2 23.8h0M68.5 67.5h0M158.1 23h0M127.7 52.6h0M127 55.2h0M22.9 78.6h0M95.6 4.2h0M54.4 79.1h0M35.4 62.4h0M90.3 63.4h0M15.4 75.5h0M173.9 4.1h0M73.4 66.2h0M197.6 .4h0M88.7 46.8h0M181.1 17.3h0M45.4 19.6h0M37.4 73.1h0M179.9 15h0M199.8 19.7h0M127.1 31.6h0M81.2 6.8h0M70.3 65h0M58 76.2h0M62.2 52h0M42.6 74h0M92.7 59.8h0M68.8 72.5h0M35.4 21.9h0M28.6 72.6h0M128.5 24.5h0M93.6 76.3h0M80.1 39.6h0M9.6 51.2h0M108.2 51.2h0M136.3 29.5h0M123.5 44h0M74.5 63h0M197.7 9.4h0M12.7 80.4h0M168.9 43.6h0M191.5 4.2h0M71.9 53.1h0M57.6 58.3h0M58.2 54.9h0M132.5 21.7h0M19.5 71.8h0M8.5 31.6h0M115.5 32.2h0M82.9 45.6h0M81.6 56.4h0M125.1 14.8h0M72.3 41.2h0M3 72.4h0M14.6 20.2h0M118.3 28.5h0M67.1 69.9h0M158.3 46.8h0M132.4 42.5h0M166.5 21h0M197 6.1h0M27.5 51.9h0M83.5 48.9h0M26 57.3h0M154.4 34.1h0M119.3 38.1h0M155.3 22.5h0M133.3 18h0M25.5 53.5h0M184.6 9.3h0M169.1 3.8h0M62.7 29.5h0M114.2 36.2h0M198.6 16.9h0M106.4 37.1h0M144.4 35.3h0M137.9 34.5h0M171.8 9h0M15.3 52.5h0M130.2 16.7h0M158.7 3.4h0M151.4 23.8h0M131.3 34.6h0M23.6 13.9h0M143.7 43h0M81.1 67.4h0M23.2 39.4h0M118.4 28.2h0M124.2 20.1h0M91.2 52.6h0M97.6 72.9h0M36.6 70.9h0M141.1 6h0M114.8 46.5h0M181 19.7h0M9.1 35.4h0M81.9 60.1h0M76.6 27.3h0M72.2 56.9h0M128 72.7h0M139.7 58.1h0M116.7 37.3h0M172.1 22.7h0M59.8 61.5h0M159.4 40.1h0M66.7 50.5h0M169.4 25.7h0M149.1 55.9h0M142.4 22.2h0M137.3 55.9h0M141.6 4h0M6.3 8.2h0M84.8 55.7h0M78.9 46.6h0M103.2 53.5h0M138.3 3.8h0M97.7 38.5h0M102.3 24.4h0M131.9 12h0M173.8 23h0M54.8 78.5h0M90 66.1h0M132.8 43.3h0M177.6 .9h0M54.6 58.2h0M76.6 30.8h0M120.9 35.6h0M132.7 38.1h0M123.3 70.7h0M101 51h0M91.6 53.5h0M26.9 70.9h0M162.3 1.8h0M177.5 31.9h0M49.9 74.6h0M116.8 46.6h0M126.9 7.5h0M197.2 4.7h0M97 58.6h0M150.5 26.3h0M106.4 49.7h0M82.5 34.3h0M54.8 58.9h0M141 21.9h0M154.2 7.2h0M58.2 43.4h0M114.3 42.6h0M65.7 74.2h0M74.3 52.7h0M69.1 3h0M160.6 24.5h0M118.5 48.6h0M23.7 15.7h0M45.1 68.2h0M188.7 17.7h0M192.7 4.4h0M117.9 0h0M133.9 16.9h0M136.6 36.8h0M55.1 40.3h0M32.6 26h0M139.5 29.8h0M184.7 8.8h0M150.2 9.4h0M124.5 43.6h0M107.2 45.7h0M8.5 17.6h0M118 2.5h0M121.4 56.2h0M103.2 36.1h0M196.2 67.2h0M151.2 18.4h0M70.6 51h0M155.6 27.4h0M127.3 51h0M115.5 44.2h0M153.4 77.4h0M73.6 76.6h0M72.6 67.6h0M41.4 63h0M176.8 69.3h0M101.7 32.7h0M179.5 6.9h0M35.3 80.5h0M20.4 71.8h0M139.8 24.1h0M29.1 7.8h0M91.4 46.3h0M143 3h0M140 30.9h0M69.5 74.7h0M91.4 50.7h0M28 66.9h0M51.7 77h0M10.9 26.3h0M161.6 28.3h0M147.2 51.6h0M190.3 3.4h0M177.6 82.3h0M114.5 1.5h0M107.5 37.6h0M190.9 45.3h0M109.6 40h0M108.1 48.3h0M69.7 40.9h0M49.9 44.8h0M117.2 35.3h0M183 27.2h0M14.8 50.6h0M132.7 11.6h0M172.4 5h0M97.2 42.3h0M137.4 28.6h0M94.9 43.8h0M190.4 10.8h0M81.6 65.3h0M105.1 28h0' stroke='%232b3a5e' stroke-opacity='0.45' stroke-width='0.45' stroke-linecap='round' fill='none'/><path d='M48.8 67.7h0M199.6 36.6h0M90.2 44.1h0M100.8 48.3h0M2.8 67.4h0M111.4 40.5h0M100.7 48.9h0M67.7 39.8h0M48.6 66.1h0M9.4 38.9h0M55.9 58.9h0M33 80.3h0M175.2 18.2h0M167.5 16.8h0M98.7 47.4h0M38.8 78h0M148 20.7h0M59.4 29.7h0M147.1 19.9h0M97 27.7h0M69.8 68.3h0M135.9 30.6h0M98.2 40h0M67.9 9h0M28.8 80.7h0M55.2 77.8h0M140.8 55.9h0M65.7 75.6h0M192.4 11.6h0M26.3 76.9h0M160.4 27.2h0M70.7 72.4h0M54 20.9h0M153.9 17.2h0M92.9 67.9h0M86.5 54.2h0M144.1 24.6h0M88.7 47.4h0M116.6 44h0M78.5 73.3h0M118.3 43.8h0M29.6 72.9h0M186.6 41.1h0M25 4.1h0M164.1 31.8h0M47.6 76.6h0M120.6 34.1h0M117.3 51.7h0M38.5 46.5h0M85 59.7h0M118.2 44.4h0M82.2 72.1h0M122 34h0M163.8 20.5h0M134.5 32.5h0M15.3 68.3h0M94.2 48.2h0M191.3 46.5h0M123.7 67.9h0M40.9 2.5h0M53.9 81.8h0M157.5 9.2h0M106.7 42h0M129.7 80.3h0M85.1 49.8h0M94.7 59.1h0M112.7 25.9h0M105.4 68.9h0M186.3 8.4h0M55.1 50h0M66.8 56.5h0M116.6 40.6h0M194.5 59.8h0M119 65.2h0M122.8 33.5h0M104.4 34.6h0' stroke='%232b3a5e' stroke-opacity='0.65' stroke-width='0.7' stroke-linecap='round' fill='none'/><path d='M143.2 24.5h0M143.7 22.6h0M168.3 19.8h0M173.8 69.2h0M12.6 54.5h0M67.4 55.7h0M87.4 54.5h0M52.3 73.5h0' stroke='%232b3a5e' stroke-opacity='0.85' stroke-width='1.1' stroke-linecap='round' fill='none'/><g fill='none'><path d='M27.8 18h4.4M30 15.8v4.4' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.3'/><circle cx='30' cy='18' r='.7' fill='%232b3a5e'/><path d='M147.8 14h4.4M150 11.8v4.4' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.3'/><circle cx='150' cy='14' r='.7' fill='%232b3a5e'/><path d='M173.8 44h4.4M176 41.8v4.4' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.3'/><circle cx='176' cy='44' r='.7' fill='%232b3a5e'/><path d='M67.8 30h4.4M70 27.8v4.4' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.3'/><circle cx='70' cy='30' r='.7' fill='%232b3a5e'/></g><path d='M30 18 L48 30 L44 44 M176 44 L160 50' stroke='%232b3a5e' stroke-opacity='.3' stroke-width='.4' fill='none'/><path d='M0 100V83.6L0 83.6L5 83.2L10 82.9L15 82.5L20 82.3L25 82.1L30 82L35 81.9L40 82L45 82.1L50 82.3L55 82.5L60 82.8L65 83.1L70 83.3L75 83.6L80 83.8L85 84L90 84.2L95 84.3L100 84.3L105 84.4L110 84.4L115 84.4L120 84.4L125 84.5L130 84.5L135 84.7L140 84.8L145 85L150 85.3L155 85.6L160 86L165 86.4L170 86.8L175 87.1L180 87.5L185 87.7L190 88L195 88.1L200 88.2V100Z' fill='%23efe7d1'/><path d='M0 83.6L0 83.6L5 83.2L10 82.9L15 82.5L20 82.3L25 82.1L30 82L35 81.9L40 82L45 82.1L50 82.3L55 82.5L60 82.8L65 83.1L70 83.3L75 83.6L80 83.8L85 84L90 84.2L95 84.3L100 84.3L105 84.4L110 84.4L115 84.4L120 84.4L125 84.5L130 84.5L135 84.7L140 84.8L145 85L150 85.3L155 85.6L160 86L165 86.4L170 86.8L175 87.1L180 87.5L185 87.7L190 88L195 88.1L200 88.2' fill='none' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.5'/><g fill='%2334466e'><path d='M14 87l3-11 3 11zM22 86l2.5-8 2.5 8zM176 85l3-12 3 12zM186 86l2.5-8 2.5 8z'/></g><path d='M152 87l5-6 5 6z' fill='%23f3d9a4' stroke='%232b3a5e' stroke-opacity='.55' stroke-width='.5'/></svg>"); }
+.pfb-wall > .wall-preview.wp-milkynight::after { background-size: max(100cqw, 200cqh) auto; background-position: center 90%; }
 
 /* ✨ Sky Gate : la nuit au-dessus des nuages (sombre) ou l'aube (clair) */
 .wp-skygate { background: linear-gradient(180deg, #090b24 0%, #16163c 40%, #322758 72%, #4c3463 100%); }
@@ -6685,6 +6723,13 @@ html.dark :is(.wp-plainred, .wp-plainorange, .wp-plainyellow, .wp-plaingreen, .w
 #wallpaper :is(.wnh-bg, .wnh-fg, .wsd-bg, .wsd-fg) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 #wallpaper:is(.wp-nighthighway, .wp-seconddawn)::after { content: none; }
 .wall-preview:is(.wp-nighthighway, .wp-seconddawn)::after { inset: 0; background-repeat: no-repeat; background-position: center bottom; background-size: cover; }
+/* En bannière (profil, Shop › Banners, ~7:1) : signalé par jimjimjim (2026-12-08, « night highway as the wallpaper still
+   doesnt work », après la correction des bannières du 2026-12-03). Ces deux miniatures sont un dessin 2:1 posé « cover »
+   par le bas : dans une bande 7 fois plus large que haute, il ne restait que le bas de la route (ni ville ni ciel) et,
+   pour Second Dawn, les nuages. Toute la largeur (au moins la hauteur, max()), et la bande gardée est celle de l'horizon : la ville au bout de la
+   route (y = 64 sur 100), le soleil sur la mer de nuages (y = 74 à 86). */
+.pfb-wall > .wall-preview.wp-nighthighway::after { background-size: max(100cqw, 200cqh) auto; background-position: center 62%; }
+.pfb-wall > .wall-preview.wp-seconddawn::after { background-size: max(100cqw, 200cqh) auto; background-position: center 82%; }
 .wp-nighthighway { background: radial-gradient(ellipse 50% 14% at 62% 63%, rgba(255, 150, 90, .3), transparent 70%), linear-gradient(180deg, #03050e 0%, #0a1030 35%, #1a1a42 54%, #3a2a4c 63%, #0a0c1c 63.3%, #040510 100%); }
 html:not(.dark) .wp-nighthighway { background: radial-gradient(ellipse 50% 14% at 62% 63%, rgba(255, 190, 140, .45), transparent 70%), linear-gradient(180deg, #b4b9de 0%, #cfcde8 32%, #ead5df 54%, #f2c7ae 63%, #7a7ca0 63.3%, #4d5072 100%); }
 .wall-preview.wp-nighthighway::after { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 100' preserveAspectRatio='xMidYMax slice'><g fill='%23fff' opacity='.6'><circle cx='14' cy='8' r='.5'/><circle cx='52' cy='17' r='.4'/><circle cx='90' cy='6' r='.45'/><circle cx='160' cy='11' r='.5'/><circle cx='186' cy='24' r='.4'/><circle cx='132' cy='26' r='.35'/></g><path d='M24 10a5 5 0 1 0 6 7 4 4 0 1 1-6-7z' fill='%23fff3d8' opacity='.9'/><path fill='%2310153a' d='M74 64V54h5v-5h4v15h3V45h6v19h3V37h2v-6h1v6h3v27h3V47h5v17h4V41h7v23h3V51h5v13h4V56h6v8z'/><path fill='%23070a1c' d='M80 64v-6h6v-4h5v10h4v-8h5v-7h4v15h5v-9h6v-4h4v13h5v-7h6v7z'/><g fill='%23ffd48c' opacity='.85'><rect x='88' y='47' width='.9' height='1.1'/><rect x='90' y='51' width='.9' height='1.1'/><rect x='99' y='40' width='.9' height='1.1'/><rect x='101' y='44' width='.9' height='1.1'/><rect x='99' y='50' width='.9' height='1.1'/><rect x='113' y='44' width='.9' height='1.1'/><rect x='115' y='50' width='.9' height='1.1'/><rect x='106' y='52' width='.9' height='1.1'/><rect x='125' y='54' width='.9' height='1.1'/><rect x='94' y='58' width='.9' height='1.1'/><rect x='109' y='59' width='.9' height='1.1'/><rect x='120' y='60' width='.9' height='1.1'/><rect x='83' y='59' width='.9' height='1.1'/><rect x='130' y='60' width='.9' height='1.1'/></g><rect y='63.6' width='200' height='37' fill='%230a0c1c'/><path fill='%231b1a30' d='M6 100H98L118 63.6H114Z'/><path d='M17 100L114.6 63.8' stroke='%23fff3dc' stroke-width='.9' opacity='0.8'/><path d='M29 100L115 63.8' stroke='%23fff3dc' stroke-width='.9' opacity='0.65'/><path d='M41 100L115.4 63.8' stroke='%23fff3dc' stroke-width='.9' opacity='0.5'/><path d='M62 100L116.4 63.8' stroke='%23ff4040' stroke-width='.9' opacity='0.8'/><path d='M74 100L116.8 63.8' stroke='%23ff4040' stroke-width='.9' opacity='0.65'/><path d='M86 100L117.2 63.8' stroke='%23ff4040' stroke-width='.9' opacity='0.5'/><g fill='%23ffb05c'><circle cx='57' cy='92' r='1.7' opacity='.85'/><circle cx='72' cy='84' r='1.3' opacity='.85'/><circle cx='86' cy='76.5' r='1' opacity='.85'/><circle cx='98' cy='70.5' r='0.75' opacity='.85'/><circle cx='106' cy='67' r='0.55' opacity='.85'/></g><path fill='%23020308' d='M96 100Q130 92 160 86T200 80V100Z'/></svg>"); }
@@ -8637,6 +8682,9 @@ html:not(.dark) .kn-hint { color: #78716c; }
 .tn-big .mono { font-size: 1.2rem; color: var(--ep-text); }
 .tn-in { font-weight: 700; color: var(--success); }
 .tn-entrants { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .8rem; }
+/* Inscrits : chaque pseudo ouvre son profil (jimjimjim, 2026-12-08). */
+.tn-entrants a.chip { text-decoration: none; }
+.tn-entrants a.chip:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tn-prev { margin: .6rem 0 0; }
 .tn-mode { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem; margin-bottom: .8rem; padding-bottom: .7rem; border-bottom: 1px solid var(--outline); }
 .tn-mode-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--prose-3); }
@@ -8646,6 +8694,9 @@ html:not(.dark) .kn-hint { color: #78716c; }
   background: color-mix(in srgb, #eab308 18%, transparent); border: 1px solid color-mix(in srgb, #eab308 50%, transparent); }
 .tn-cards .num-card.tn-duel-win { outline: 2px solid var(--success); outline-offset: 1px; }
 .tn-cards .num-card.tn-duel-lose { opacity: .55; }
+/* « Best Roll » : le tirage qui compte est entouré d'or, les autres pâlissent (signalé par Ravadvar2, 2026-12-10). */
+.tn-cards .num-card.tn-best { outline: 2.5px solid #eab308; outline-offset: 2px; }
+.tn-cards .num-card.tn-unused { opacity: .5; }
 .tn-podium { text-align: center; display: flex; flex-direction: column; gap: .35rem; }
 .tn-champ { font-size: 1.5rem; font-weight: 800; }
 .tn-banner { border-radius: .45rem; padding: .5rem .7rem; font-weight: 700; margin-bottom: .7rem; }
@@ -8681,8 +8732,12 @@ html:not(.dark) .kn-hint { color: #78716c; }
 .tn-prizes > div > span:first-child { font-size: 1.4rem; }
 @media (max-width: 560px) {
   .tn-vs { grid-template-columns: 1fr; }
-  .tn-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .25rem; }
+  .tn-cards { display: grid; gap: .25rem; }
   .tn-cards .num-card.sm { min-width: 0; font-size: .74rem; padding: .2rem .1rem; }
+  /* Les nombres étaient coupés (Ravadvar2, 2026-12-10) : 10 chiffres du mode Hard ne tiennent pas dans un cinquième de
+     téléphone, ni 6 chiffres à 320 px. Autant de cases par ligne qu'il en tient, les autres passent à la ligne suivante. */
+  .tn-cards { grid-template-columns: repeat(auto-fill, minmax(3.3rem, 1fr)); }
+  .tn-cards.tn-long { grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); }
   .tn-bracket { grid-template-columns: 1fr; overflow: visible; }
   .tn-matches { display: grid; grid-template-columns: 1fr 1fr; }
   .tn-col + .tn-col { border-top: 1px solid var(--outline); padding-top: .6rem; }
@@ -8697,13 +8752,19 @@ html:not(.dark) .kn-hint { color: #78716c; }
 .fr-st.online { color: #22c55e; }
 .fr-st.afk { color: #f59e0b; }
 
-/* Bandeau du tournoi (accueil et casino, 2026-10-21) */
+/* Bandeau du tournoi (accueil et casino, 2026-10-21 ; accueil et Duel depuis le 2026-12-11) */
 .tn-banner { display: flex; align-items: center; gap: .6rem; margin: 0 auto .9rem; max-width: 40rem; padding: .55rem .9rem; border-radius: .8rem; font-size: .9em; text-decoration: none; color: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, #eab308 20%, transparent), color-mix(in srgb, #a855f7 14%, transparent)); border: 1px solid color-mix(in srgb, #eab308 55%, transparent); }
 .tn-banner:hover { border-color: #eab308; }
 .tn-banner-go { margin-left: auto; font-weight: 800; }
 .tn-banner { box-sizing: border-box; max-width: min(40rem, 100%); }
 .tn-banner-txt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* ✕ à droite du bandeau (idée de Ravadvar2, 2026-12-11) : il cache ce bandeau pour ce tournoi, sur cet appareil. Un
+   bouton à côté du lien (pas dedans : un bouton dans un lien n'est pas cliquable proprement). */
+.tn-bwrap { display: flex; align-items: center; gap: .4rem; box-sizing: border-box; max-width: min(40rem, 100%); margin: 0 auto .9rem; }
+.tn-bwrap > .tn-banner { flex: 1 1 auto; min-width: 0; max-width: none; margin: 0; }
+.tn-banner-x { flex: none; width: 2rem; height: 2rem; padding: 0; border-radius: 50%; border: 1px solid var(--outline); background: var(--surface); color: var(--prose-2); font-size: .8rem; line-height: 1; cursor: pointer; }
+.tn-banner-x:hover, .tn-banner-x:focus-visible { color: var(--prose); border-color: #eab308; }
 
 /* Podium du jour sous le meilleur tirage (2026-10-22) */
 .today-podium { display: grid; gap: .35rem; margin: .7rem 0 .5rem; }
@@ -9983,6 +10044,101 @@ html.mode-hard .num-card.skin-xmastree:not(.neutral):not([data-tier]):is([data-t
 .room-stage.many .side-santahat::before, .room-stage.many .side-santahat::after { animation: none; }
 @media (prefers-reduced-motion: reduce) { .side-santahat::before, .side-santahat::after { animation: none; } }
 /* (fin des skins Christmas Tree, Candy Cane et Santa Hats) */
+
+/* ------------------------------------------------------------------ Hot Cocoa (Noël 2026, idée de Spinning Illusion,
+   2026-12-10 : « the numbers jump out of coffee mugs as marshmallows »). Un café douillet un soir d'hiver : des
+   guirlandes, un mur en bois, une table ; une tasse de chocolat chaud en céramique par chiffre (rouge, crème, verte), et
+   chaque chiffre est une guimauve (blanche ou rose) qui flotte dans la sienne. Pendant le tirage, la guimauve est plongée
+   dans le chocolat et y danse (seul son haut dépasse) ; elle se pose : elle s'enfonce (élan), jaillit de la tasse en
+   s'étirant, retombe et s'écrase sur la mousse (matière molle), puis se cale. La tasse est dans le chiffre (::before le
+   chocolat, derrière ; ::after le corps, devant) : elle fait chaque mouvement à l'envers pour rester posée sur la table.
+   Les chiffres sont à 84 % de la carte (une guimauve plus petite que sa tasse). Dès Epic, de la chantilly déborde des
+   tasses avec des vermicelles ; dès Mythic, la bande des tasses devient dorée et un sucre d'orge touille ; un raté : le
+   chocolat a refroidi (une peau dessus). La vapeur et les éclaboussures : js/skinfx.js (SCENES.hotcocoa). */
+.num-card.skin-hotcocoa {
+  padding: .34em .4em .06em; border: 2px solid #5a3219; border-radius: .7rem;
+  background:
+    /* la table en bois */
+    linear-gradient(180deg, transparent calc(100% - .3em), #b47a46 calc(100% - .3em), #8d5a30 calc(100% - .26em), #6b4122 calc(100% - .1em), #4f2d16 100%),
+    /* les guirlandes (deux couleurs, décalées) */
+    radial-gradient(circle at 50% 50%, #ffe3a3 0 .025em, rgba(255, 196, 92, .5) .045em, transparent .11em) .1em .02em / .58em .28em repeat-x,
+    radial-gradient(circle at 50% 50%, #ffb4a8 0 .022em, rgba(255, 99, 80, .4) .04em, transparent .1em) .39em .1em / .58em .28em repeat-x,
+    /* la lumière chaude au centre */
+    radial-gradient(ellipse 70% 80% at 50% 55%, rgba(255, 170, 90, .2), transparent 70%),
+    /* les planches du mur */
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, .16) 0 .018em, transparent .018em .5em, rgba(255, 220, 180, .04) .5em .52em, transparent .52em 1.04em),
+    linear-gradient(180deg, #24120a 0%, #3b2014 55%, #4a2a18 100%);
+  color: #fffaf3;
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 160, .12), inset 0 .2em .5em rgba(0, 0, 0, .45), 0 8px 18px rgba(40, 16, 4, .45);
+}
+.num-card.skin-hotcocoa:not(.neutral):is([data-tier="epic"], [data-tier="anomaly"], [data-tier="mythic"], [data-tier="celestial"], [data-tier="divine"], [data-tier="godlike"], [data-tier="infinite"]) { --hc-top: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.6' stop-color='%23fbf3e7'/><stop offset='1' stop-color='%23e8d5bd'/></linearGradient><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='%238a5a12'/><stop offset='.3' stop-color='%23ffe07a'/><stop offset='.55' stop-color='%23e0a81e'/><stop offset='1' stop-color='%237a4c0c'/></linearGradient><clipPath id='c'><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z'/></clipPath></defs><path d='M5 11 Q6 7.5 9.5 9 Q11 6.5 15 9.5 Q17.5 8 21 10.5 Q24 9 27.5 11 Q30 9.5 33 11 Q36.5 9 39.5 10.5 Q43 8 45.5 9.5 Q49 6.5 51 9 Q55 7.5 55 11 Q55 14.5 50 16.5 L50 20 Q50 22.5 47.5 22.5 Q45 22.5 45 20 L45 18 Q38 20 33 20.3 L33 26 Q33 28.5 30.5 28.5 Q28 28.5 28 26 L28 20.3 Q22 20 17 18.6 L17 21.5 Q17 23.5 15 23.5 Q13 23.5 13 21.5 L13 17.3 Q5.5 14.5 5 11 Z' fill='url(%23w)' stroke='%23d9c2a6' stroke-width='.7'/><path d='M9 12 Q20 16.5 30 16.6 Q41 16.5 51 12' stroke='%23e6d3bb' stroke-width='1.2' fill='none'/><ellipse cx='17' cy='11' rx='3' ry='1' fill='%23fff'/><ellipse cx='37' cy='12' rx='3' ry='1' fill='%23fff'/><rect x='9.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff5f8f' transform='rotate(30 12 13.5)'/><rect x='17.3' y='14.6' width='4.4' height='1.8' rx='.9' fill='%23ffd23f' transform='rotate(-40 19.5 15.5)'/><rect x='23.8' y='13.6' width='4.4' height='1.8' rx='.9' fill='%235ce1e6' transform='rotate(70 26 14.5)'/><rect x='31.3' y='15.1' width='4.4' height='1.8' rx='.9' fill='%237ee081' transform='rotate(10 33.5 16)'/><rect x='37.8' y='13.9' width='4.4' height='1.8' rx='.9' fill='%23b388ff' transform='rotate(-60 40 14.8)'/><rect x='44.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff8a5c' transform='rotate(35 47 13.5)'/></svg>"); box-shadow: inset 0 0 0 1px rgba(255, 210, 160, .2), inset 0 .2em .5em rgba(0, 0, 0, .45), 0 0 16px rgba(255, 190, 110, .35), 0 8px 18px rgba(40, 16, 4, .45); },
+.num-card.skin-hotcocoa:not(.neutral):not([data-tier]):is([data-tier="epic"] *, [data-tier="anomaly"] *, [data-tier="mythic"] *, [data-tier="celestial"] *, [data-tier="divine"] *, [data-tier="godlike"] *, [data-tier="infinite"] *) { --hc-top: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.6' stop-color='%23fbf3e7'/><stop offset='1' stop-color='%23e8d5bd'/></linearGradient><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='%238a5a12'/><stop offset='.3' stop-color='%23ffe07a'/><stop offset='.55' stop-color='%23e0a81e'/><stop offset='1' stop-color='%237a4c0c'/></linearGradient><clipPath id='c'><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z'/></clipPath></defs><path d='M5 11 Q6 7.5 9.5 9 Q11 6.5 15 9.5 Q17.5 8 21 10.5 Q24 9 27.5 11 Q30 9.5 33 11 Q36.5 9 39.5 10.5 Q43 8 45.5 9.5 Q49 6.5 51 9 Q55 7.5 55 11 Q55 14.5 50 16.5 L50 20 Q50 22.5 47.5 22.5 Q45 22.5 45 20 L45 18 Q38 20 33 20.3 L33 26 Q33 28.5 30.5 28.5 Q28 28.5 28 26 L28 20.3 Q22 20 17 18.6 L17 21.5 Q17 23.5 15 23.5 Q13 23.5 13 21.5 L13 17.3 Q5.5 14.5 5 11 Z' fill='url(%23w)' stroke='%23d9c2a6' stroke-width='.7'/><path d='M9 12 Q20 16.5 30 16.6 Q41 16.5 51 12' stroke='%23e6d3bb' stroke-width='1.2' fill='none'/><ellipse cx='17' cy='11' rx='3' ry='1' fill='%23fff'/><ellipse cx='37' cy='12' rx='3' ry='1' fill='%23fff'/><rect x='9.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff5f8f' transform='rotate(30 12 13.5)'/><rect x='17.3' y='14.6' width='4.4' height='1.8' rx='.9' fill='%23ffd23f' transform='rotate(-40 19.5 15.5)'/><rect x='23.8' y='13.6' width='4.4' height='1.8' rx='.9' fill='%235ce1e6' transform='rotate(70 26 14.5)'/><rect x='31.3' y='15.1' width='4.4' height='1.8' rx='.9' fill='%237ee081' transform='rotate(10 33.5 16)'/><rect x='37.8' y='13.9' width='4.4' height='1.8' rx='.9' fill='%23b388ff' transform='rotate(-60 40 14.8)'/><rect x='44.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff8a5c' transform='rotate(35 47 13.5)'/></svg>"); box-shadow: inset 0 0 0 1px rgba(255, 210, 160, .2), inset 0 .2em .5em rgba(0, 0, 0, .45), 0 0 16px rgba(255, 190, 110, .35), 0 8px 18px rgba(40, 16, 4, .45); }
+.num-card.skin-hotcocoa:not(.neutral):is([data-tier="mythic"], [data-tier="celestial"], [data-tier="divine"], [data-tier="godlike"], [data-tier="infinite"]) { --hc-top: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.6' stop-color='%23fbf3e7'/><stop offset='1' stop-color='%23e8d5bd'/></linearGradient><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='%238a5a12'/><stop offset='.3' stop-color='%23ffe07a'/><stop offset='.55' stop-color='%23e0a81e'/><stop offset='1' stop-color='%237a4c0c'/></linearGradient><clipPath id='c'><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z'/></clipPath></defs><g clip-path='url(%23c)'><path d='M0 23 Q30 30 68 23 L68 29 Q30 36 0 29 Z' fill='url(%23g)'/></g><path d='M5 11 Q6 7.5 9.5 9 Q11 6.5 15 9.5 Q17.5 8 21 10.5 Q24 9 27.5 11 Q30 9.5 33 11 Q36.5 9 39.5 10.5 Q43 8 45.5 9.5 Q49 6.5 51 9 Q55 7.5 55 11 Q55 14.5 50 16.5 L50 20 Q50 22.5 47.5 22.5 Q45 22.5 45 20 L45 18 Q38 20 33 20.3 L33 26 Q33 28.5 30.5 28.5 Q28 28.5 28 26 L28 20.3 Q22 20 17 18.6 L17 21.5 Q17 23.5 15 23.5 Q13 23.5 13 21.5 L13 17.3 Q5.5 14.5 5 11 Z' fill='url(%23w)' stroke='%23d9c2a6' stroke-width='.7'/><path d='M9 12 Q20 16.5 30 16.6 Q41 16.5 51 12' stroke='%23e6d3bb' stroke-width='1.2' fill='none'/><ellipse cx='17' cy='11' rx='3' ry='1' fill='%23fff'/><ellipse cx='37' cy='12' rx='3' ry='1' fill='%23fff'/><rect x='9.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff5f8f' transform='rotate(30 12 13.5)'/><rect x='17.3' y='14.6' width='4.4' height='1.8' rx='.9' fill='%23ffd23f' transform='rotate(-40 19.5 15.5)'/><rect x='23.8' y='13.6' width='4.4' height='1.8' rx='.9' fill='%235ce1e6' transform='rotate(70 26 14.5)'/><rect x='31.3' y='15.1' width='4.4' height='1.8' rx='.9' fill='%237ee081' transform='rotate(10 33.5 16)'/><rect x='37.8' y='13.9' width='4.4' height='1.8' rx='.9' fill='%23b388ff' transform='rotate(-60 40 14.8)'/><rect x='44.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff8a5c' transform='rotate(35 47 13.5)'/></svg>"); --hc-cane: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 90'><path d='M46 52 L59.5 24 A5.5 5.5 0 0 0 49.1 20.6 L48.5 22.5' fill='none' stroke='%237f0d17' stroke-width='5.2' stroke-linecap='round'/><path d='M46 52 L59.5 24 A5.5 5.5 0 0 0 49.1 20.6 L48.5 22.5' fill='none' stroke='%23fff9f5' stroke-width='3.8' stroke-linecap='round'/><path d='M46 52 L59.5 24 A5.5 5.5 0 0 0 49.1 20.6 L48.5 22.5' fill='none' stroke='%23e11d2e' stroke-width='3.8' stroke-dasharray='2.6 2.6'/></svg>"); border-color: #c9932e; box-shadow: inset 0 0 0 1px rgba(253, 224, 140, .35), inset 0 .2em .5em rgba(0, 0, 0, .45), 0 0 22px rgba(253, 200, 90, .5), 0 8px 18px rgba(40, 16, 4, .45); },
+.num-card.skin-hotcocoa:not(.neutral):not([data-tier]):is([data-tier="mythic"] *, [data-tier="celestial"] *, [data-tier="divine"] *, [data-tier="godlike"] *, [data-tier="infinite"] *) { --hc-top: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><linearGradient id='w' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.6' stop-color='%23fbf3e7'/><stop offset='1' stop-color='%23e8d5bd'/></linearGradient><linearGradient id='g' x1='0' x2='1'><stop offset='0' stop-color='%238a5a12'/><stop offset='.3' stop-color='%23ffe07a'/><stop offset='.55' stop-color='%23e0a81e'/><stop offset='1' stop-color='%237a4c0c'/></linearGradient><clipPath id='c'><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z'/></clipPath></defs><g clip-path='url(%23c)'><path d='M0 23 Q30 30 68 23 L68 29 Q30 36 0 29 Z' fill='url(%23g)'/></g><path d='M5 11 Q6 7.5 9.5 9 Q11 6.5 15 9.5 Q17.5 8 21 10.5 Q24 9 27.5 11 Q30 9.5 33 11 Q36.5 9 39.5 10.5 Q43 8 45.5 9.5 Q49 6.5 51 9 Q55 7.5 55 11 Q55 14.5 50 16.5 L50 20 Q50 22.5 47.5 22.5 Q45 22.5 45 20 L45 18 Q38 20 33 20.3 L33 26 Q33 28.5 30.5 28.5 Q28 28.5 28 26 L28 20.3 Q22 20 17 18.6 L17 21.5 Q17 23.5 15 23.5 Q13 23.5 13 21.5 L13 17.3 Q5.5 14.5 5 11 Z' fill='url(%23w)' stroke='%23d9c2a6' stroke-width='.7'/><path d='M9 12 Q20 16.5 30 16.6 Q41 16.5 51 12' stroke='%23e6d3bb' stroke-width='1.2' fill='none'/><ellipse cx='17' cy='11' rx='3' ry='1' fill='%23fff'/><ellipse cx='37' cy='12' rx='3' ry='1' fill='%23fff'/><rect x='9.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff5f8f' transform='rotate(30 12 13.5)'/><rect x='17.3' y='14.6' width='4.4' height='1.8' rx='.9' fill='%23ffd23f' transform='rotate(-40 19.5 15.5)'/><rect x='23.8' y='13.6' width='4.4' height='1.8' rx='.9' fill='%235ce1e6' transform='rotate(70 26 14.5)'/><rect x='31.3' y='15.1' width='4.4' height='1.8' rx='.9' fill='%237ee081' transform='rotate(10 33.5 16)'/><rect x='37.8' y='13.9' width='4.4' height='1.8' rx='.9' fill='%23b388ff' transform='rotate(-60 40 14.8)'/><rect x='44.8' y='12.6' width='4.4' height='1.8' rx='.9' fill='%23ff8a5c' transform='rotate(35 47 13.5)'/></svg>"); --hc-cane: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 90'><path d='M46 52 L59.5 24 A5.5 5.5 0 0 0 49.1 20.6 L48.5 22.5' fill='none' stroke='%237f0d17' stroke-width='5.2' stroke-linecap='round'/><path d='M46 52 L59.5 24 A5.5 5.5 0 0 0 49.1 20.6 L48.5 22.5' fill='none' stroke='%23fff9f5' stroke-width='3.8' stroke-linecap='round'/><path d='M46 52 L59.5 24 A5.5 5.5 0 0 0 49.1 20.6 L48.5 22.5' fill='none' stroke='%23e11d2e' stroke-width='3.8' stroke-dasharray='2.6 2.6'/></svg>"); border-color: #c9932e; box-shadow: inset 0 0 0 1px rgba(253, 224, 140, .35), inset 0 .2em .5em rgba(0, 0, 0, .45), 0 0 22px rgba(253, 200, 90, .5), 0 8px 18px rgba(40, 16, 4, .45); }
+.num-card.skin-hotcocoa:not(.neutral):is([data-tier="landwaste"], [data-tier="garbage"], [data-tier="trash"]) { --hc-cold: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><ellipse cx='30' cy='10.6' rx='20' ry='4.1' fill='%236e5545'/><path d='M13 10 Q18 8.5 22 10.5 T31 10 T40 10.8 T47 10' stroke='%234e3a2e' stroke-width='.9' fill='none'/><path d='M16 12.4 Q22 11.2 27 12.6 T38 12.4 T45 12' stroke='%238a6f5d' stroke-width='.8' fill='none'/></svg>"); },
+.num-card.skin-hotcocoa:not(.neutral):not([data-tier]):is([data-tier="landwaste"] *, [data-tier="garbage"] *, [data-tier="trash"] *) { --hc-cold: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><ellipse cx='30' cy='10.6' rx='20' ry='4.1' fill='%236e5545'/><path d='M13 10 Q18 8.5 22 10.5 T31 10 T40 10.8 T47 10' stroke='%234e3a2e' stroke-width='.9' fill='none'/><path d='M16 12.4 Q22 11.2 27 12.6 T38 12.4 T45 12' stroke='%238a6f5d' stroke-width='.8' fill='none'/></svg>"); }
+.skin-hotcocoa .slot {
+  --hc-mug: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><linearGradient id='b' x1='0' x2='1'><stop offset='0' stop-color='%236f1115'/><stop offset='.16' stop-color='%23c22c2d'/><stop offset='.3' stop-color='%23e2564e'/><stop offset='.62' stop-color='%23ad2127'/><stop offset='1' stop-color='%235c0d11'/></linearGradient><clipPath id='c'><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z'/></clipPath></defs><ellipse cx='31' cy='47.4' rx='24' ry='2.6' fill='%231a0a03' opacity='.55'/><path d='M50 15 C62 12.5 66.5 19 65.5 26 C64.5 33 59 37.5 50 36 L50.5 31 C56 31.5 59.8 29 59.8 25.5 C59.8 21 56 19 50.5 20 Z' fill='url(%23b)' stroke='%235c0d11' stroke-width='.8'/><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z' fill='url(%23b)'/><g clip-path='url(%23c)'><path d='M0 23 Q30 30 68 23 L68 29 Q30 36 0 29 Z' fill='%23fbf3e6'/><path d='M0 31.5 Q30 38.5 68 31.5' stroke='%23fbf3e6' stroke-width='1.4' fill='none'/><path d='M0 44 Q30 51 68 44' stroke='%23000' stroke-opacity='.25' stroke-width='5' fill='none'/></g><path d='M7 9 A23 6 0 0 0 53 9' fill='none' stroke='%23f7eddd' stroke-width='2.4'/><path d='M8.5 11 A21.5 5 0 0 0 51.5 11' fill='none' stroke='%23000' stroke-opacity='.18' stroke-width='1'/><rect x='12.5' y='14' width='3.2' height='24' rx='1.6' fill='%23fff' opacity='.32'/></svg>");
+  position: relative; z-index: 1; font-size: 0.84em; width: 0.81em; padding-bottom: 0.321em;
+  font-family: 'Arial Rounded MT Bold', 'Nunito', 'Trebuchet MS', system-ui, sans-serif; font-weight: 900; font-variant-numeric: tabular-nums;
+  color: #fffaf3; transform-origin: 50% calc(100% - 0.476em);
+  /* la guimauve : blanche et mate, une tranche beige dessous (un cylindre de guimauve), un bord grillé très doux */
+  text-shadow: 0 0 .025em rgba(120, 66, 30, .6), 0 .03em 0 #f1dfcf, 0 .055em 0 #d9bca4, 0 .075em .02em rgba(110, 60, 28, .7), 0 .1em .07em rgba(20, 8, 2, .55);
+}
+.skin-hotcocoa .slot:nth-of-type(3n+2) { color: #ffe6ee; --hc-mug: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><linearGradient id='b' x1='0' x2='1'><stop offset='0' stop-color='%23a8916f'/><stop offset='.16' stop-color='%23eadcc4'/><stop offset='.3' stop-color='%23fff8ec'/><stop offset='.62' stop-color='%23ddcbb0'/><stop offset='1' stop-color='%239a8262'/></linearGradient><clipPath id='c'><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z'/></clipPath></defs><ellipse cx='31' cy='47.4' rx='24' ry='2.6' fill='%231a0a03' opacity='.55'/><path d='M50 15 C62 12.5 66.5 19 65.5 26 C64.5 33 59 37.5 50 36 L50.5 31 C56 31.5 59.8 29 59.8 25.5 C59.8 21 56 19 50.5 20 Z' fill='url(%23b)' stroke='%239a8262' stroke-width='.8'/><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z' fill='url(%23b)'/><g clip-path='url(%23c)'><path d='M0 23 Q30 30 68 23 L68 29 Q30 36 0 29 Z' fill='%23c62a2f'/><path d='M0 31.5 Q30 38.5 68 31.5' stroke='%23c62a2f' stroke-width='1.4' fill='none'/><path d='M0 44 Q30 51 68 44' stroke='%23000' stroke-opacity='.25' stroke-width='5' fill='none'/></g><path d='M7 9 A23 6 0 0 0 53 9' fill='none' stroke='%23f7eddd' stroke-width='2.4'/><path d='M8.5 11 A21.5 5 0 0 0 51.5 11' fill='none' stroke='%23000' stroke-opacity='.18' stroke-width='1'/><rect x='12.5' y='14' width='3.2' height='24' rx='1.6' fill='%23fff' opacity='.32'/></svg>"); }
+.skin-hotcocoa .slot:nth-of-type(3n) { --hc-mug: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><linearGradient id='b' x1='0' x2='1'><stop offset='0' stop-color='%230b3a21'/><stop offset='.16' stop-color='%231d7443'/><stop offset='.3' stop-color='%232f9a5c'/><stop offset='.62' stop-color='%2317623a'/><stop offset='1' stop-color='%2308291a'/></linearGradient><clipPath id='c'><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z'/></clipPath></defs><ellipse cx='31' cy='47.4' rx='24' ry='2.6' fill='%231a0a03' opacity='.55'/><path d='M50 15 C62 12.5 66.5 19 65.5 26 C64.5 33 59 37.5 50 36 L50.5 31 C56 31.5 59.8 29 59.8 25.5 C59.8 21 56 19 50.5 20 Z' fill='url(%23b)' stroke='%2308291a' stroke-width='.8'/><path d='M7 9 A23 6 0 0 0 53 9 L51 39 Q50.5 46.5 44 46.5 L16 46.5 Q9.5 46.5 9 39 Z' fill='url(%23b)'/><g clip-path='url(%23c)'><path d='M0 23 Q30 30 68 23 L68 29 Q30 36 0 29 Z' fill='%23fbf3e6'/><path d='M0 31.5 Q30 38.5 68 31.5' stroke='%23fbf3e6' stroke-width='1.4' fill='none'/><path d='M0 44 Q30 51 68 44' stroke='%23000' stroke-opacity='.25' stroke-width='5' fill='none'/></g><path d='M7 9 A23 6 0 0 0 53 9' fill='none' stroke='%23f7eddd' stroke-width='2.4'/><path d='M8.5 11 A21.5 5 0 0 0 51.5 11' fill='none' stroke='%23000' stroke-opacity='.18' stroke-width='1'/><rect x='12.5' y='14' width='3.2' height='24' rx='1.6' fill='%23fff' opacity='.32'/></svg>"); }
+.skin-hotcocoa .slot::before, .skin-hotcocoa .slot::after { content: ''; position: absolute; left: 0; bottom: 0; width: 0.81em; pointer-events: none; }
+.skin-hotcocoa .slot::before { z-index: -1; height: 1.071em; transform-origin: 50% 0.595em;
+  background: var(--hc-cane, none) 0 0 / 100% 100% no-repeat, var(--hc-cold, none) 0 100% / 100% 0.595em no-repeat, url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 50'><defs><radialGradient id='k' cx='.38' cy='.3' r='.8'><stop offset='0' stop-color='%2386502c'/><stop offset='.55' stop-color='%2354291a'/><stop offset='1' stop-color='%23341709'/></radialGradient></defs><ellipse cx='30' cy='9' rx='23' ry='6' fill='%23f3e8d6'/><ellipse cx='30' cy='9.5' rx='21' ry='4.9' fill='%23cdb99c'/><ellipse cx='30' cy='10.6' rx='20' ry='4.1' fill='url(%23k)'/><ellipse cx='30' cy='10.6' rx='18.6' ry='3.5' fill='none' stroke='%23c08a5c' stroke-opacity='.55' stroke-width='1'/><ellipse cx='21' cy='9.6' rx='5' ry='1.1' fill='%23fff' opacity='.25'/></svg>") 0 100% / 100% 0.595em no-repeat; }
+.skin-hotcocoa .slot::after { z-index: 2; height: 0.595em; transform-origin: 50% 0.119em; background: var(--hc-top, none) 0 0 / 100% 100% no-repeat, var(--hc-mug) 0 0 / 100% 100% no-repeat; }
+.skin-hotcocoa .slot.ghost { opacity: .3; }
+.skin-hotcocoa .slot.collapsed { width: 0; height: 0; margin: 0; padding: 0; }
+.skin-hotcocoa .slot.collapsed::before, .skin-hotcocoa .slot.collapsed::after { display: none; }
+/* en cours : la guimauve plongée dans le chocolat flotte et danse, seul son haut dépasse */
+.skin-hotcocoa .slot.spinning { opacity: 1; color: #fffaf3; animation: hcc-bob .38s ease-in-out infinite; }
+.skin-hotcocoa .slot.spinning:nth-of-type(3n+2) { color: #ffe6ee; }
+.skin-hotcocoa .slot.spinning::before, .skin-hotcocoa .slot.spinning::after { animation: hcc-bob-mug .38s ease-in-out infinite; }
+.skin-hotcocoa .slot.spinning:nth-of-type(2n), .skin-hotcocoa .slot.spinning:nth-of-type(2n)::before, .skin-hotcocoa .slot.spinning:nth-of-type(2n)::after { animation-delay: -.19s; }
+@keyframes hcc-bob { 0%, 100% { transform: translateY(.33em) rotate(-5deg) scale(.94); } 50% { transform: translateY(.25em) rotate(4deg) scale(.94); } }
+@keyframes hcc-bob-mug { 0%, 100% { transform: scale(1.064) rotate(5deg) translateY(-.33em); } 50% { transform: scale(1.064) rotate(-4deg) translateY(-.25em); } }
+/* il se pose : il s'enfonce en s'écrasant (élan), jaillit en s'étirant, flotte un instant, retombe sur la mousse et s'y
+   écrase, puis se cale. La tasse fait exactement l'inverse (elle reste sur la table). */
+.skin-hotcocoa .slot.revealed { animation: hcc-pop .7s backwards; }
+.skin-hotcocoa .slot.revealed::before, .skin-hotcocoa .slot.revealed::after { animation: hcc-pop-mug .7s backwards; }
+@keyframes hcc-pop {
+  0% { transform: translateY(.33em) scale(.94); animation-timing-function: ease-out; }
+  14% { transform: translateY(.36em) scale(1.06, .8); animation-timing-function: cubic-bezier(.2, .8, .35, 1); }
+  34% { transform: translateY(-.2em) scale(.86, 1.18); animation-timing-function: ease-out; }
+  46% { transform: translateY(-.24em) scale(.97, 1.03); animation-timing-function: cubic-bezier(.55, 0, .9, .5); }
+  62% { transform: translateY(.02em) scale(1.14, .84); animation-timing-function: ease-out; }
+  76% { transform: translateY(-.02em) scale(.95, 1.06); animation-timing-function: ease-in-out; }
+  88% { transform: translateY(0) scale(1.02, .98); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes hcc-pop-mug {
+  0% { transform: scale(1.064) translateY(-.33em); animation-timing-function: ease-out; }
+  14% { transform: scale(.943, 1.25) translateY(-.36em); animation-timing-function: cubic-bezier(.2, .8, .35, 1); }
+  34% { transform: scale(1.163, .847) translateY(.2em); animation-timing-function: ease-out; }
+  46% { transform: scale(1.031, .971) translateY(.24em); animation-timing-function: cubic-bezier(.55, 0, .9, .5); }
+  62% { transform: scale(.877, 1.19) translateY(-.02em); animation-timing-function: ease-out; }
+  76% { transform: scale(1.053, .943) translateY(.02em); animation-timing-function: ease-in-out; }
+  88% { transform: scale(.98, 1.02) translateY(0); animation-timing-function: ease-in-out; }
+  100% { transform: scale(1) translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) { .skin-hotcocoa .slot, .skin-hotcocoa .slot::before, .skin-hotcocoa .slot::after { animation: none !important; } }
+/* cadre de duel : un café douillet, un mur en bois, une guirlande et le bord de la table ; ☕ fume, 🍪 sautille */
+.side-hotcocoa { --side-border: #a0643a; --side-glow: 0 0 14px rgba(214, 140, 70, .3); --side-ink: #b45309;
+  --side-bg: radial-gradient(circle at 50% 50%, rgba(255, 210, 120, .9) 0 2px, rgba(255, 180, 80, .3) 4px, transparent 7px) 6px 4px / 26px 14px repeat-x,
+    linear-gradient(180deg, transparent calc(100% - 14px), rgba(141, 90, 48, .55) calc(100% - 14px)),
+    repeating-linear-gradient(90deg, rgba(90, 50, 25, .1) 0 1px, transparent 1px 22px),
+    linear-gradient(180deg, rgba(74, 42, 24, .22), rgba(180, 120, 70, .08));
+  --deco-a: '☕'; --deco-b: '🍪'; }
+.side-hotcocoa::before { transform-origin: 50% 100%; animation: hcc-steam 2.4s ease-in-out infinite; }
+.side-hotcocoa::after { animation: hcc-hop 2s ease-in-out infinite; }
+@keyframes hcc-steam { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) translateY(-2px); } }
+@keyframes hcc-hop { 0%, 60%, 100% { transform: none; } 72% { transform: translateY(-5px) rotate(-8deg); } 84% { transform: translateY(0) rotate(4deg); } }
+.room-stage.many .side-hotcocoa::before, .room-stage.many .side-hotcocoa::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .side-hotcocoa::before, .side-hotcocoa::after { animation: none; } }
 
 /* ------------------------------------------------------------------ Money (idées de JBearr12 et finnnnn, 2026-10-25) :
    un billet de 100 générique (aucune vraie monnaie, aucun portrait : un sceau étoilé et « 100 » dans des médaillons),
@@ -11437,6 +11593,8 @@ html.mode-hard .num-card.skin-xmastree:not(.neutral):not([data-tier]):is([data-t
 .cl-danger { display: flex; justify-content: center; }
 .cl-chat { height: min(46vh, 20rem); }
 .cl-from { display: block; font-size: .7rem; color: var(--prose-2); }
+/* Pseudo du chat du clan : lien vers le profil (101..101 et Glijmpje, 2026-12-08), même gris que le reste de la ligne. */
+.cl-from .player-link { color: inherit; }
 .cl-vs { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0 0 .4rem; overflow-wrap: anywhere; }
 .cl-vs .cl-tag { margin-left: 0; }
 .cl-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: .3rem; }
@@ -11651,6 +11809,7 @@ body.gc-off .gc-corner { display: none; } /* chat global caché dans les réglag
 .gc-more:hover, .gc-more:focus-visible { color: var(--prose); background: var(--surface-raised); }
 .gc-text { margin: .1rem 0 0; font-size: .86rem; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-wrap; }
 .gc-actions { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .35rem; }
+.gc-msg > .gc-actions:first-child { margin: 0 0 .35rem; } /* menu passé au-dessus du message (menuAbove, Dhm 2026-12-10) */
 .gc-actions button { border: 1px solid var(--outline); background: var(--surface); color: var(--prose-2); border-radius: 999px; padding: .25rem .6rem; font-size: .72rem; font-weight: 700; cursor: pointer; }
 .gc-actions button:hover { border-color: var(--outline-strong); color: var(--prose); }
 .gc-foot { border-top: 1px solid var(--outline); padding: .55rem .7rem; }
@@ -11698,6 +11857,21 @@ textarea.gc-input::placeholder { white-space: nowrap; overflow: hidden; text-ove
      plus, et le panneau reste au-dessus du clavier (--gc-kb) et dans la partie visible de l'écran (--gc-vvh). */
   html.gc-lock, html.gc-lock body { overflow: hidden; overscroll-behavior: none; }
   html.gc-lock .gc-panel:not(.gc-big) { bottom: var(--gc-kb, 0px); max-height: calc(var(--gc-vvh, 100dvh) - 8px); }
+  /* Hauteur de la page gardée sous le panneau (signalé par Dronelush, 2026-12-08, voir GChat.phoneLock) : les tirages de
+     l'auto-roll ne la font plus rapetisser pendant qu'on écrit (--gc-apph, plus bas). */
+  /* Plus rien à faire défiler dans la fenêtre (signalé par Dronelush, 2026-12-09, voir GChat.phoneLock) : html et body à
+     la hauteur de l'écran, body garde la place de lecture (son scrollTop) et la barre du haut reste collée ; body est le
+     bloc des éléments en position absolue (sinon ils redonnaient de la hauteur à la fenêtre). La page ne rapetisse plus
+     sous la place de lecture (min-height, plus fort que celui d'une révélation) ; elle peut grandir, plus rien n'est coupé
+     (une autre page ouverte, chat ouvert, s'affiche en entier). */
+  /* signalé par Dronelush (2026-12-10, voir GChat.phoneLock) : body remis à sa place après coup se voyait sur iPhone. body
+     est maintenant figé (position fixe, décalé de la place de lecture --gc-locky) : plus aucun conteneur à faire défiler
+     entre le champ du chat et l'écran. overflow: clip (pas hidden) : body n'est pas un conteneur défilable. La barre du
+     haut (sticky) est redescendue de la place de lecture pour rester en haut de l'écran. */
+  html.gc-lock { height: 100%; }
+  html.gc-lock body { position: fixed; top: calc(-1 * var(--gc-locky, 0px)); left: 0; right: 0; overflow: hidden; overflow: clip; }
+  html.gc-lock .topbar { position: relative; top: var(--gc-locky, 0px); }
+  html.gc-lock .app { min-height: var(--gc-apph, 0px) !important; }
 }
 /* « ↓ New messages » (idée de Jacksonw, 2026-11-13) : au-dessus de la zone d'écriture (bottom posé par GChat.newPill),
    quand on est remonté lire et que de nouveaux messages arrivent. */
@@ -16375,6 +16549,14 @@ html[data-last-tier="infinite"], .num-card[data-tier="infinite"], [data-tier="in
 @keyframes atl-deco { 0%, 100% { transform: rotate(-8deg); } 20% { transform: rotate(6deg) translateX(2px); } 40% { transform: rotate(-4deg); } 60% { transform: rotate(5deg) translateX(-1px); } 80% { transform: rotate(-2deg); } }
 .room-stage.many .side-atlas::before { animation: none; }
 @media (prefers-reduced-motion: reduce) { .side-atlas::before { animation: none; } }
+/* signalé par Hello there (2026-12-11) : « the quill goes under your name and clan in duels, instead of over them ». En
+   duel, le pseudo, le clan et le score passent au-dessus des effets des skins (z-index 4 contre 3, pour le soleil de Solar
+   Eclipse) : la plume, un objet tenu au-dessus de la carte, glissait sous le texte blanc et avait l'air coupée. Pour
+   Atlas, le calque de la plume passe devant le pseudo (elle ne fait que passer : elle griffonne pendant le tirage et
+   s'en va à la révélation) ; l'XP et les badges sous la carte restent devant (la tache d'encre d'un tirage raté coule
+   vers eux). :has et pas .side-atlas : le cadre assorti disparaît en mode Lite, la carte garde son skin. */
+.room-side:has(> .num-card.skin-atlas) > .skin-fx-out { z-index: 5; }
+.room-side:has(> .num-card.skin-atlas) > :is(.room-meta, .pill-row) { z-index: 6; }
 /* ------------------------------------------------------------------ Glacier Peak (Sacha, 2026-11-11 : route d'XP phase 2,
    récompense du niveau 100, l'étape du sommet). Matière : la glace bleue d'un glacier, taillée. La carte est le sommet
    à l'heure bleue (ciel profond, la chaîne et le pic enneigé en SVG, une brume froide au pied) ; les chiffres sont des
@@ -17908,6 +18090,12 @@ html.dark .ima-pill { color: #fbbf24; }
 .wf-now-head h2 { margin: .1rem 0; font-size: 1.25rem; }
 .wf-mine { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: .7rem 0 .5rem; font-size: .8rem; }
 .wf-claim { margin: .2rem 0 .6rem; }
+/* Tout ce que la carte « 🎁 N to claim » compte, en haut de la page du festival (signalé par Dhm, 2026-12-08). */
+.wf-todo { border-color: #ea580c; box-shadow: inset 0 0 0 1px #ea580c; }
+.wf-todo .panel-title { margin: 0 0 .6rem; }
+.wf-todo-btns { display: flex; flex-wrap: wrap; gap: .5rem; }
+.wf-todo-btns .btn-roll { max-width: 100%; }
+.wf-todo-c { white-space: nowrap; }
 .wf-ok { margin: .2rem 0 .5rem; font-weight: 800; color: var(--success); }
 .wf-weeks, .wf-steps { list-style: none; padding: 0; margin: .7rem 0 0; display: grid; gap: .5rem; }
 .wf-week { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: .6rem; padding: .6rem .7rem; border: 1px solid var(--outline); border-radius: .6rem; background: var(--surface-dim); }
@@ -17947,6 +18135,14 @@ html.dark .ima-pill { color: #fbbf24; }
 .wf-item-txt { display: flex; flex-direction: column; min-width: 0; }
 .wf-item-txt b { font-size: .84rem; }
 .wf-state { font-size: 1rem; text-align: center; }
+/* « How it works » dans la bannière, qui ouvre les règles juste dessous (idée de Dhm, 2026-12-10). */
+.wf-how-row { margin: .75rem 0 0; }
+.wf-how-btn { gap: .35rem; font-weight: 800; border-color: #0284c7; }
+.dark .wf-how-btn { border-color: #38bdf8; }
+.wf-how-chev { font-style: normal; font-size: 1.15em; line-height: 1; display: inline-block; transition: transform .2s ease; }
+.wf-how-btn[aria-expanded="true"] .wf-how-chev { transform: rotate(180deg); }
+.wf-rules { border-color: #7dd3fc; }
+.dark .wf-rules { border-color: #1e6a96; }
 .wf-rules ul { list-style: none; padding: 0; margin: .6rem 0 0; }
 .wf-rules li { margin: .4rem 0; font-size: .82rem; line-height: 1.45; }
 .wf-home-road { display: flex; flex-direction: column; gap: .3rem; margin-top: .7rem; font-size: .76rem; }
@@ -18041,6 +18237,19 @@ html.dark .ima-pill { color: #fbbf24; }
 .hm-qmore:hover { border-color: var(--outline-strong); color: var(--prose); }
 .hm-qmore:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
 .hm-qready { margin-left: auto; color: #d97706; }
+/* Quêtes repliées en entier (idée de Henrythegoatofsixsev, 2026-12-04) : la ligne du titre seule, point rouge si une
+   récompense attend. */
+.q-shut { position: relative; flex: none; width: 2rem; height: 2rem; margin-left: .35rem; padding: 0; border: 1px solid var(--outline); border-radius: 999px; background: var(--surface-raised); color: var(--prose-2); font-size: .8rem; line-height: 1; cursor: pointer; }
+.q-shut:hover { color: var(--prose); border-color: var(--outline-strong); }
+.q-shut:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+.q-shut-dot { position: absolute; top: -3px; right: 0; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--surface); }
+.quests-card.q-shut-on > :not(.quests-head) { display: none; }
+.quests-card.q-shut-on > .quests-head { margin-bottom: 0; }
+/* 320 px : avec le bouton, la ligne du titre manquait de place (« ✓ 0/5 » coupé, « New quests in » sous le compteur) */
+.quests-head.q-shut-host { gap: .4rem; }
+.q-shut-host .qh-title { flex: 1 1 auto; }
+.q-shut-host .qh-reset { overflow: hidden; text-overflow: ellipsis; }
+.hm-qcount { white-space: nowrap; }
 .hm-trailer { margin-top: 1.6rem; }
 .hm-trailer + .credit { margin-top: .4rem; }
 @media (max-width: 760px) { .hm-row > #lf-home, .hm-row > #event-side { flex-basis: 26rem; } }
@@ -18106,6 +18315,10 @@ html.dark .ima-pill { color: #fbbf24; }
   .hg-fund .fund-foot .panel-note { flex: none; } /* en colonne, la base de 10rem devenait une hauteur */
   .hg-fund .fund-foot .btn { width: 100%; }
 }
+/* « Events now » sur l'écran du tirage pendant l'auto-roll (signalé par Ezi500, 2026-12-11) : sous les boutons du tirage,
+   à la largeur de la colonne du résultat (pas celle des trois colonnes de l'accueil). */
+.result .hg-events { width: min(100%, 34rem); }
+@media (min-width: 1100px) { .result .hg-events { width: min(100%, 48rem); } }
 
 /* 🌐 Traduction d'un message des chats (Sacha, 2026-11-14) : sous l'original, plus petite et plus pâle, jamais à sa
    place. Même rendu dans le chat global, les messages privés et le chat du clan. */
@@ -18593,6 +18806,10 @@ html.dark .ima-pill { color: #fbbf24; }
 .wl-st.wl-go { color: var(--success); font-weight: 900; font-size: 1.05rem; letter-spacing: .05em; }
 .wl-st.wl-own { color: var(--success); }
 .wl-acts { display: flex; gap: .35rem; margin-left: auto; }
+/* Aperçu depuis la liste (idée de hi there buddy, 2026-12-10) : la tuile de la boutique, recopiée sans achat. */
+.wl-pv h2 { margin: 0 0 .2rem; font-size: 1.2rem; }
+.wl-pv-tile { max-width: 16rem; margin: .9rem auto; }
+.wl-pv-tile > .skin-tile { margin: 0; }
 /* Curseurs : seulement avec une souris. Signalé par Infin6 (2026-11-23) : le curseur acheté disparaissait sur tout ce
    qu'on clique ou qu'on tape (la main des boutons et liens, la barre des champs de texte), c'est-à-dire presque partout
    où l'on vise. Il s'applique maintenant à tout (!important : 160 règles et des style="cursor:pointer" posent la main) ;
@@ -18800,6 +19017,15 @@ html.has-wall:not([data-wall-read="boxes"]) :is(.hero > .tagline, .hero > .hint,
   text-shadow: 0 0 2px var(--site-bg), 0 0 4px var(--site-bg), 0 0 9px var(--site-bg), 0 0 14px color-mix(in srgb, var(--site-bg) 70%, transparent);
 }
 html.has-wall:not([data-wall-read="boxes"]) :is(.sess-rolls, .online-now, .solo-stop) { color: var(--prose); }
+/* Thème clair sur un fond clair (signalé par We luv u bee, 2026-12-08, iPad, fond pastel « nuages ») : le halo blanc ne
+   suffit pas, « ↑ … XP short of Rare », « YOUR NORMAL MODE XP » et « Space to roll again » restaient gris sur pastel.
+   Un voile blanc translucide et flouté derrière ces petites lignes (comme le mode Text boxes, en plus léger : le fond
+   se devine encore), et le gris le plus pâle passe au gris du texte secondaire. Le thème sombre ne change pas. */
+html.has-wall:not(.dark):not([data-wall-read="boxes"]) :is(.hero > .hint, .tier-short, .lifetime, #r-hint) {
+  width: fit-content; max-width: 100%; margin-inline: auto; padding: .15rem .6rem; border-radius: .6rem;
+  background: color-mix(in srgb, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+html.has-wall:not(.dark):not([data-wall-read="boxes"]) :is(.lifetime .l, .tier-short > i) { color: var(--prose-2); }
 /* Ronds des coins au-dessus des effets de la révélation (signalé par RNGods, 2026-11-18) : les confettis (.fx-canvas, 40),
    le flash (39) et l'onde de choc (38) passaient devant eux pendant le défilement des badges. Sur téléphone ils sont dans
    la page, sous la barre du haut (20) : on ne les monte pas là. */
@@ -18826,6 +19052,9 @@ html.has-wall:not([data-wall-read="boxes"]) :is(.sess-rolls, .online-now, .solo-
   .r-side-tog:hover { color: var(--prose); border-color: var(--outline-strong); }
   .r-side-tog:focus-visible { outline: 2px solid var(--prose); outline-offset: 2px; }
   .r-side-shut { overflow: visible; }
+  /* replié avec une récompense de quête prête : point rouge (Henrythegoatofsixsev, 2026-12-04) */
+  .r-side-shut .r-side-tog.q-ready { position: relative; }
+  .r-side-shut .r-side-tog.q-ready::after { content: ''; position: absolute; top: -2px; right: -2px; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px var(--surface); }
 }
 /* Six onglets dans la section Me (Quests ajouté, 2026-11-18) : un peu plus serrés sur les petits téléphones. */
 @media (max-width: 420px) {
@@ -19706,7 +19935,9 @@ html.lite .num-card { box-shadow: none !important; }
    chiffre hésite entre les deux matières. La pose : côté feu, une goutte de métal en fusion tombe et s'écrase (matière
    molle : écrasement et étirement) ; côté glace, le chiffre se cristallise d'un coup (matière dure : éclair, aucun
    écrasement). Dès Mythic, les deux moitiés se heurtent dans une explosion de vapeur. Flammes, givre, vapeur et
-   couture qui suit les vrais chiffres : js/skinfx.js (SCENES.fireice). */
+   couture qui suit les vrais chiffres : js/skinfx.js (SCENES.fireice).
+   Signalé par certifiedricelover (2026-12-11) : en Hard (10 chiffres) seuls les 3 derniers étaient de glace. La glace prend
+   la moitié des chiffres : 3 sur 6 en Normal, 5 sur 10 en Hard (une carte de 10 chiffres : le premier est à 10 de la fin). */
 .num-card.skin-fireice {
   background:
     linear-gradient(90deg, transparent calc(50% - .06em), rgba(255, 255, 255, .6) 50%, transparent calc(50% + .06em)),
@@ -19725,7 +19956,7 @@ html.lite .num-card { box-shadow: none !important; }
 }
 .skin-fireice .slot { position: relative; z-index: 1; font-family: 'Arial Black', 'Helvetica Neue', system-ui, sans-serif; font-weight: 900; color: #ffedb3;
   text-shadow: 0 0 .05em #fde047, 0 0 .15em #f97316, 0 0 .32em #dc2626; }
-.skin-fireice .slot:nth-last-of-type(-n+3) { color: #eaf8ff; -webkit-text-stroke: .02em #0c4a6e; text-shadow: 0 .04em 0 #083554, 0 0 .1em rgba(255, 255, 255, .9), 0 0 .28em #38bdf8; }
+.skin-fireice .slot:is(:nth-last-of-type(-n+3), :first-of-type:nth-last-of-type(n+10) ~ :nth-last-of-type(-n+5)) { color: #eaf8ff; -webkit-text-stroke: .02em #0c4a6e; text-shadow: 0 .04em 0 #083554, 0 0 .1em rgba(255, 255, 255, .9), 0 0 .28em #38bdf8; }
 .skin-fireice .slot.ghost { opacity: .2; }
 /* le tirage : chaque chiffre hésite entre le feu et la glace */
 .skin-fireice .slot.spinning { opacity: .9; animation: fic-swap .26s steps(1) infinite; }
@@ -19744,7 +19975,7 @@ html.lite .num-card { box-shadow: none !important; }
   100% { transform: none; }
 }
 /* la pose côté glace : le givre se condense, le chiffre se fige d'un coup (éclair), sans se déformer */
-.skin-fireice .slot.revealed:nth-last-of-type(-n+3) { animation: fic-freeze .52s backwards; }
+.skin-fireice .slot.revealed:is(:nth-last-of-type(-n+3), :first-of-type:nth-last-of-type(n+10) ~ :nth-last-of-type(-n+5)) { animation: fic-freeze .52s backwards; }
 @keyframes fic-freeze {
   0% { opacity: .5; transform: scale(1.08); filter: brightness(1.6) blur(.02em); clip-path: inset(0 100% 0 0); animation-timing-function: cubic-bezier(.3, 0, .7, 1); }
   26% { clip-path: inset(0 0 0 0); filter: brightness(1.6); animation-timing-function: steps(1); }
@@ -19758,8 +19989,8 @@ html.lite .num-card { box-shadow: none !important; }
 .num-card.skin-fireice:is([data-tier="mythic"], [data-tier="celestial"], [data-tier="divine"], [data-tier="godlike"], [data-tier="infinite"]):not(.neutral) .slot:not(.ghost) {
   color: #fff; text-shadow: 0 0 .06em #fff, 0 0 .16em #fde047, 0 0 .32em #f97316, 0 0 .55em #dc2626;
 }
-:is([data-tier="mythic"], [data-tier="celestial"], [data-tier="divine"], [data-tier="godlike"], [data-tier="infinite"]) .num-card.skin-fireice:not(.neutral) .slot:not(.ghost):nth-last-of-type(-n+3),
-.num-card.skin-fireice:is([data-tier="mythic"], [data-tier="celestial"], [data-tier="divine"], [data-tier="godlike"], [data-tier="infinite"]):not(.neutral) .slot:not(.ghost):nth-last-of-type(-n+3) {
+:is([data-tier="mythic"], [data-tier="celestial"], [data-tier="divine"], [data-tier="godlike"], [data-tier="infinite"]) .num-card.skin-fireice:not(.neutral) .slot:not(.ghost):is(:nth-last-of-type(-n+3), :first-of-type:nth-last-of-type(n+10) ~ :nth-last-of-type(-n+5)),
+.num-card.skin-fireice:is([data-tier="mythic"], [data-tier="celestial"], [data-tier="divine"], [data-tier="godlike"], [data-tier="infinite"]):not(.neutral) .slot:not(.ghost):is(:nth-last-of-type(-n+3), :first-of-type:nth-last-of-type(n+10) ~ :nth-last-of-type(-n+5)) {
   color: #fff; text-shadow: 0 .03em 0 #075985, 0 0 .1em #fff, 0 0 .3em #7dd3fc, 0 0 .6em #0ea5e9;
 }
 @media (prefers-reduced-motion: reduce) { .skin-fireice .slot { animation: none !important; } }
@@ -20075,3 +20306,28 @@ html.simple :is(#card-stage, .room-side) .num-card > :not(.slot)::after { animat
 .pf-xpmodes { grid-column: 1 / -1; font-size: .82rem; color: var(--prose-2); margin-top: -.5rem; }
 .pf-xpmodes b { color: var(--prose); }
 .dex-empty { margin: -.3rem 0 .7rem; }
+
+/* ==== Idées du 2026-12-09 (groupe D) ==== */
+/* Find a player en tapant (idée de NayNay) : la liste des pseudos sous le champ, placée par nameSuggest (top/left/width). */
+.nsug-host { position: relative; }
+.nsug { position: absolute; z-index: 30; margin: 0; padding: .25rem; list-style: none; max-height: min(18rem, 50vh); overflow-y: auto; max-width: calc(100vw - 24px); border-radius: 12px; border: 1px solid var(--outline); background: var(--surface); color: var(--prose); box-shadow: 0 10px 28px rgb(0 0 0 / .2); text-align: left; letter-spacing: normal; text-transform: none; }
+.nsug li { padding: .55rem .7rem; min-height: 40px; display: flex; align-items: center; border-radius: 8px; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.nsug li:hover, .nsug li.on { background: color-mix(in srgb, var(--acc, var(--prose)) 12%, transparent); }
+/* « ➕ Add » sur chaque suggestion (idée de Whitefoxchasm, 2026-12-03) : le pseudo à gauche, l'état ou le bouton à droite. */
+.nsug li { gap: .5rem; }
+.nsug-n { flex: 1; min-width: 0; }
+.nsug-add { flex: none; padding: .3rem .6rem; font-size: .74rem; }
+.nsug-st { flex: none; font-size: .72rem; font-weight: 700; color: var(--prose-3); white-space: nowrap; }
+/* Feuille de route à un toucher (idée de Rahhhhh : « Give the roadmap its own button ») : une bulle 🗺️ au-dessus de Discord
+   à gauche sur ordinateur (à droite au-dessus de 💬 entre 901 et 1023 px) ; sur téléphone, rangée en bas de page avec les autres (.corners). */
+.gh-corner.rm-corner { font-size: 1rem; text-decoration: none; }
+@media (min-width: 901px) { .gh-corner.rm-corner { bottom: 152px; } }
+@media (min-width: 901px) and (max-width: 1023px) { .gh-corner.rm-corner { left: auto; right: 14px; } } /* 901-1023 px : la colonne de gauche couvrait les puces des Badges et les choix des Duels */
+/* ❄️ Winter Festival (idée de KenStyled, 2026-12-11 : surtout sur téléphone, avec l'auto-roll) : dans la rangée des
+   ronds sur téléphone ; sur ordinateur, au-dessus de 🗺️ (colonne de gauche). Pas sur un écran d'ordinateur étroit
+   (901-1023 px) ni bas (moins de 720 px) : la colonne y couvre déjà les onglets du casino, le bouton du tournoi et les
+   cartes du Dex (overlap-audit) ; l'accueil y garde la carte du festival à un clic. Cachée hors du festival. */
+.gh-corner.wf-corner { font-size: 1rem; text-decoration: none; }
+.gh-corner.wf-corner[hidden] { display: none; }
+@media (min-width: 901px) { .gh-corner.wf-corner { bottom: 198px; } }
+@media (min-width: 901px) and (max-width: 1023px), (min-width: 901px) and (max-height: 719px) { .gh-corner.wf-corner { display: none; } }

@@ -171,12 +171,13 @@ describe("agenda escape-game gate", () => {
     expect(rngApp).toContain("poll = setInterval(loop, 5000);");
   });
 
-  it("tracks the official December 7 RNG update without dropping Agenda customizations", () => {
+  it("tracks the official December 12 RNG update without dropping Agenda customizations", () => {
     expect(rngApp).toContain("date: 'Dec 7, 2026'");
     expect(rngApp).toContain("Auto-roll no longer closes your keyboard");
     expect(rngApp).toContain("A Premium key is no longer spent on a Starter Case");
-    expect(rngPage).toContain("css/style.css?v=agenda-20261207-");
-    expect(rngPage).toContain("js/app.js?v=agenda-20261207-");
+    expect(rngPage).toContain("css/style.css?v=agenda-20261212-");
+    expect(rngPage).toContain("js/app.js?v=agenda-20261212-");
+    expect(rngPage).toContain("js/agenda-gate.js?v=agenda-20261212-gate");
     expect(rngShop).toContain("const SPEED = { factors: [1, .9, .8, .7, .6, .5, .45, .4]");
     expect(rngShop).toContain("prices: [1000, 2500, 6000, 15000, 40000, 150000, 400000]");
     expect(rngApp).toContain("slot > 1");

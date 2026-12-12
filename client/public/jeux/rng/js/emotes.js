@@ -218,6 +218,78 @@
         <g class="em em-sm-scarf"><path d="M56 60 L60 73 L65.5 71 L61.5 59 Z" fill="#dc2626" ${S} stroke-width="2.4"/><path d="M58.5 69 l5 -1.8" stroke="#fecaca" stroke-width="1.6" stroke-linecap="round"/></g>
       </g>`),
 
+    // ---- Les cinq émotes en image de la boutique redessinées (signalé par SpaceMacaw, 2026-12-10 : « the old AI emotes
+    // still show up in the shop »). Salty, Hmm, Praying, K.O. et On fire étaient des images 3D faites avec ChatGPT
+    // (img/emotes/<id>.png), dans le style des six de base d'avant le 2026-11-18. Même identifiant : ceux qui les ont
+    // achetées les gardent. Mêmes animations que les autres (css/premium.css), aucune nouvelle règle.
+    // Salty : bras croisés, regard en coin, sourcil froncé, moue ; il souffle et du sel tombe à côté de lui.
+    salty: () => wrap(`${badge('#475569', '#cbd5e1')}
+      ${puff(14, 46, 'em-steam', 'animation-delay:.2s')}
+      ${[[80, 22, 0], [86, 30, .5], [76, 34, 1]].map(([x, y, d]) => `<rect class="em em-fall" style="animation-delay:${d}s" x="${x}" y="${y}" width="3.6" height="3.6" rx=".8" fill="#fff" stroke="${INK}" stroke-width="1.2"/>`).join('')}
+      <path d="M72 86 Q79 75 86 86 Z" fill="#f8fafc" ${S} stroke-width="2.4"/><path d="M76 83 h2 M80.5 84 h2 M78 80 h2" stroke="#cbd5e1" stroke-width="1.4" stroke-linecap="round"/>
+      <g class="em em-tremble">${cube()}
+        ${[40, 60].map(x => `<circle cx="${x}" cy="45" r="6" fill="#fff" ${S} stroke-width="3"/><circle cx="${x - 2}" cy="46.5" r="2.4" fill="${INK}"/><path d="M${x - 6.5} 44.5 Q${x} 40.5 ${x + 6.5} 44.5 Z" fill="#fff6e6" ${S} stroke-width="3"/>`).join('')}
+        <path d="M33 35 L46 39" fill="none" ${S} stroke-width="3.6"/><path d="M54 34 Q61 30 67 34" fill="none" ${S} stroke-width="3.4"/>
+        <path d="M44 58.5 Q50 55 56 58.5" fill="none" ${S} stroke-width="3.2"/>
+        <rect x="27" y="65" width="34" height="11" rx="5.5" fill="#fff6e6" ${S} stroke-width="3" transform="rotate(-9 44 70.5)"/>
+        <rect x="39" y="65" width="34" height="11" rx="5.5" fill="#fff6e6" ${S} stroke-width="3" transform="rotate(9 56 70.5)"/></g>`),
+    // Hmm : la main au menton, les yeux levés vers le coin, un sourcil haut ; trois bulles de pensée montent.
+    think: () => wrap(`${badge('#0e7490', '#67e8f9')}
+      ${[[72, 24, 2.6, .05], [80, 16, 3.4, .45], [89, 8, 4.4, .85]].map(([x, y, r, d]) => `<circle class="em em-float" style="animation-delay:${d}s" cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${INK}" stroke-width="1.8"/>`).join('')}
+      <g class="em em-breathe">${cube()}${roundEyes(6.4, 2.6, 2, -2.4)}
+        <path d="M34 36 L45 36" fill="none" ${S} stroke-width="3.2"/><path d="M55 33 Q61 27 67 32" fill="none" ${S} stroke-width="3.2"/>
+        <path d="M43 63 Q49 60.5 56 63.5" fill="none" ${S} stroke-width="3.2"/>
+        <rect x="45" y="57" width="6" height="12" rx="3" fill="#fff6e6" ${S} stroke-width="2.6" transform="rotate(-18 48 66)"/>
+        <rect x="36" y="64" width="16" height="13" rx="6" fill="#fff6e6" ${S} stroke-width="3"/></g>`),
+    // Praying : les yeux fermés, l'air paisible, les joues roses, les mains jointes ; des étoiles dorées scintillent.
+    pray: () => wrap(`${badge('#b45309', '#fde68a')}
+      ${[[16, 26, 0], [84, 24, .4], [14, 62, .8], [86, 60, 1.2]].map(([x, y, d]) => `<path class="em em-pop" style="animation-delay:${d}s" d="M${x} ${y - 6} L${x + 1.8} ${y - 1.8} L${x + 6} ${y} L${x + 1.8} ${y + 1.8} L${x} ${y + 6} L${x - 1.8} ${y + 1.8} L${x - 6} ${y} L${x - 1.8} ${y - 1.8} Z" fill="#fde047" ${S} stroke-width="1.6"/>`).join('')}
+      <g class="em em-breathe">${cube()}${arcEyes(44, false)}
+        <path d="M34 37 Q40 34 45 37" fill="none" ${S} stroke-width="3"/><path d="M55 37 Q60 34 66 37" fill="none" ${S} stroke-width="3"/>
+        <ellipse cx="33" cy="52" rx="4.6" ry="2.8" fill="#ff8fa3" opacity=".7"/><ellipse cx="67" cy="52" rx="4.6" ry="2.8" fill="#ff8fa3" opacity=".7"/>
+        <path d="M45 56 Q50 60 55 56" fill="none" ${S} stroke-width="3"/>
+        <path d="M50 85 L41 84 Q39 72 44 62 Q47 57 50 59 Z" fill="#fff6e6" ${S} stroke-width="3"/>
+        <path d="M50 85 L59 84 Q61 72 56 62 Q53 57 50 59 Z" fill="#fff6e6" ${S} stroke-width="3"/>
+        <path d="M44.5 73 h3.5 M44 78 h4 M52 73 h3.5 M52 78 h4" stroke="#ead9bd" stroke-width="1.8" stroke-linecap="round"/></g>`),
+    // K.O. : les yeux en croix, la langue qui pend, la tête qui tangue ; son fantôme s'envole et des étoiles tournent.
+    ko: () => wrap(`${badge('#6d28d9', '#c4b5fd')}
+      ${[[18, 22, 0], [26, 12, .35], [13, 38, .7]].map(([x, y, d]) => `<path class="em em-pop" style="animation-delay:${d}s" d="M${x} ${y - 5} L${x + 1.5} ${y - 1.5} L${x + 5} ${y} L${x + 1.5} ${y + 1.5} L${x} ${y + 5} L${x - 1.5} ${y + 1.5} L${x - 5} ${y} L${x - 1.5} ${y - 1.5} Z" fill="#fde047" ${S} stroke-width="1.4"/>`).join('')}
+      <g class="em em-wobble">${cube()}
+        <path d="M35 40 l10 10 M45 40 l-10 10 M55 40 l10 10 M65 40 l-10 10" fill="none" ${S} stroke-width="3.8"/>
+        <path d="M40 59 Q50 64 60 59" fill="none" ${S} stroke-width="3.2"/>
+        <path d="M46 60.5 Q46 71 50.5 71 Q55 71 54.5 61" fill="#ff7b8a" ${S} stroke-width="2.6"/><path d="M50.4 63 V67.5" stroke="#e2556a" stroke-width="1.6" stroke-linecap="round"/></g>
+      <g class="em em-float" style="animation-delay:.3s">
+        <path d="M71 34 V22 Q71 13 79 13 Q87 13 87 22 V34 l-2.7 -3 l-2.6 3 l-2.7 -3 l-2.7 3 l-2.6 -3 Z" fill="#fff" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="76" cy="22" r="1.6" fill="${INK}"/><circle cx="82" cy="22" r="1.6" fill="${INK}"/><ellipse cx="79" cy="27" rx="1.6" ry="2" fill="${INK}"/></g>`),
+    // On fire : des flammes dans le dos, le regard décidé, un grand sourire plein de dents ; il serre les poings.
+    onfire: () => wrap(`${badge('#c2410c', '#fdba74')}
+      <g class="em em-wobble">${[[26, 40, 9, 26], [40, 30, 9, 26], [50, 28, 10, 26], [60, 30, 9, 26], [74, 40, 9, 26]].map(([x, y, w, h]) => `<path d="M${x} ${y} C${x - w} ${y - h * .3} ${x - w * .3} ${y - h * .7} ${x} ${y - h} C${x + w * .3} ${y - h * .7} ${x + w} ${y - h * .3} ${x} ${y} Z" fill="#f97316" ${S} stroke-width="2.4"/>`).join('')}</g>
+      <g class="em em-pulse">${[[40, 30, 5, 15], [50, 28, 6, 17], [60, 30, 5, 15]].map(([x, y, w, h]) => `<path d="M${x} ${y} C${x - w} ${y - h * .3} ${x - w * .3} ${y - h * .7} ${x} ${y - h} C${x + w * .3} ${y - h * .7} ${x + w} ${y - h * .3} ${x} ${y} Z" fill="#fde047"/>`).join('')}</g>
+      <g class="em em-bounce">${cube()}
+        ${[40, 60].map(x => `<circle cx="${x}" cy="45" r="6" fill="#fff" ${S} stroke-width="3"/><circle cx="${x + (x < 50 ? 1.4 : -1.4)}" cy="46" r="2.6" fill="${INK}"/>`).join('')}
+        <path d="M32 35 L46 40" fill="none" ${S} stroke-width="4"/><path d="M68 35 L54 40" fill="none" ${S} stroke-width="4"/>
+        <path d="M37 55 Q50 71 63 55 Z" fill="#fff" ${S} stroke-width="3"/><path d="M39 58.5 Q50 61.5 61 58.5 M44 57 V64.5 M50 57.5 V66 M56 57 V64.5" fill="none" stroke="${INK}" stroke-width="1.6"/></g>
+      <g class="em em-thumb"><rect x="9" y="60" width="17" height="15" rx="6" fill="#fff6e6" ${S} stroke-width="3"/><path d="M13 64 v4 M17.5 64 v4 M22 64 v4" stroke="#ead9bd" stroke-width="1.6" stroke-linecap="round"/></g>
+      <g class="em em-thumb" style="animation-delay:.6s"><rect x="74" y="60" width="17" height="15" rx="6" fill="#fff6e6" ${S} stroke-width="3"/><path d="M78 64 v4 M82.5 64 v4 M87 64 v4" stroke="#ead9bd" stroke-width="1.6" stroke-linecap="round"/></g>`),
+
+    // Ice cold (idée de Lord Stalmaster, 2026-11-19 : « an "ice cold" emote to contrast with the "on fire" one ») : le
+    // pendant d'On fire. Écusson bleu glace, des cristaux de glace dans le dos à la place des flammes, une calotte de givre
+    // et ses glaçons sur la tête ; lunettes noires, sourire en coin, il respire calmement (rien ne le touche) et son
+    // souffle fait de la buée ; des flocons tombent et une étincelle de givre brille.
+    icecold: () => wrap(`${badge('#0369a1', '#bae6fd')}
+      <g>${[[27, 38, 5.5, 17], [38.5, 30, 6, 22], [50, 27, 7, 25], [61.5, 30, 6, 22], [73, 38, 5.5, 17]].map(([x, y, w, h]) => `<path d="M${x - w} ${y} L${x} ${y - h} L${x + w} ${y} Z" fill="#e0f2fe" ${S} stroke-width="2.4"/><path d="M${x - w * .35} ${y - 2} L${x} ${y - h * .72}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`).join('')}</g>
+      ${[[15, 30, 0], [85, 44, .5], [18, 64, 1]].map(([x, y, d]) => `<g class="em em-fall" style="animation-delay:${d}s"><path d="M${x} ${y - 4.4} V${y + 4.4} M${x - 3.8} ${y - 2.2} L${x + 3.8} ${y + 2.2} M${x - 3.8} ${y + 2.2} L${x + 3.8} ${y - 2.2}" stroke="${INK}" stroke-width="3.6" stroke-linecap="round"/><path d="M${x} ${y - 4.4} V${y + 4.4} M${x - 3.8} ${y - 2.2} L${x + 3.8} ${y + 2.2} M${x - 3.8} ${y + 2.2} L${x + 3.8} ${y - 2.2}" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></g>`).join('')}
+      <path class="em em-pop" style="animation-delay:.3s" d="M84 13 L85.8 17.2 L90 19 L85.8 20.8 L84 25 L82.2 20.8 L78 19 L82.2 17.2 Z" fill="#e0f2fe" ${S} stroke-width="1.8"/>
+      <g class="em em-breathe">${cube()}
+        <path d="M25 33 Q24.5 24 38 24 H62 Q75.5 24 75 33 Q71 35.5 68 33 L66 37.5 L63.5 33 Q59 35.5 55 33 L52.5 38 L50 33 Q46 35.5 42 33 L39.5 37 L37 33 Q33 35.5 29 33 L27 36.5 Z" fill="#e0f2fe" ${S} stroke-width="2.6"/>
+        <path d="M33 28 Q40 26 46 27" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+        <path d="M27 42 H73" fill="none" ${S} stroke-width="3.4"/>
+        <path d="M29.5 41 H47 Q47 54 38.2 54 Q29.5 54 29.5 41 Z" fill="#0c4a6e" ${S} stroke-width="3"/>
+        <path d="M53 41 H70.5 Q70.5 54 61.8 54 Q53 54 53 41 Z" fill="#0c4a6e" ${S} stroke-width="3"/>
+        <path d="M33.5 48 l4.5 -4 M57 48 l4.5 -4" stroke="#bae6fd" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M42 62 Q51 65 59 58" fill="none" ${S} stroke-width="3.4"/></g>
+      ${puff(79, 63, 'em-steam', 'animation-delay:.5s')}`),
+
     // ---- Les six émotes de base redessinées (idée de Spaceman910, 2026-11-18 : « same style as the shop emotes »). Avant,
     // des images 3D (img/emotes/*.png, gardées pour les anciennes pages en cache) ; maintenant la même mascotte que les
     // émotes de la boutique, chacune avec son écusson et son geste, pour qu'on les reconnaisse d'un coup d'œil en duel.
